@@ -371,6 +371,28 @@ body:not([data-view="design"]) .d-only{display:none!important}
   .cat-body{padding:12px 14px 24px}
   .pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 }
+
+/* ===== Bộ sưu tập: lưới màu da ===== */
+.ltiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin:4px 0 26px}
+.ltile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);text-align:center;min-width:0;transition:border-color .15s,background .15s}
+.ltile:hover{border-color:var(--line-2)}
+.ltile.on{border-color:var(--brass);background:#2a2822}
+.ltile i{width:52px;height:52px;border-radius:50%;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 2px 6px rgba(0,0,0,.35)}
+.ltile.on i{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--brass)}
+.ltile .all{display:grid;place-items:center;background:conic-gradient(#1b1a19 0 25%,#7a4a2a 0 50%,#c9a77c 0 75%,#6b1f24 0);}
+.ltile b{font-weight:500;font-size:13px;line-height:1.3;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ltile small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.ltile.empty0{opacity:.62}
+.alb-h{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:0 0 14px;scroll-margin-top:84px}
+.alb-h h2{font:600 clamp(20px,2.4vw,26px)/1.2 var(--font-brand);margin:0;display:flex;align-items:center;gap:10px}
+.alb-h h2 i{width:26px;height:26px;border-radius:50%;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);flex:none}
+.alb-h .sp{flex:1}
+@media (max-width:640px){
+  .ltiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ltile{padding:10px 4px 8px;gap:6px}
+  .ltile i{width:44px;height:44px}
+  .ltile b{font-size:12px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><div id="root"></div><template id="shell-src"><header class="top">
   <div class="brand"><img class="logo" src="logo-davis.png" alt="Davis" width="71" height="34"><span id="brandSub">Thiết kế khắc laser theo ý bạn</span></div>
@@ -672,6 +694,8 @@ function defaultIntro(){
     {t:'Gửi thiết kế cho Davis',d:'Xuất ảnh thiết kế kèm phiếu thông tin, gửi qua Zalo hoặc Messenger chỉ với một chạm.'},
     {t:'Davis duyệt và khắc',d:'Davis kiểm tra, căn chỉnh kỹ thuật và xác nhận lại với bạn trước khi khắc và hoàn thiện sản phẩm.'}
    ],
+   galTitle:'Nét khắc trên từng màu da',
+   galLead:'Ảnh thật các sản phẩm Davis đã khắc laser. Chọn một màu da để xem album ảnh khắc trên màu đó.',
    colorTitle:'Mỗi màu da cho một nét khắc khác nhau',
    colorNote:'Laser làm sẫm bề mặt da, nên da sáng màu (be, nâu bò, cognac) cho nét khắc nâu đậm, tương phản rõ. Da tối màu (đen, xanh navy, đỏ đô) cho nét khắc trầm, kín đáo và sang trọng hơn.\nHình bên cạnh là mô phỏng — màu nét khắc thực tế còn tuỳ loại da. Xem ảnh thật ở mục Bộ sưu tập.',
    faq:[
@@ -1417,13 +1441,15 @@ function renderGallery(){
   if(GAL.product!=='all'&&!prods.some(p=>p.id===GAL.product))GAL.product='all';
   const shown=galShown(),cl=leatherById(GAL.leather);
   const cnt=id=>items.filter(g=>g.leather===id).length;
-  let h='<div class="pg-in"><section class="pg-head"><span class="eyebrow">Bộ sưu tập</span><h1>Nét khắc trên từng màu da</h1>'+
-    '<p class="lead">Ảnh thật các sản phẩm '+esc(S.data.brand||'Davis')+' đã khắc laser. Chọn một màu da để xem nét khắc lên màu đó trông như thế nào.</p></section>'+
-    '<div class="chips" role="group" aria-label="Lọc theo màu da"><button class="chip noi'+(GAL.leather==='all'?' on':'')+'" data-gl="all">Tất cả <small>'+items.length+'</small></button>'+
-    L.map(l=>'<button class="chip'+(GAL.leather===l.id?' on':'')+'" data-gl="'+esc(l.id)+'"><i style="'+esc(swatchBg(l))+'"></i>'+esc(l.name)+' <small>'+cnt(l.id)+'</small></button>').join('')+'</div>'+
+  const I=S.data.intro||{};
+  let h='<div class="pg-in"><section class="pg-head"><span class="eyebrow">Bộ sưu tập</span><h1>'+esc(I.galTitle||'Nét khắc trên từng màu da')+'</h1>'+
+    (I.galLead?'<p class="lead" style="white-space:pre-line">'+esc(I.galLead)+'</p>':'')+'</section>'+
+    '<div class="ltiles" role="group" aria-label="Chọn màu da"><button class="ltile'+(GAL.leather==='all'?' on':'')+'" data-gl="all" aria-pressed="'+(GAL.leather==='all')+'"><i class="all"></i><b>Tất cả</b><small>'+items.length+' ảnh</small></button>'+
+    L.map(l=>{const n=cnt(l.id);return '<button class="ltile'+(GAL.leather===l.id?' on':'')+(n?'':' empty0')+'" data-gl="'+esc(l.id)+'" aria-pressed="'+(GAL.leather===l.id)+'"><i style="'+esc(swatchBg(l))+'"></i><b>'+esc(l.name)+'</b><small>'+n+' ảnh</small></button>';}).join('')+'</div>'+
+    '<div class="alb-h" id="albH"><h2>'+(cl?'<i style="'+esc(swatchBg(cl))+'"></i>Da '+esc(cl.name):'Tất cả ảnh')+'</h2><span class="muted">'+shown.length+' ảnh</span><span class="sp"></span>'+
+    (cl?'<button class="btn pri sm" data-design-leather="'+esc(cl.id)+'">'+icon('text',16)+'Thiết kế trên da này</button>':'')+'</div>'+
     (prods.length>1?'<div class="chips" role="group" aria-label="Lọc theo sản phẩm"><button class="chip noi'+(GAL.product==='all'?' on':'')+'" data-gp="all">Mọi sản phẩm</button>'+
       prods.map(p=>'<button class="chip noi'+(GAL.product===p.id?' on':'')+'" data-gp="'+esc(p.id)+'">'+esc(p.code)+' · '+esc(p.name)+'</button>').join('')+'</div>':'');
-  if(cl)h+='<div class="gal-bar"><span class="muted">Đang xem da <b style="color:var(--text)">'+esc(cl.name)+'</b></span><span class="sp"></span><button class="btn pri sm" data-design-leather="'+esc(cl.id)+'">'+icon('text',16)+'Thiết kế trên da '+esc(cl.name)+'</button></div>';
   if(shown.length){
     h+='<div class="gal">'+shown.map(g=>{
       const l=leatherById(g.leather),p=productById(g.product);
@@ -1432,13 +1458,11 @@ function renderGallery(){
         ((g.caption||meta)?'<div class="gm">'+(g.caption?'<b>'+esc(g.caption)+'</b>':'')+meta+'</div>':'')+'</button>';
     }).join('')+'</div>';
   }else{
-    h+='<div class="empty">'+(items.length&&cl?'<p>Chưa có ảnh thật cho da <b>'+esc(cl.name)+'</b>. Xem mô phỏng bên dưới, hoặc thử thiết kế ngay trên màu này.</p><button class="btn pri" data-design-leather="'+esc(cl.id)+'">Thiết kế trên da '+esc(cl.name)+'</button>'
+    h+='<div class="empty">'+(items.length&&cl?'<p>Chưa có ảnh thật cho da <b>'+esc(cl.name)+'</b>. Bạn vẫn có thể thử thiết kế ngay trên màu này.</p><button class="btn pri" data-design-leather="'+esc(cl.id)+'">Thiết kế trên da '+esc(cl.name)+'</button>'
       :items.length?'<p>Chưa có ảnh phù hợp với bộ lọc này.</p><button class="btn" data-gl="all">Xem tất cả</button>'
-      :'<p>Ảnh thật đang được cập nhật. Trong lúc chờ, bạn xem mô phỏng nét khắc trên từng màu da ngay bên dưới.</p>')+'</div>';
+      :'<p>Ảnh thật đang được cập nhật.</p>')+'</div>';
   }
-  h+='<section class="blk" style="margin-top:28px"><div class="blk-h"><div><h2>Mô phỏng nét khắc trên các màu da</h2><p>Hình do ứng dụng tạo ra từ màu da thật, giúp bạn so sánh nhanh độ tương phản giữa các màu. Bấm vào một màu để lọc ảnh thật.</p></div></div>'+
-    '<div class="sim">'+L.map(l=>simCard(l,l.id===GAL.leather)).join('')+'</div></section>'+
-    '<div class="cta-band"><div><h3>Đã chọn được màu da ưng ý?</h3><p class="muted">Chuyển sang mục Tự thiết kế để đặt chữ, logo lên sản phẩm và xem trước ngay.</p></div><button class="btn pri" data-design-leather="'+esc(cl?cl.id:'')+'">Bắt đầu thiết kế'+icon('arrow',16)+'</button></div></div>';
+  h+='<div class="cta-band"><div><h3>Đã chọn được màu da ưng ý?</h3><p class="muted">Chuyển sang mục Tự thiết kế để đặt chữ, logo lên sản phẩm và xem trước ngay.</p></div><button class="btn pri" data-design-leather="'+esc(cl?cl.id:'')+'">Bắt đầu thiết kế'+icon('arrow',16)+'</button></div></div>';
   box.innerHTML=h;
   hydrateSims(box);
 }
@@ -1474,7 +1498,7 @@ function bindPages(){
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.go){showView(b.dataset.go);return;}
     if(b.dataset.designLeather!==undefined){goDesign(b.dataset.designLeather||null,GAL.product!=='all'?GAL.product:null);return;}
-    if(b.dataset.gl){GAL.leather=b.dataset.gl;if(VIEW!=='gallery')showView('gallery');else{renderGallery();const c=$('#vGallery .chips');if(c&&b.classList.contains('simc'))c.scrollIntoView({behavior:'smooth',block:'start'});}return;}
+    if(b.dataset.gl){GAL.leather=b.dataset.gl;if(VIEW!=='gallery')showView('gallery');else{renderGallery();if(b.classList.contains('ltile')){const a=$('#albH');if(a){const r=a.getBoundingClientRect();if(r.top>innerHeight*.6||r.top<0)a.scrollIntoView({behavior:'smooth',block:'start'});}}}return;}
     if(b.dataset.gp){GAL.product=b.dataset.gp;renderGallery();return;}
     if(b.dataset.gi){openLightbox(b.dataset.gi);return;}
   };
@@ -1870,7 +1894,10 @@ function admGallery(){
   if(!AD.galLeather||!L.some(l=>l.id===AD.galLeather))AD.galLeather=L[0]?L[0].id:'';
   const lopt=sel=>'<option value="">— Chưa gắn màu —</option>'+L.map(l=>'<option value="'+esc(l.id)+'"'+(l.id===sel?' selected':'')+'>'+esc(l.name)+'</option>').join('');
   const popt=sel=>'<option value="">— Sản phẩm khác —</option>'+W.products.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===sel?' selected':'')+'>'+esc(p.code)+' · '+esc(p.name)+'</option>').join('');
-  return '<div class="card"><div class="row"><h4>Album ảnh thật sản phẩm đã khắc</h4><span class="sp"></span>'+
+  return '<div class="card"><h4>Phần đầu trang Bộ sưu tập</h4>'+
+    '<label class="fld"><span>Tiêu đề</span><input type="text" data-ai="galTitle" value="'+esc(W.intro.galTitle||'')+'"></label>'+
+    '<label class="fld"><span>Đoạn giới thiệu (để trống nếu không cần)</span><textarea data-ai="galLead" rows="3">'+esc(W.intro.galLead||'')+'</textarea></label></div>'+
+    '<div class="card"><div class="row"><h4>Album ảnh thật sản phẩm đã khắc</h4><span class="sp"></span>'+
     '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><span style="white-space:nowrap">Màu da cho ảnh mới</span><select data-galdef style="width:auto">'+L.map(l=>'<option value="'+esc(l.id)+'"'+(l.id===AD.galLeather?' selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label>'+
     '<label class="btn pri" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-addgal>'+icon('plus',16)+'Thêm ảnh</label></div>'+
     '<p class="tip">Khách xem các ảnh này ở mục “Bộ sưu tập” và lọc theo màu da. Nên chụp gần, đủ sáng, thấy rõ nét khắc. Chọn sẵn “Màu da cho ảnh mới” rồi chọn nhiều ảnh cùng lúc cho nhanh; có thể sửa màu da, sản phẩm, chú thích từng ảnh bên dưới. Ảnh tự thu nhỏ còn tối đa 1600px.</p>'+
@@ -2205,7 +2232,7 @@ function normalizeData(d){
   const di=defaultIntro();
   if(!d.intro||typeof d.intro!=='object')d.intro=di;
   else{
-    ['title','lead','colorTitle','colorNote'].forEach(k=>{if(typeof d.intro[k]!=='string')d.intro[k]=di[k];});
+    ['title','lead','colorTitle','colorNote','galTitle','galLead'].forEach(k=>{if(typeof d.intro[k]!=='string')d.intro[k]=di[k];});
     ['img','video'].forEach(k=>{if(typeof d.intro[k]!=='string')d.intro[k]='';});
     ['highlights','steps','faq'].forEach(k=>{if(!Array.isArray(d.intro[k]))d.intro[k]=di[k];});
   }
