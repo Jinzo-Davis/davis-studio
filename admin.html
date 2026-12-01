@@ -315,6 +315,62 @@ body:not([data-view="design"]) .d-only{display:none!important}
 @media (max-width:520px){.sim.s4{grid-template-columns:1fr 1fr}.sim{grid-template-columns:1fr 1fr}.nav button{font-size:13px;padding:0 6px}}
 .brand{align-items:center}.brand .logo{height:34px;width:auto;display:block;flex:none}
 @media (max-width:520px){.brand .logo{height:30px}}
+
+/* ===== Chọn mẫu: thẻ đang chọn, cùng dòng, kho mẫu ===== */
+.pcode{display:inline-block;max-width:100%;padding:2px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line-2);color:var(--brass-2);font:600 12px/1.45 var(--font-ui);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.pth{background:radial-gradient(circle at 50% 40%,#30363b,#202427 75%);display:grid;place-items:center;overflow:hidden}
+.pth img{max-width:88%;max-height:84%;object-fit:contain;display:block}
+.curp{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border-radius:var(--r);border:1px solid var(--brass);background:#2a2822;text-align:left;width:100%}
+.curp .pth{width:84px;height:68px;border-radius:8px}
+.curp .ci{display:flex;flex-direction:column;gap:4px;min-width:0}
+.curp .pn{font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.curp .pcat{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chgbtn{width:100%;justify-content:center}
+.mini-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mini{display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);text-align:left;min-width:0}
+.mini:hover{border-color:var(--line-2)}
+.mini .pth{aspect-ratio:4/3;border-radius:6px}
+.mini .pcode{font-size:11px;padding:1px 6px;align-self:flex-start}
+.modal.cat{width:min(1080px,100%);height:min(820px,calc(100dvh - 32px))}
+.cat-tools{display:flex;flex-direction:column;gap:10px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.cat-tools input[type=search]{width:100%;background:var(--bg);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px 10px 38px;min-height:42px;font-size:15px;color:var(--text);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%239ba1a6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}
+.cat-tools .chips{margin:0;padding-bottom:2px}
+.cat-tools .chip{padding:0 14px}
+.cat-tools .chip small{color:var(--faint);font-size:12px}
+.cat-body{flex:1;overflow:auto;padding:16px 18px 22px;display:flex;flex-direction:column;gap:22px;overscroll-behavior:contain}
+.cat-grp h4{margin:0 0 10px;font:600 13px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+.cat-grp h4 small{font-weight:500;letter-spacing:0;text-transform:none;color:var(--faint)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.pcard{position:relative;display:flex;flex-direction:column;gap:8px;padding:8px 8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);text-align:left;min-width:0;transition:border-color .15s}
+.pcard:hover{border-color:var(--line-2)}
+.pcard.on{border-color:var(--brass);background:#2a2822}
+.pcard .pth{aspect-ratio:4/3;border-radius:8px}
+.pcard .pm{display:flex;flex-direction:column;gap:5px;min-width:0;padding:0 2px}
+.pcard .pcode{align-self:flex-start}
+.pcard .pn{font-weight:500;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.pcard .ps{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .tick{position:absolute;top:14px;right:14px;width:24px;height:24px;border-radius:50%;background:var(--brass);color:var(--brass-ink);display:grid;place-items:center}
+.cat-empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.adm-search{width:100%;background:var(--bg);border:1px solid var(--line-2);border-radius:8px;padding:9px 11px;min-height:38px;color:var(--text)}
+.arow .pick .code{width:auto;min-width:30px;max-width:96px;height:auto;padding:3px 7px;font:600 12px/1.4 var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .pick .an{display:flex;flex-direction:column;min-width:0}
+.arow .pick .an b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .pick .an small{color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:980px){
+  .curp{grid-template-columns:96px minmax(0,1fr)}
+  .curp .pth{width:96px;height:76px}
+  .minis{display:flex;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+  .mini{flex:none;width:112px}
+}
+@media (max-width:640px){
+  .modal-bg:has(.modal.cat){padding:0;place-items:stretch}
+  .modal.cat{width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0}
+  .cat-tools{padding:12px 14px 8px}
+  .cat-body{padding:12px 14px 24px}
+  .pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><div id="root"></div><template id="shell-src"><header class="top">
   <div class="brand"><img class="logo" src="logo-davis.png" alt="Davis" width="71" height="34"><span id="brandSub">Thiết kế khắc laser theo ý bạn</span></div>
@@ -491,6 +547,7 @@ const IC={
  chev:'<path d="m6 9 6 6 6-6"/>',
  send:'<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
  left:'<path d="m15 18-6-6 6-6"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
  right:'<path d="m9 18 6-6-6-6"/>',
  arrow:'<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>'
 };
@@ -1075,13 +1132,69 @@ function dupSel(){const l=elsNow(),el=selEl();if(!el)return;const n=clone(el);n.
 function moveLayer(dir){const l=elsNow(),i=l.findIndex(e=>e.id===S.sel),j=i+dir;if(i<0||j<0||j>=l.length)return;const t=l[i];l[i]=l[j];l[j]=t;commit();renderInspector();requestRender();}
 
 /* ===== Cột chọn mẫu ===== */
+
+/* ===== Kho mẫu sản phẩm ===== */
+const CAT={q:'',cat:'all'};
+const catOf=p=>(p&&p.category||'').trim()||'Khác';
+const thumbOf=p=>{const s=(p.sides||[]).find(s=>s.img);return s?s.img:'';};
+function categories(list){const m=new Map();list.forEach(p=>{const c=catOf(p);m.set(c,(m.get(c)||0)+1);});return[...m.entries()];}
+const pth=(p,cls)=>'<span class="pth'+(cls?' '+cls:'')+'"><img src="'+esc(thumbOf(p))+'" alt="" loading="lazy" decoding="async"></span>';
+function pickerProdSec(p){
+  const all=visibleProducts(),same=all.filter(x=>x.id!==p.id&&catOf(x)===catOf(p)).slice(0,6);
+  let h='<div class="sec"><div class="sec-h"><h3><em>1</em>Chọn mẫu</h3>'+(all.length>1?'<span class="muted" style="font-size:12px">'+all.length+' mẫu</span>':'')+'</div>'+
+   '<button class="curp" data-opencat title="'+esc(p.code+' — '+p.name)+'">'+pth(p)+
+   '<span class="ci"><span><span class="pcode">'+esc(p.code)+'</span></span><span class="pn">'+esc(p.name)+'</span><span class="pcat">'+esc(catOf(p))+'</span></span></button>';
+  if(all.length>1){
+    if(same.length)h+='<div class="mini-h"><span>Cùng dòng '+esc(catOf(p))+'</span></div><div class="minis">'+
+      same.map(x=>'<button class="mini" data-pid="'+esc(x.id)+'" title="'+esc(x.code+' — '+x.name)+'">'+pth(x)+'<span class="pcode">'+esc(x.code)+'</span></button>').join('')+'</div>';
+    h+='<button class="btn chgbtn" data-opencat>'+icon('image',16)+'Xem tất cả '+all.length+' mẫu</button>';
+  }
+  return h+'</div>';
+}
+function catFiltered(){
+  const q=noAccent(CAT.q).toLowerCase().trim();
+  return visibleProducts().filter(p=>(CAT.cat==='all'||catOf(p)===CAT.cat)&&(!q||noAccent(p.code+' '+p.name+' '+catOf(p)).toLowerCase().includes(q)));
+}
+function pcard(p){
+  const n=validSides(p).length,on=p.id===S.pid;
+  return '<button class="pcard'+(on?' on':'')+'" data-pid="'+esc(p.id)+'" title="'+esc(p.code+' — '+p.name)+'"'+(on?' aria-current="true"':'')+'>'+pth(p)+
+    (on?'<span class="tick">'+icon('check',14)+'</span>':'')+
+    '<span class="pm"><span class="pcode">'+esc(p.code)+'</span><span class="pn">'+esc(p.name)+'</span><span class="ps">'+n+' mặt'+(n>1?' · '+validSides(p).map(s=>s.label).join(', '):'')+'</span></span></button>';
+}
+function renderCatBody(bg){
+  const list=catFiltered(),body=$('.cat-body',bg);
+  if(!list.length){body.innerHTML='<div class="cat-empty">Không tìm thấy mẫu nào'+(CAT.q?' cho “'+esc(CAT.q)+'”':'')+'.</div>';return;}
+  if(CAT.cat==='all'&&!CAT.q.trim()&&categories(list).length>1){
+    body.innerHTML=categories(list).map(([c,n])=>'<section class="cat-grp"><h4>'+esc(c)+'<small>'+n+' mẫu</small></h4><div class="pgrid">'+
+      list.filter(p=>catOf(p)===c).map(pcard).join('')+'</div></section>').join('');
+  }else body.innerHTML='<div class="pgrid">'+list.map(pcard).join('')+'</div>';
+}
+function renderCatChips(bg){
+  const cats=categories(visibleProducts()),box=$('.cat-tools .chips',bg);
+  if(cats.length<2){box.hidden=true;return;}
+  box.hidden=false;
+  box.innerHTML='<button class="chip'+(CAT.cat==='all'?' on':'')+'" data-cat="all">Tất cả <small>'+visibleProducts().length+'</small></button>'+
+    cats.map(([c,n])=>'<button class="chip'+(CAT.cat===c?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+' <small>'+n+'</small></button>').join('');
+}
+function openCatalog(){
+  if(!categories(visibleProducts()).some(([c])=>c===CAT.cat))CAT.cat='all';
+  const bg=openModal('<div class="mh"><h2>Chọn mẫu sản phẩm</h2><button class="ibtn sm" data-x aria-label="Đóng">'+icon('close',16)+'</button></div>'+
+    '<div class="cat-tools"><input type="search" id="catQ" placeholder="Tìm theo mã hoặc tên mẫu…" autocomplete="off" enterkeyhint="search" value="'+esc(CAT.q)+'"><div class="chips" role="group" aria-label="Dòng sản phẩm"></div></div>'+
+    '<div class="cat-body"></div>','cat');
+  renderCatChips(bg);renderCatBody(bg);
+  const q=$('#catQ',bg);
+  q.addEventListener('input',()=>{CAT.q=q.value;renderCatBody(bg);});
+  $('.cat-tools .chips',bg).addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;CAT.cat=b.dataset.cat;renderCatChips(bg);renderCatBody(bg);$('.cat-body',bg).scrollTop=0;});
+  $('.cat-body',bg).addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b)return;closeModal(bg);if(b.dataset.pid!==S.pid)setProduct(b.dataset.pid);});
+  try{if(matchMedia('(pointer:fine)').matches)q.focus();}catch(e){}
+  const on=$('.pcard.on',bg);if(on)on.scrollIntoView({block:'center'});
+}
 function renderPicker(){
   const p=prod();if(!p){$('#picker').innerHTML='<p class="muted">Chưa có mẫu sản phẩm nào.</p>';return;}
   const L=S.data.leathers,d=dsg(p.id),cur=leatherOf(p);
   $('#picker').innerHTML=
-   '<div class="sec"><div class="sec-h"><h3><em>1</em>Chọn mẫu</h3></div><div class="prods">'+
-   visibleProducts().map(x=>'<button class="prod'+(x.id===S.pid?' on':'')+'" data-pid="'+esc(x.id)+'"><span class="code">'+esc(x.code)+'</span><span class="pn">'+esc(x.name)+'</span></button>').join('')+
-   '</div></div><div class="sec"><div class="sec-h"><h3><em>2</em>Chọn màu da</h3></div><div class="sw">'+
+   pickerProdSec(p)+
+   '<div class="sec"><div class="sec-h"><h3><em>2</em>Chọn màu da</h3></div><div class="sw">'+
    L.map(l=>{
      const bg='background:'+l.hex+(l.img?";background-image:url('"+l.img+"');background-size:cover;background-position:center":'');
      return '<button class="'+(l.id===d.leather?'on':'')+'" data-leather="'+esc(l.id)+'" style="'+esc(bg)+'" title="'+esc(l.name)+'" aria-label="'+esc(l.name)+'"></button>';
@@ -1694,16 +1807,21 @@ function renderAdmBody(){
   box.innerHTML=AD.tab==='products'?admProducts():AD.tab==='motifs'?admMotifs():AD.tab==='leathers'?admLeathers():AD.tab==='gallery'?admGallery():AD.tab==='intro'?admIntro():AD.tab==='contact'?admContact():AD.tab==='security'?admSecurity():admPublish();
   if(AD.tab==='publish'&&!FB.active)updateMeter();
 }
+const admPickInner=x=>'<span class="code">'+esc(x.code)+'</span><span class="an"><b>'+esc(x.name)+(x.sample?' <small class="muted">(mẫu minh hoạ)</small>':'')+'</b><small>'+esc((x.category||'').trim()||'Chưa có dòng sản phẩm')+'</small></span>';
 function admProducts(){
   const W=AD.W,p=W.products[AD.pi];
   return '<div class="adm-cols"><div class="adm-list">'+
-   W.products.map((x,i)=>'<div class="arow'+(i===AD.pi?' on':'')+'"><button class="pick" data-adm="selProd" data-i="'+i+'"><span class="code">'+esc(x.code)+'</span><span>'+esc(x.name)+(x.sample?' <small class="muted">(mẫu minh hoạ)</small>':'')+'</span></button>'+
+   (W.products.length>6?'<input type="search" class="adm-search" data-admq placeholder="Tìm mẫu theo mã, tên, dòng…" value="'+esc(AD.pq||'')+'">':'')+
+   W.products.map((x,i)=>'<div class="arow'+(i===AD.pi?' on':'')+'" data-s="'+esc(noAccent(x.code+' '+x.name+' '+(x.category||'')).toLowerCase())+'"'+(AD.pq&&!noAccent(x.code+' '+x.name+' '+(x.category||'')).toLowerCase().includes(noAccent(AD.pq).toLowerCase())?' hidden':'')+'><button class="pick" data-adm="selProd" data-i="'+i+'">'+admPickInner(x)+'</button>'+
      '<button class="ibtn sm" data-adm="upProd" data-i="'+i+'" title="Lên" '+(i===0?'disabled':'')+'>'+icon('up',14)+'</button><button class="ibtn sm" data-adm="downProd" data-i="'+i+'" title="Xuống" '+(i===W.products.length-1?'disabled':'')+'>'+icon('down',14)+'</button>'+
      '<button class="ibtn sm" data-adm="delProd" data-i="'+i+'" title="Xoá sản phẩm">'+icon('trash',14)+'</button></div>').join('')+
    '<button class="btn" data-adm="addProd">'+icon('plus',16)+'Thêm sản phẩm</button></div><div style="display:flex;flex-direction:column;gap:16px;min-width:0">'+(p?prodForm(p):'<p class="muted">Chọn hoặc thêm một sản phẩm.</p>')+'</div></div>';
 }
 function prodForm(p){
-  let h='<div class="card"><div class="grid2"><label class="fld"><span>Mã sản phẩm (A, B, C…)</span><input type="text" maxlength="6" data-ap="code" value="'+esc(p.code)+'"></label><label class="fld"><span>Tên sản phẩm</span><input type="text" data-ap="name" value="'+esc(p.name)+'"></label></div></div>';
+  let h='<div class="card"><div class="grid2"><label class="fld"><span>Mã mẫu (VD: V12-2)</span><input type="text" maxlength="12" data-ap="code" value="'+esc(p.code)+'"></label><label class="fld"><span>Tên mẫu</span><input type="text" data-ap="name" value="'+esc(p.name)+'"></label>'+
+   '<label class="fld"><span>Dòng sản phẩm</span><input type="text" data-ap="category" list="catList" value="'+esc(p.category||'')+'" placeholder="Ví da, Bao da điện thoại, Miếng dán da…"></label>'+
+   '<datalist id="catList">'+[...new Set(AD.W.products.map(x=>(x.category||'').trim()).filter(Boolean))].map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'+
+   '<p class="tip" style="margin-top:10px">Khách chọn mẫu theo dòng sản phẩm. Gõ đúng một cách viết cho cả dòng (chọn lại từ gợi ý) để các mẫu được gom chung.</p></div>';
   p.sides.forEach((s,i)=>{
     h+='<div class="card" data-si="'+i+'"><div class="row"><h4>Mặt '+(i+1)+'</h4><span class="sp"></span><button class="btn sm dng" data-adm="delSide" data-i="'+i+'">'+icon('trash',14)+'Xoá mặt này</button></div>'+
      '<div class="grid2"><label class="fld"><span>Tên mặt (khách sẽ thấy)</span><input type="text" data-as="label" value="'+esc(s.label)+'" placeholder="Mặt ngoài, Mặt trong…"></label>'+
@@ -1838,7 +1956,8 @@ function admPublish(){
 }
 function admInput(e){
   const t=e.target,W=AD.W;
-  if(t.dataset.ap!==undefined){W.products[AD.pi][t.dataset.ap]=t.value;markDirty();const n=$$('.arow.on .pick')[0];if(n)n.innerHTML='<span class="code">'+esc(W.products[AD.pi].code)+'</span><span>'+esc(W.products[AD.pi].name)+'</span>';return;}
+  if(t.dataset.admq!==undefined){AD.pq=t.value;const q=noAccent(t.value).toLowerCase().trim();$$('.adm-list .arow').forEach(r=>{r.hidden=!!q&&!r.dataset.s.includes(q);});return;}
+  if(t.dataset.ap!==undefined){W.products[AD.pi][t.dataset.ap]=t.value;markDirty();const n=$$('.arow.on .pick')[0];if(n)n.innerHTML=admPickInner(W.products[AD.pi]);return;}
   if(t.dataset.as!==undefined){
     const card=t.closest('[data-si]'),s=W.products[AD.pi].sides[+card.dataset.si],k=t.dataset.as;
     if(k==='label')s.label=t.value;
@@ -2046,7 +2165,7 @@ function encodeImg(c,alpha){
 function processUpload(file){
   return new Promise(async resolve=>{
     let im;try{im=await loadFileImage(file);}catch(e){toast('Không đọc được ảnh này.');return resolve(null);}
-    const src=downscale(im,1200),st=imgStats(src);
+    const src=downscale(im,2000),st=imgStats(src);
     const bg=openModal('<div class="mh"><h2>Chuẩn bị ảnh mẫu</h2><button class="ibtn sm" data-x aria-label="Đóng">'+icon('close',16)+'</button></div><div class="mb col"><div class="checker" id="upPrev"></div>'+
       '<label class="chk"><input type="checkbox" id="upRm"'+(st.alpha?'':' checked')+'><span>Xoá nền đồng màu (thường là nền trắng)</span></label>'+
       '<label class="sl"><span>Độ nhạy khi xoá nền</span><output id="upTolO">28</output><input type="range" id="upTol" min="4" max="80" value="28"></label>'+
@@ -2093,7 +2212,7 @@ function normalizeData(d){
   d.gallery=(Array.isArray(d.gallery)?d.gallery:[]).filter(g=>g&&g.img);
   d.gallery.forEach(g=>{if(!g.id)g.id='g'+uid();g.caption=g.caption||'';g.product=g.product||'';g.leather=g.leather||'';});
   d.products=(d.products||[]).map(p=>{
-    p.id=p.id||'p'+uid();p.code=p.code||'?';p.name=p.name||'';p.sides=(p.sides||[]).map(s=>{
+    p.id=p.id||'p'+uid();p.code=p.code||'?';p.name=p.name||'';p.category=typeof p.category==='string'?p.category.trim():'';p.sides=(p.sides||[]).map(s=>{
       s.id=s.id||'s'+uid();s.label=s.label||'Mặt';s.img=s.img||'';
       if(s.recolor===undefined)s.recolor=true;return s;});
     return p;});
@@ -2113,6 +2232,7 @@ function bindMain(){
   $('#picker').addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.gl){GAL.leather=b.dataset.gl;GAL.product='all';showView('gallery');}
+    else if(b.dataset.opencat!==undefined)openCatalog();
     else if(b.dataset.pid)setProduct(b.dataset.pid);
     else if(b.dataset.leather){const p=prod();dsg(p.id).leather=b.dataset.leather;commit();renderPicker();requestRender();}
   });
