@@ -2,7 +2,7 @@
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
-import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore/lite';
+import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getCount, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
 /** Email quản trị, giống firebase/firestore.rules. Quyền thật do quy tắc trên máy chủ quyết định. */
@@ -10,8 +10,9 @@ const QUAN_TRI = ['jinzo.davis@gmail.com'];
 const PHAN = 900_000;
 export const FONT_TOI_DA = 10 * 1024 * 1024;
 
-export interface Nguoi { uid: string; email: string; ten: string; quanTri: boolean }
-export interface NhanVien { uid: string; email: string; ten: string; mo: boolean }
+/** `quanTri`: chủ xưởng, quản lý tài khoản. `quanLy`: chủ và admin, xem hết đơn, chuyển đơn, xóa mẫu và font. */
+export interface Nguoi { uid: string; email: string; ten: string; quanTri: boolean; quanLy: boolean }
+export interface NhanVien { uid: string; email: string; ten: string; mo: boolean; admin: boolean; chu: boolean }
 
 const cauHinh = (window as unknown as { DAVIS_FIREBASE_CONFIG: FirebaseOptions }).DAVIS_FIREBASE_CONFIG, GIA_LAP = import.meta.env.VITE_GIA_LAP;
 const noiAuth = (a: Auth) => { if (GIA_LAP) connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true }); return a; };
@@ -37,56 +38,122 @@ export async function dangNho(): Promise<{ uid: string; email: string } | null> 
 }
 /** Hỏi máy chủ xem tài khoản có trong danh sách nhân viên không. null là không được vào. Mất mạng thì báo lỗi. */
 export async function hoiQuyen(u: { uid: string; email: string }): Promise<Nguoi | null> {
-  if (QUAN_TRI.includes(u.email.toLowerCase())) return { ...u, ten: 'Quản trị', quanTri: true };
+  if (QUAN_TRI.includes(u.email.toLowerCase())) return { ...u, ten: 'Quản trị', quanTri: true, quanLy: true };
   try {
     const d = (await getDoc(doc(db, 'dsNhanVien', u.uid))).data();
-    return d?.mo === true ? { ...u, ten: String(d.ten), quanTri: false } : null;
+    return d?.mo === true ? { ...u, ten: String(d.ten), quanTri: false, quanLy: d.vai === 'admin' } : null;
   } catch (e) { if (ma(e) === 'permission-denied') return null; throw bangLoi(e); }
 }
 export const dangNhap = (email: string, mk: string) => chay(() => signInWithEmailAndPassword(auth, email, mk));
 export const dangXuat = () => signOut(auth);
 export const quenMatKhau = (email: string) => chay(async () => { auth.languageCode = 'vi'; await sendPasswordResetEmail(auth, email); });
 
-// ---- Nhân viên (chỉ quản trị)
-export const dsNhanVien = () => chay(async () => (await getDocs(collection(db, 'dsNhanVien'))).docs.map((d): NhanVien => ({ uid: d.id, email: String(d.get('email')), ten: String(d.get('ten')), mo: d.get('mo') === true })));
+// ---- Nhân viên (chủ xưởng quản lý; admin chỉ xem tên để chuyển đơn)
+export const dsNhanVien = (toi: Nguoi) => chay(async () => {
+  const doc1 = async () => (await getDocs(collection(db, 'dsNhanVien'))).docs.map((d): NhanVien => ({ uid: d.id, email: String(d.get('email')), ten: String(d.get('ten')), mo: d.get('mo') === true, admin: d.get('vai') === 'admin', chu: QUAN_TRI.includes(String(d.get('email')).toLowerCase()) }));
+  let ds = await doc1();
+  // Ghi tên chủ xưởng vào danh sách để admin chuyển đơn cho anh được.
+  if (toi.quanTri && !ds.some((n) => n.uid === toi.uid)) { await setDoc(doc(db, 'dsNhanVien', toi.uid), { email: toi.email, ten: toi.ten, mo: true, vai: 'admin', luc: serverTimestamp() }); ds = await doc1(); }
+  return ds.sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
+});
+export const datVai = (uid: string, admin: boolean) => chay(() => updateDoc(doc(db, 'dsNhanVien', uid), { vai: admin ? 'admin' : 'nhanvien' }));
 export const moKhoa = (uid: string, mo: boolean) => chay(() => updateDoc(doc(db, 'dsNhanVien', uid), { mo }));
-const ghiNhanVien = (uid: string, email: string, ten: string) => setDoc(doc(db, 'dsNhanVien', uid), { email, ten, mo: true, luc: serverTimestamp() });
+const ghiNhanVien = (uid: string, email: string, ten: string, admin: boolean) => setDoc(doc(db, 'dsNhanVien', uid), { email, ten, mo: true, vai: admin ? 'admin' : 'nhanvien', luc: serverTimestamp() });
 /** Tạo bằng một phiên phụ để quản trị không bị đăng xuất. Trả 'da-co' nếu email đã có tài khoản. */
-export async function themNhanVien(email: string, ten: string, mk: string): Promise<'xong' | 'da-co'> {
+export async function themNhanVien(email: string, ten: string, mk: string, admin: boolean): Promise<'xong' | 'da-co'> {
   const phu = initializeApp(cauHinh, `phu-${Date.now()}`);
   try {
     const u = await createUserWithEmailAndPassword(noiAuth(initializeAuth(phu, { persistence: inMemoryPersistence })), email, mk);
-    await ghiNhanVien(u.user.uid, email, ten);
+    await ghiNhanVien(u.user.uid, email, ten, admin);
     return 'xong';
   } catch (e) {
     if (ma(e) === 'auth/email-already-in-use') return 'da-co';
     throw bangLoi(e);
   } finally { await deleteApp(phu); }
 }
-export const capQuyen = (uid: string, email: string, ten: string) => chay(() => ghiNhanVien(uid, email, ten));
+export const capQuyen = (uid: string, email: string, ten: string, admin: boolean) => chay(() => ghiNhanVien(uid, email, ten, admin));
 
 // ---- Thư viện demo
+const loiDs = (s: string) => Object.assign(new Error(s), { name: 'DS' });
 export interface Demo { id: string; ma: string; ten: string; tenSua: string; luc: number; anh: Uint8Array<ArrayBuffer> }
 const NOI_DUNG = 900_000;
 const doiNen = async (b: BlobPart, s: GenericTransformStream) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s as ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>)).arrayBuffer());
+const nenLai = async (svg: string) => {
+  const b = await doiNen(svg, new CompressionStream('gzip'));
+  if (b.length > NOI_DUNG) throw loiDs('Bản vẽ này quá nặng để lưu chung. Bớt hình rồi thử lại.');
+  return Bytes.fromUint8Array(b);
+};
+const giaiNen = async (b: Bytes) => new TextDecoder().decode(await doiNen(new Uint8Array(b.toUint8Array()), new DecompressionStream('gzip')));
 const thanhDemo = (id: string, d: Record<string, unknown>): Demo => ({ id, ma: String(d.ma), ten: String(d.ten), tenSua: String(d.tenSua), luc: (d.luc as Timestamp).toMillis(), anh: new Uint8Array((d.anh as Bytes).toUint8Array()) });
-export const dsDemo = () => chay(async () => (await getDocs(collection(db, 'dsDemo'))).docs.map((d) => thanhDemo(d.id, d.data())));
+/** Chỉ tải mẫu mới hoặc vừa đổi so với bản đã nhớ. Đếm lại tổng số: lệch tức là có mẫu bị xóa, khi đó mới tải hết. */
+export const dsDemo = (nho: Demo[] = []) => chay(async () => {
+  const c = collection(db, 'dsDemo'), het = async () => (await getDocs(c)).docs.map((d) => thanhDemo(d.id, d.data()));
+  if (!nho.length) return het();
+  const moi = (await getDocs(query(c, where('luc', '>', Timestamp.fromMillis(Math.max(...nho.map((m) => m.luc)) + 1))))).docs.map((d) => thanhDemo(d.id, d.data())), co = new Set(moi.map((m) => m.id));
+  const ds = [...nho.filter((m) => !co.has(m.id)), ...moi];
+  return (await getCount(c)).data().count === ds.length ? ds : het();
+});
 export const docDemo = (id: string) => chay(async () => { const d = await getDoc(doc(db, 'dsDemo', id)); return d.exists() ? thanhDemo(id, d.data()) : null; });
 export const taiDemo = (id: string) => chay(async () => {
   const b = (await getDoc(doc(db, 'dsDemo', id, 'noiDung', 'svg'))).get('b') as Bytes | undefined;
-  if (!b) throw Object.assign(new Error('Mẫu này đã bị xóa khỏi thư viện.'), { name: 'DS' });
-  return new TextDecoder().decode(await doiNen(new Uint8Array(b.toUint8Array()), new DecompressionStream('gzip')));
+  if (!b) throw loiDs('Mẫu này đã bị xóa khỏi thư viện.');
+  return giaiNen(b);
 });
 /** Ghi thông tin và nội dung cùng một lần: không bao giờ có mẫu dở dang. */
 export const ghiDemo = (id: string, m: { ma: string; ten: string; anh: Uint8Array; svg: string }, nguoi: Nguoi) => chay(async () => {
-  const b = await doiNen(m.svg, new CompressionStream('gzip'));
-  if (b.length > NOI_DUNG) throw Object.assign(new Error('Bản vẽ này quá nặng để đưa vào thư viện. Bớt hình rồi thử lại.'), { name: 'DS' });
+  const b = await nenLai(m.svg);
   const w = writeBatch(db);
   w.set(doc(db, 'dsDemo', id), { ma: m.ma, ten: m.ten, anh: Bytes.fromUint8Array(m.anh), sua: nguoi.uid, tenSua: nguoi.ten, luc: serverTimestamp() });
-  w.set(doc(db, 'dsDemo', id, 'noiDung', 'svg'), { b: Bytes.fromUint8Array(b) });
+  w.set(doc(db, 'dsDemo', id, 'noiDung', 'svg'), { b });
   await w.commit();
 });
 export const xoaDemo = (id: string) => chay(async () => { const w = writeBatch(db); w.delete(doc(db, 'dsDemo', id, 'noiDung', 'svg')); w.delete(doc(db, 'dsDemo', id)); await w.commit(); });
+
+// ---- Đơn demo của khách. Mã tài liệu là mã đơn.
+export type TrangThai = 'thietke' | 'dagui' | 'cansua' | 'dachot' | 'dacat';
+export type PhanDon = 'demo' | 'cat';
+export interface TinDon { khach: string; sdt: string; mauDa: string; ghiChu: string }
+export interface Don extends TinDon { ma: string; giao: string; tenGiao: string; tenTao: string; taoLuc: number; tt: TrangThai; thang: string; coCat: boolean; anh: Uint8Array<ArrayBuffer>; tenSua: string; luc: number }
+const thanhDon = (ma: string, d: Record<string, unknown>): Don => {
+  const s = (k: string) => String(d[k] ?? ''), t = (k: string) => (d[k] as Timestamp).toMillis();
+  return { ma, khach: s('khach'), sdt: s('sdt'), mauDa: s('mauDa'), ghiChu: s('ghiChu'), giao: s('giao'), tenGiao: s('tenGiao'), tenTao: s('tenTao'), taoLuc: t('taoLuc'), tt: d.tt as TrangThai, thang: s('thang'), coCat: d.coCat === true, anh: new Uint8Array((d.anh as Bytes).toUint8Array()), tenSua: s('tenSua'), luc: t('luc') };
+};
+const CHO: TrangThai[] = ['thietke', 'dagui', 'cansua', 'dachot'];
+const vet = (n: Nguoi) => ({ sua: n.uid, tenSua: n.ten, luc: serverTimestamp() });
+/** Đơn còn chờ, hoặc đơn đã gửi file cắt trong một tháng ("2026-12"). Nhân viên chỉ hỏi được đơn của mình. */
+export const dsDon = (n: Nguoi, thang = '') => chay(async () => {
+  const loc = [thang ? where('thang', '==', thang) : where('tt', 'in', CHO), ...(n.quanLy ? [] : [where('giao', '==', n.uid)])];
+  return (await getDocs(query(collection(db, 'dsDon'), ...loc))).docs.map((d) => thanhDon(d.id, d.data()));
+});
+/** null: chưa có đơn này. 'khac': có rồi nhưng do người khác phụ trách. */
+export const docDon = (id: string): Promise<Don | null | 'khac'> => chay(async () => {
+  try { const d = await getDoc(doc(db, 'dsDon', id)); return d.exists() ? thanhDon(id, d.data()) : null; } catch (e) { if (ma(e) === 'permission-denied') return 'khac'; throw e; }
+});
+export const taiDon = (id: string, phan: PhanDon) => chay(async () => {
+  const b = (await getDoc(doc(db, 'dsDon', id, 'noiDung', phan))).get('b') as Bytes | undefined;
+  if (!b) throw loiDs('Không thấy bản vẽ của đơn này.');
+  return giaiNen(b);
+});
+export const taoDon = (id: string, t: TinDon, anh: Uint8Array, svg: string, n: Nguoi) => chay(async () => {
+  const b = await nenLai(svg), w = writeBatch(db);
+  w.set(doc(db, 'dsDon', id), { ...t, giao: n.uid, tenGiao: n.ten, tao: n.uid, tenTao: n.ten, taoLuc: serverTimestamp(), tt: 'thietke', thang: '', coCat: false, anh: Bytes.fromUint8Array(anh), ...vet(n) });
+  w.set(doc(db, 'dsDon', id, 'noiDung', 'demo'), { b });
+  await w.commit();
+});
+/** Lưu bản vẽ của đơn. Ảnh nhỏ chỉ đổi theo bản demo. */
+export const ghiBanVe = (id: string, phan: PhanDon, svg: string, anh: Uint8Array | null, n: Nguoi) => chay(async () => {
+  const b = await nenLai(svg), w = writeBatch(db);
+  w.update(doc(db, 'dsDon', id), { ...(anh ? { anh: Bytes.fromUint8Array(anh) } : {}), ...(phan === 'cat' ? { coCat: true } : {}), ...vet(n) });
+  w.set(doc(db, 'dsDon', id, 'noiDung', phan), { b });
+  await w.commit();
+});
+export const suaTinDon = (id: string, t: TinDon, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { ...t, ...vet(n) }));
+const thangNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+export const datTrangThai = (id: string, tt: TrangThai, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { tt, thang: tt === 'dacat' ? thangNay() : '', ...vet(n) }));
+export const chuyenDon = (ids: string[], cho: { uid: string; ten: string }, n: Nguoi) => chay(async () => {
+  for (let i = 0; i < ids.length; i += 400) { const w = writeBatch(db); for (const id of ids.slice(i, i + 400)) w.update(doc(db, 'dsDon', id), { giao: cho.uid, tenGiao: cho.ten, ...vet(n) }); await w.commit(); }
+});
+export const xoaDon = (id: string) => chay(async () => { const w = writeBatch(db); for (const p of ['demo', 'cat']) w.delete(doc(db, 'dsDon', id, 'noiDung', p)); w.delete(doc(db, 'dsDon', id)); await w.commit(); });
 
 // ---- Kho font chung
 export async function maFont(b: ArrayBuffer): Promise<string> {

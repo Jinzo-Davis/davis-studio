@@ -4,7 +4,7 @@ import { datKhoXuong, type FontMeta } from './kho-font';
 import { khoXuong } from './man-font';
 import { themFontMoi } from './man-them-font';
 import * as mc from './may-chu';
-import { khoDoc, khoGhi, khoXoa } from './tep';
+import { khoDoc, khoGhi, khoKhoa, khoXoa } from './tep';
 
 export let toi: mc.Nguoi | null = null;
 
@@ -64,7 +64,7 @@ async function noiKho() {
   const nho = await khoDoc<FontMeta[]>('dsFont').catch(() => undefined);
   if (nho) datKhoXuong(nho, mc.taiFont);
   khoXuong.them = () => void themFontMoi(toi!, taiLai);
-  if (toi!.quanTri) khoXuong.xoa = async (f) => { await mc.xoaFont(f); await khoXoa(`font:${f.id}`).catch(() => {}); await taiLai(); };
+  if (toi!.quanLy) khoXuong.xoa = async (f) => { await mc.xoaFont(f); await khoXoa(`font:${f.id}`).catch(() => {}); await taiLai(); };
   await taiLai();
 }
 async function taiLai() {
@@ -83,5 +83,5 @@ export function ganMenuToi(duocRoi: () => Promise<boolean>, manNhanVien: () => v
   const dong = () => { document.querySelector<HTMLDetailsElement>('.toi')!.open = false; };
   $('#nv')?.addEventListener('click', () => { dong(); manNhanVien(); });
   $('#doimk').onclick = async () => { dong(); try { await mc.quenMatKhau(toi!.email); bao(`Đã gửi thư đổi mật khẩu tới ${toi!.email}.`); } catch (e) { bao((e as Error).message); } };
-  $('#thoatra').onclick = async () => { dong(); if (!(await duocRoi())) return; await khoXoa('nguoi').catch(() => {}); await khoXoa('nhap').catch(() => {}); await mc.dangXuat(); location.reload(); };
+  $('#thoatra').onclick = async () => { dong(); if (!(await duocRoi())) return; await khoXoa('nguoi').catch(() => {}); for (const k of await khoKhoa().catch(() => [])) if (/^(nhap|bangTam)/.test(String(k))) await khoXoa(String(k)).catch(() => {}); await mc.dangXuat(); location.reload(); };
 }

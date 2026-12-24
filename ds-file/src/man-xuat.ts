@@ -6,6 +6,7 @@ import { demTrung, khungCua, tamLo, type Hinh } from '../../loi/hinh-hoc';
 import { laQuyUoc, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { bv, chuCanXem, dangChon, duongHo, sotLai, tenXuat } from './ban-ve';
 import { $, anhXem, bao, hoi, soVn, thoat } from './chung';
+import { sauXuat } from './man-don';
 import { chonLuu, daHuy, ghi, ghiThang, taiXuong } from './tep';
 
 type Pham = 'chon' | 'het';
@@ -50,9 +51,11 @@ ${sot.length ? `<div class="canh"><p>${[sotHinh && `${sotHinh} hình nằm trong
         const tep = await chonLuu(`${ten}.${k}`, k, bv.tep);
         await ghi(tep, chu);
         bao(`Đã xuất ${tep.name}`);
+        void sauXuat();
       } else {
         taiXuong(`${ten}.${k}`, chu, k);
         bao(`Đã tải ${ten}.${k} vào thư mục Tải về. Muốn chọn chỗ lưu, dùng Chrome hoặc Edge trên máy tính.`);
+        void sauXuat();
       }
     } catch (x) {
       if (!daHuy(x) && (await hoi('Chưa xuất được', (x as Error).message, chu ? ['Tải về máy', 'Đóng'] : ['Đóng'])) === 0 && chu) taiXuong(`${ten}.${k}`, chu, k);

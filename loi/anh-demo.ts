@@ -37,7 +37,7 @@ export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000): { svg: string;
   const le = Math.max(k.w, k.h) * 0.06, W = k.w + 2 * le, H = k.h + 2 * le, ti = canh / Math.max(W, H), n = Math.max(W, H) / 1000;
   const chuCat = ds.filter((h) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu').flatMap((h) => thanhDuong(h.dang).map((p) => ({ p, h }))), cat = chuCat.map((c) => c.p);
   const chuKin = chuCat.filter((c) => c.p.kin), kin = chuKin.map((c) => c.p), vai = phanVai(kin), theo = (v: Vai) => chuoiD(kin.filter((_, i) => vai[i] === v));
-  const lo = chuoiD(ds.filter((h) => h.dang.loai === 'lo').flatMap((h) => thanhDuong(h.dang))), toi = sangToi(kieu.da, doSang(kieu.da) < 0.25 ? 0.3 : -0.35);
+  const lo = chuoiD(ds.filter((h) => h.dang.loai === 'lo').flatMap((h) => thanhDuong(h.dang))), toi = sangToi(kieu.da, doSang(kieu.da) < 0.25 ? 0.3 : doSang(kieu.da) > 0.88 ? -0.8 : -0.35);
   // Hình tô màu riêng: miếng da vẽ trước lỗ thủng để lỗ vẫn hở; tô cho chính lỗ thì vẽ sau.
   const rieng = (sau: boolean) => ds.filter((h) => h.to).map((h) => {
     const cua = chuKin.flatMap((c, i) => (c.h === h ? [{ p: c.p, v: vai[i] }] : [])), laLo = cua.length > 0 && cua.every((c) => c.v === 'lo' || c.v === 'cham');

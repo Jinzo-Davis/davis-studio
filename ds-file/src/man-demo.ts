@@ -33,7 +33,7 @@ export async function manDemo(veLai: () => void) {
     const q = tim.value.trim().split(/\s+/).map(tim1).filter(Boolean), loc = ds.filter((m) => q.every((t) => tim1(m.ma + m.ten).includes(t)));
     anh.forEach(URL.revokeObjectURL);
     anh = loc.map((m) => URL.createObjectURL(new Blob([m.anh])));
-    nd.innerHTML = loc.length ? `<div class="luoi-the">${loc.map((m, i) => `<div class="the demo"><button class="mo1" data-mo="${m.id}"><span class="hinh"><img src="${anh[i]}" alt="" loading="lazy"></span><span class="chu"><b>${thoat(m.ma)}</b><span class="mo nho">${thoat(m.ten || 'Không ghi tên')}</span></span></button><div class="viec"><button class="nut" data-sua="${m.id}">Sửa mẫu gốc</button>${toi?.quanTri ? `<button class="nut" data-xoa="${m.id}">Xóa</button>` : ''}</div></div>`).join('')}</div>`
+    nd.innerHTML = loc.length ? `<div class="luoi-the">${loc.map((m, i) => `<div class="the demo"><button class="mo1" data-mo="${m.id}"><span class="hinh"><img src="${anh[i]}" alt="" loading="lazy"></span><span class="chu"><b>${thoat(m.ma)}</b><span class="mo nho">${thoat(m.ten || 'Không ghi tên')}</span></span></button><div class="viec"><button class="nut" data-sua="${m.id}">Sửa mẫu gốc</button>${toi?.quanLy ? `<button class="nut" data-xoa="${m.id}">Xóa</button>` : ''}</div></div>`).join('')}</div>`
       : `<div class="trong"><p>${q.length ? 'Không có mẫu nào khớp.' : 'Thư viện chưa có mẫu nào. Vẽ xong một mẫu, bấm Demo rồi chọn "Lưu vào thư viện".'}</p></div>`;
     const bam = (s: 'mo' | 'sua' | 'xoa', f: (m: mc.Demo) => Promise<void>) => nd.querySelectorAll<HTMLElement>(`[data-${s}]`).forEach((b) => {
       b.onclick = async () => {
@@ -58,7 +58,7 @@ export async function manDemo(veLai: () => void) {
   ds = (await nhoDs())?.sort(theoMa) ?? null;
   ve();
   try {
-    const moi = (await mc.dsDemo()).sort(theoMa);
+    const moi = (await mc.dsDemo(ds ?? [])).sort(theoMa);
     const doi = JSON.stringify(moi.map((m) => [m.id, m.luc])) !== JSON.stringify(ds?.map((m) => [m.id, m.luc]));
     ds = moi;
     if (doi || !moi.length) ve();
@@ -88,7 +88,7 @@ export async function luuDemo() {
           const g = await hoi(nay ? 'Mẫu gốc đã bị người khác sửa' : 'Mẫu gốc đã bị xóa', nay ? `${nay.tenSua} vừa sửa mẫu này. Nên lưu thành mẫu mới để không mất phần của ai.` : 'Lưu bản này thành mẫu mới?', nay ? ['Lưu thành mẫu mới', 'Ghi đè', 'Hủy'] : ['Lưu thành mẫu mới', 'Hủy']);
           if (g === 0) id = crypto.randomUUID(); else if (!nay || g !== 1) return;
         }
-      } else if ((await mc.dsDemo()).some((m) => tim1(m.ma + m.ten) === tim1(ma + ten)) && (await hoi('Đã có mẫu này', `Thư viện đã có mẫu ${ma} ${ten}. Vẫn lưu thêm một mẫu nữa?`, ['Lưu thêm', 'Hủy'])) !== 0) return;
+      } else if ((await mc.dsDemo(await nhoDs())).some((m) => tim1(m.ma + m.ten) === tim1(ma + ten)) && (await hoi('Đã có mẫu này', `Thư viện đã có mẫu ${ma} ${ten}. Vẫn lưu thêm một mẫu nữa?`, ['Lưu thêm', 'Hủy'])) !== 0) return;
       bao('Đang lưu vào thư viện…');
       const anh = new Uint8Array(await (await anhNho(hinh)).arrayBuffer());
       const svg = ghiSvg(hinh, giong);
@@ -100,7 +100,7 @@ export async function luuDemo() {
     } catch (e) { nhac = `Chưa lưu được. ${nhacQuyen((e as Error).message)}`; }
   }
 }
-async function anhNho(hinh: typeof bv.hinh): Promise<Blob> {
-  for (const [c, q] of [[420, 0.85], [320, 0.7], [220, 0.6]]) { const b = await thanhAnh(hinh, kieuGoc(), c, 'image/webp', q); if (b.size <= 60000) return b; }
+export async function anhNho(hinh: typeof bv.hinh, kieu = kieuGoc()): Promise<Blob> {
+  for (const [c, q] of [[420, 0.85], [320, 0.7], [220, 0.6]]) { const b = await thanhAnh(hinh, kieu, c, 'image/webp', q); if (b.size <= 60000) return b; }
   throw new Error('Không tạo được ảnh nhỏ cho mẫu này.');
 }

@@ -1,0 +1,186 @@
+// Chờ chốt demo: đơn khách đang thiết kế, theo dõi tới khi khách chốt và gửi file cắt.
+import { khongDau, type Hinh } from '../../loi/hinh-hoc';
+import { docGiong, docSvg, ghiSvg } from '../../loi/svg';
+import { bv, daLuuDon, daSua, luu, moCuaDon, noiDon } from './ban-ve';
+import { $, bao, hoi, hoiForm, thoat } from './chung';
+import { toi } from './dang-nhap';
+import { kieuDemo } from './man-anh';
+import { anhNho } from './man-demo';
+import * as mc from './may-chu';
+
+export const TT: Record<mc.TrangThai, string> = { thietke: 'Đang thiết kế', dagui: 'Đã gửi khách', cansua: 'Khách cần sửa', dachot: 'Khách đã chốt', dacat: 'Đã gửi file cắt' };
+const PHAN: Record<mc.PhanDon, string> = { demo: 'Demo', cat: 'File cắt' };
+const gon = (s: string) => khongDau(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
+export const chuanMa = (s: string) => khongDau(s).toUpperCase().replace(/[^A-Z0-9-]+/g, '').replace(/^-+/, '');
+export const chuanSdt = (s: string) => s.replace(/^\s*(\+|00)84/, '0').replace(/[^0-9]/g, '');
+const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Khu đơn demo chưa mở: chưa dán quy tắc mới vào Firebase (xem docs/DS-FILE-FIREBASE.md).' : s);
+const tenBan = (d: { ma: string; khach: string }, phan: mc.PhanDon) => `${d.ma} ${d.khach}`.trim() + (phan === 'cat' ? ' - file cat' : '');
+const ngay = (l: number) => { const d = new Date(l), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }); };
+const anhCua = async (ds: Hinh[]) => new Uint8Array(await (await anhNho(ds, kieuDemo())).arrayBuffer());
+const coHinh = (ds: Hinh[]) => ds.some((h) => !h.an);
+
+/** Hộp nhập thông tin đơn. Trả null nếu hủy. */
+async function hoiTin(tieuDe: string, nut: string, cu: Partial<mc.TinDon> & { ma?: string }, suaMa: boolean, xong: (ma: string, t: mc.TinDon) => Promise<string | void>): Promise<boolean> {
+  let ma = cu.ma ?? '', t: mc.TinDon = { khach: cu.khach ?? '', sdt: cu.sdt ?? '', mauDa: cu.mauDa ?? '', ghiChu: cu.ghiChu ?? '' }, nhac = '';
+  for (;;) {
+    const c = await hoiForm(tieuDe, `<div class="o2">${suaMa ? `<label class="o">Mã đơn<input type="text" id="ddma" maxlength="40" autocomplete="off" value="${thoat(ma)}"></label>` : `<div class="o">Mã đơn<b>${thoat(ma)}</b></div>`}<label class="o">Số điện thoại khách<input type="tel" id="ddsdt" maxlength="20" autocomplete="off" value="${thoat(t.sdt)}"></label></div>
+<label class="o">Tên khách<input type="text" id="ddkh" maxlength="100" autocomplete="off" value="${thoat(t.khach)}"></label><label class="o">Màu da<input type="text" id="ddda" maxlength="60" autocomplete="off" value="${thoat(t.mauDa)}"></label>
+<label class="o">Ghi chú, yêu cầu của khách<textarea id="ddgc" rows="3" maxlength="500">${thoat(t.ghiChu)}</textarea></label>${nhac ? `<p class="canh" role="alert">${thoat(nhac)}</p>` : ''}`, [nut, 'Hủy']);
+    if (c !== 0) return false;
+    const v = (s: string) => $<HTMLInputElement>(s).value.trim();
+    if (suaMa) ma = chuanMa(v('#ddma'));
+    t = { khach: v('#ddkh'), sdt: chuanSdt(v('#ddsdt')), mauDa: v('#ddda'), ghiChu: v('#ddgc') };
+    if (ma.length < 2) { nhac = 'Nhập mã đơn, gồm chữ, số và dấu gạch ngang.'; continue; }
+    if (t.sdt.length < 9 || t.sdt.length > 15) { nhac = 'Số điện thoại chưa đúng. Khách sẽ dùng số này để xem demo.'; continue; }
+    try { const l = await xong(ma, t); if (!l) return true; nhac = l; } catch (e) { nhac = nhacQuyen((e as Error).message); }
+  }
+}
+/** Tạo đơn mới từ bản đang vẽ. */
+export async function taoDon(): Promise<boolean> {
+  const { hinh, giong } = bv;
+  if (!coHinh(hinh)) { bao('Vẽ hoặc mở mẫu demo trước, rồi tạo đơn.'); return false; }
+  return hoiTin('Tạo đơn demo', 'Tạo đơn', {}, true, async (ma, t) => {
+    const co = await mc.docDon(ma);
+    if (co) return co === 'khac' ? `Mã đơn ${ma} đã có, người khác đang phụ trách.` : `Mã đơn ${ma} đã có trong khu chờ chốt. Đơn có nhiều món thì thêm đuôi, ví dụ ${ma}-2.`;
+    await mc.taoDon(ma, t, await anhCua(hinh), ghiSvg(hinh, giong), toi!);
+    const d = await mc.docDon(ma);
+    daLuuDon({ ma, phan: 'demo', luc: d && d !== 'khac' ? d.luc : 0 }, tenBan({ ma, khach: t.khach }, 'demo'), hinh, giong);
+    bao(`Đã tạo đơn ${ma}. Từ giờ bấm Lưu là lưu vào đơn này.`);
+  });
+}
+
+noiDon.luu = async () => {
+  const d = bv.don!, { hinh, giong, ten } = bv;
+  if (!coHinh(hinh)) { bao('Bản vẽ đang trống nên chưa lưu vào đơn.'); return false; }
+  try {
+    const nay = await mc.docDon(d.ma);
+    if (nay === null || nay === 'khac') {
+      await hoi('Chưa lưu được', nay ? `Đơn ${d.ma} đã chuyển cho người khác. Bấm "Lưu bản mới" nếu muốn giữ một bản trên máy.` : `Đơn ${d.ma} đã bị xóa. Bấm "Lưu bản mới" để giữ một bản trên máy.`, ['Đóng']);
+      return false;
+    }
+    if (d.phan === 'demo' && (nay.tt === 'dachot' || nay.tt === 'dacat')) {
+      if ((await hoi('Khách đã chốt demo này', 'Bản demo đang khóa để giữ đúng nội dung khách đã chốt. Muốn sửa thì chuyển đơn về "Khách cần sửa" và gửi khách xem lại.', ['Chuyển về Khách cần sửa và lưu', 'Hủy'])) !== 0) return false;
+      await mc.datTrangThai(d.ma, 'cansua', toi!);
+    } else if (nay.luc !== d.luc && nay.tenSua !== toi!.ten && (await hoi('Đơn đã có người khác sửa', `${nay.tenSua} sửa đơn này lúc ${ngay(nay.luc)}. Ghi đè bản vẽ bằng bản của anh chị?`, ['Ghi đè', 'Hủy'])) !== 0) return false;
+    await mc.ghiBanVe(d.ma, d.phan, ghiSvg(hinh, giong), d.phan === 'demo' ? await anhCua(hinh) : null, toi!);
+    const sau = await mc.docDon(d.ma);
+    daLuuDon({ ...d, luc: sau && sau !== 'khac' ? sau.luc : 0 }, ten, hinh, giong);
+    bao(`Đã lưu vào đơn ${d.ma} (${PHAN[d.phan].toLowerCase()}).`);
+    return true;
+  } catch (e) { await hoi('Chưa lưu được', `${nhacQuyen((e as Error).message)} Bản vẽ vẫn còn nguyên trên màn hình.`, ['Đóng']); return false; }
+};
+
+/** Sau khi gửi ảnh cho khách hoặc xuất file cắt: đổi trạng thái đơn đang mở. */
+export async function danhDau(tt: mc.TrangThai): Promise<boolean> {
+  const d = bv.don;
+  if (!d || (daSua() && !(await luu()))) return false;
+  try { await mc.datTrangThai(d.ma, tt, toi!); const s = await mc.docDon(d.ma); if (s && s !== 'khac') bv.don = { ...bv.don!, luc: s.luc }; bao(`Đơn ${d.ma}: ${TT[tt]}.`); return true; } catch (e) { bao((e as Error).message); return false; }
+}
+export async function sauXuat() {
+  const d = bv.don;
+  if (!d) return;
+  if (d.phan === 'demo') return void hoi('Đây là bản demo', 'File vừa xuất lấy từ bản demo, không phải file cắt trải phẳng. Mở "File cắt" của đơn này để xuất cho xưởng.', ['Đã hiểu']);
+  const n = await mc.docDon(d.ma).catch(() => null);
+  if (!n || n === 'khac' || n.tt === 'dacat') return;
+  if (n.tt !== 'dachot') return void hoi('Khách chưa chốt demo', `Đơn ${d.ma} đang ở "${TT[n.tt]}". Chờ khách chốt rồi hãy đưa file này cho xưởng cắt.`, ['Đã hiểu']);
+  if ((await hoi('Đã gửi file cắt cho xưởng?', `Đơn ${d.ma} sẽ rời khu chờ chốt. Vẫn tìm lại được ở mục "Đã gửi file cắt".`, ['Đã gửi', 'Chưa'])) === 0) await danhDau('dacat');
+}
+
+export async function manDon(veLai: () => void) {
+  const thangNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Chờ chốt demo</span></div><button id="ve">Quay lại bản vẽ</button><button id="dtao" class="chinh">Tạo đơn từ bản đang vẽ</button></header>
+<div class="than"><main class="mo-file don"><div class="hang"><h1>Chờ chốt demo</h1><input type="search" id="tim" placeholder="Tìm mã đơn, tên, số điện thoại" aria-label="Tìm đơn"></div>
+<div class="day loc-tt" role="group" aria-label="Lọc theo trạng thái"></div>
+<div class="hang loc2"><label class="ngang" id="othang" hidden>Tháng <input type="month" id="thang" value="${thangNay()}"></label>${toi!.quanLy ? '<label class="ngang">Người thiết kế <select id="nguoi"><option value="">Tất cả</option></select></label>' : ''}<span id="chuyen" class="ngang" hidden><b id="sochon"></b> <label class="ngang">chuyển cho <select id="cho"></select></label><button class="nut chinh" id="chuyenok">Chuyển đơn</button></span></div>
+<p class="canh" id="dloi" role="alert" hidden></p><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
+  $('#ve').onclick = veLai;
+  $('#dtao').onclick = async () => { if (await taoDon()) await tai(); };
+  const nd = $('#nd'), tim = $<HTMLInputElement>('#tim'), nguoi = document.querySelector<HTMLSelectElement>('#nguoi'), loi = (s: string) => { if (nd.isConnected) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
+  let ds: mc.Don[] = [], nv: mc.NhanVien[] = [], loc: mc.TrangThai | '' = '', chon = new Set<string>(), anh: string[] = [], ban = false, luot = 0;
+
+  function ve() {
+    if (!nd.isConnected) return;
+    const ai = nguoi?.value ?? '', cuaAi = ds.filter((d) => !ai || d.giao === ai), q = tim.value.trim().split(/\s+/).map(gon).filter(Boolean);
+    $('.loc-tt').innerHTML = (['', 'thietke', 'dagui', 'cansua', 'dachot', 'dacat'] as const).map((t) => `<button class="nut" data-tt="${t}" aria-pressed="${loc === t}">${t ? TT[t] : 'Tất cả đang chờ'}${loc === 'dacat' || t === 'dacat' ? '' : ` <b>${cuaAi.filter((d) => !t || d.tt === t).length}</b>`}</button>`).join('');
+    $('.loc-tt').querySelectorAll<HTMLElement>('[data-tt]').forEach((b) => { b.onclick = () => { const cu = loc; loc = b.dataset.tt as typeof loc; chon.clear(); $('#othang').hidden = loc !== 'dacat'; if ((cu === 'dacat') !== (loc === 'dacat')) void tai(); else ve(); }; });
+    const hien = cuaAi.filter((d) => (!loc || d.tt === loc) && q.every((t) => gon(d.ma + d.khach + d.sdt + d.mauDa).includes(t))).sort((a, b) => b.luc - a.luc);
+    const co = new Set(hien.map((d) => d.ma)), ql = toi!.quanLy;
+    chon = new Set([...chon].filter((m) => co.has(m)));
+    anh.forEach(URL.revokeObjectURL);
+    anh = hien.map((d) => URL.createObjectURL(new Blob([d.anh])));
+    nd.innerHTML = hien.length ? `<table class="nv don-bang"><thead><tr>${ql ? '<th><input type="checkbox" id="het" aria-label="Chọn tất cả đơn đang hiện"></th>' : ''}<th>Demo</th><th>Đơn</th><th>Màu da, ghi chú</th>${ql ? '<th>Người thiết kế</th>' : ''}<th>Trạng thái</th><th></th></tr></thead><tbody>${hien.map((d, i) => `<tr data-ma="${d.ma}">${ql ? `<td><input type="checkbox" data-chon aria-label="Chọn đơn ${d.ma}"></td>` : ''}
+<td><button class="anh-don" data-mo="demo" aria-label="Mở demo ${d.ma}"><img src="${anh[i]}" alt=""></button></td><td><b>${d.ma}</b><br>${thoat(d.khach || 'Không ghi tên')}<br><span class="mo">${thoat(d.sdt)}</span></td><td>${thoat(d.mauDa)}<br><span class="mo nho">${thoat(d.ghiChu)}</span></td>${ql ? `<td>${thoat(d.tenGiao)}</td>` : ''}
+<td><select data-doi class="tt-${d.tt}" aria-label="Trạng thái đơn ${d.ma}">${Object.entries(TT).map(([k, t]) => `<option value="${k}"${k === d.tt ? ' selected' : ''}>${t}</option>`).join('')}</select><br><span class="mo nho">${ngay(d.luc)}, ${thoat(d.tenSua)}</span></td>
+<td><button class="nut" data-mo="demo">Mở demo</button> <button class="nut" data-mo="cat">${d.coCat ? 'Mở file cắt' : 'Làm file cắt'}</button> <button class="nut" data-tin>Thông tin</button>${ql ? ' <button class="nut" data-xoa>Xóa</button>' : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="trong"><p>${q.length ? 'Không có đơn nào khớp.' : loc === 'dacat' ? 'Tháng này chưa có đơn nào.' : ds.length ? 'Không có đơn nào ở mục này.' : 'Chưa có đơn nào đang chờ. Mở một mẫu demo, sửa theo yêu cầu của khách, rồi bấm "Tạo đơn từ bản đang vẽ".'}</p></div>`;
+    const demChon = () => { if (!ql) return; $('#chuyen').hidden = !chon.size; $('#sochon').textContent = `${chon.size} đơn đang chọn,`; $<HTMLInputElement>('#het') && ($<HTMLInputElement>('#het').checked = chon.size === hien.length); };
+    nd.querySelectorAll<HTMLElement>('tr[data-ma]').forEach((r) => {
+      const d = hien.find((x) => x.ma === r.dataset.ma)!, c = r.querySelector<HTMLInputElement>('[data-chon]');
+      if (c) { c.checked = chon.has(d.ma); c.onchange = () => { if (c.checked) chon.add(d.ma); else chon.delete(d.ma); demChon(); }; }
+      r.querySelectorAll<HTMLElement>('[data-mo]').forEach((b) => { b.onclick = () => lam(() => mo(d, b.dataset.mo as mc.PhanDon)); });
+      r.querySelector<HTMLElement>('[data-tin]')!.onclick = () => lam(async () => { if (await hoiTin('Thông tin đơn', 'Lưu', d, false, async (ma, t) => { await mc.suaTinDon(ma, t, toi!); })) await tai(); });
+      r.querySelector<HTMLSelectElement>('[data-doi]')!.onchange = (e) => lam(async () => {
+        const tt = (e.target as HTMLSelectElement).value as mc.TrangThai;
+        if (tt === 'dacat' && !d.coCat && (await hoi('Đơn chưa có file cắt', `Đơn ${d.ma} chưa lưu file cắt trong app. Vẫn chuyển sang "Đã gửi file cắt"?`, ['Vẫn chuyển', 'Không'])) !== 0) return ve();
+        await mc.datTrangThai(d.ma, tt, toi!); await tai();
+      });
+      const x = r.querySelector<HTMLElement>('[data-xoa]');
+      if (x) x.onclick = () => lam(async () => { if ((await hoi('Xóa đơn?', `Đơn ${d.ma} ${d.khach} cùng bản demo và file cắt sẽ mất hẳn, không lấy lại được.`, ['Xóa đơn', 'Giữ lại'])) === 0) { await mc.xoaDon(d.ma); await tai(); } });
+    });
+    const het = document.querySelector<HTMLInputElement>('#het');
+    if (het) het.onchange = () => { chon = new Set(het.checked ? hien.map((d) => d.ma) : []); nd.querySelectorAll<HTMLInputElement>('[data-chon]').forEach((c) => { c.checked = het.checked; }); demChon(); };
+    demChon();
+  }
+  async function lam(f: () => Promise<unknown> | unknown) {
+    if (ban) return;
+    ban = true; loi('');
+    try { await f(); } catch (e) { loi(nhacQuyen((e as Error).message)); ve(); } finally { ban = false; }
+  }
+  async function mo(d: mc.Don, phan: mc.PhanDon) {
+    const don = { ma: d.ma, phan, luc: d.luc };
+    if (phan === 'demo' || d.coCat) {
+      if (await moCuaDon(tenBan(d, phan), await mc.taiDon(d.ma, phan), don)) { veLai(); if (phan === 'demo' && (d.tt === 'dachot' || d.tt === 'dacat')) bao('Khách đã chốt bản này. Muốn sửa thì chuyển đơn về "Khách cần sửa".'); }
+      return;
+    }
+    const dangCo = coHinh(bv.hinh) && !bv.don;
+    const c = await hoi('Đơn này chưa có file cắt', `File cắt là bản trải phẳng, khác hình demo. ${d.tt === 'dachot' ? '' : 'Khách chưa chốt demo, phần khắc còn có thể đổi. '}Bắt đầu từ phần khắc trong demo thì mở bản mới có sẵn tên, số, logo đúng cỡ; sau đó chép miếng cắt từ file mẫu vào.`, ['Bắt đầu từ phần khắc trong demo', ...(dangCo ? ['Dùng bản đang vẽ làm file cắt'] : []), 'Hủy']);
+    if (c === 0) {
+      const svg = await mc.taiDon(d.ma, 'demo'), khac = docSvg(svg).filter((h) => !h.an && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu)).map((h) => ({ ...h, khoa: undefined, dien: undefined }));
+      if (!khac.length) return loi('Bản demo chưa có phần khắc nào (chữ, hoặc hình màu xanh lá).');
+      if (await moCuaDon(tenBan(d, 'cat'), ghiSvg(khac, docGiong('<svg/>')), don, false)) { veLai(); bao(`Có ${khac.length} hình khắc từ demo. Mở file mẫu ở tab mới, chép miếng cắt rồi dán vào đây.`); }
+    } else if (dangCo && c === 1) {
+      const { hinh, giong } = bv;
+      await mc.ghiBanVe(d.ma, 'cat', ghiSvg(hinh, giong), null, toi!);
+      const s = await mc.docDon(d.ma);
+      daLuuDon({ ...don, luc: s && s !== 'khac' ? s.luc : 0 }, tenBan(d, 'cat'), hinh, giong);
+      veLai();
+      bao(`Đã lưu bản đang vẽ làm file cắt của đơn ${d.ma}.`);
+    }
+  }
+  async function tai() {
+    const l = ++luot, th = loc === 'dacat' ? $<HTMLInputElement>('#thang').value || thangNay() : '';
+    try {
+      const [moi, nv1] = await Promise.all([mc.dsDon(toi!, th), toi!.quanLy && !nv.length ? mc.dsNhanVien(toi!) : nv]);
+      if (l !== luot || !nd.isConnected) return;
+      ds = moi; nv = nv1; loi('');
+      if (nguoi && $<HTMLSelectElement>('#cho').options.length === 0) {
+        nguoi.insertAdjacentHTML('beforeend', nv.map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}${n.mo ? '' : ' (đã khóa)'}</option>`).join(''));
+        $('#cho').innerHTML = nv.filter((n) => n.mo).map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}</option>`).join('');
+      }
+      ve();
+    } catch (e) { if (l === luot && nd.isConnected) { nd.innerHTML = ''; loi(nhacQuyen((e as Error).message)); } }
+  }
+  tim.oninput = ve;
+  if (nguoi) nguoi.onchange = ve;
+  $('#thang').onchange = () => void tai();
+  $('#chuyenok').onclick = () => lam(async () => {
+    const n = nv.find((q) => q.uid === $<HTMLSelectElement>('#cho').value);
+    if (!n || (await hoi('Chuyển đơn?', `${chon.size} đơn sẽ do ${n.ten} làm tiếp. Người đang giữ sẽ không thấy các đơn này nữa.`, ['Chuyển', 'Không'])) !== 0) return;
+    const so = chon.size;
+    await mc.chuyenDon([...chon], n, toi!);
+    chon.clear();
+    bao(`Đã chuyển ${so} đơn cho ${n.ten}.`);
+    await tai();
+  });
+  await tai();
+}

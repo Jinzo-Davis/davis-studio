@@ -237,3 +237,20 @@ h2.cach { margin-top: 14px; }
 .con-tro { animation: nhay 1.1s steps(1) infinite; }
 @keyframes nhay { 55% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .con-tro { animation: none; } }
+
+#axem canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.loc-tt { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.loc2 { gap: 20px; min-height: 44px; margin-bottom: 10px; }
+.don .ngang { display: inline-flex; align-items: center; gap: 8px; }
+.don .ngang[hidden] { display: none; }
+.don-bang { max-width: none; }
+.don-bang td { vertical-align: middle; }
+.don-bang input[type=checkbox] { width: 20px; height: 20px; }
+.don-bang td .nut { min-height: 40px; padding: 0 12px; margin: 2px 0; }
+.anh-don { width: 120px; height: 90px; padding: 4px; border: 1px solid var(--vien); border-radius: 8px; background: #fff; }
+.anh-don img { width: 100%; height: 100%; object-fit: contain; }
+.don-bang .tt-dachot { border-color: #1b7a3d; background: #e8f5ec; font-weight: 600; }
+.don-bang .tt-cansua { border-color: #a93a0a; background: #fdf0ea; font-weight: 600; }
+.nv select { min-height: 40px; }
+.don .ngang { white-space: nowrap; }
+.nv + .mo { margin-top: 12px; }

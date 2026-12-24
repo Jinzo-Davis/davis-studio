@@ -3,16 +3,19 @@
 //   npx firebase emulators:exec --only firestore --project demo-ds "node quy-tac.mjs <đường dẫn firestore.rules>"
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({ projectId: 'demo-ds', firestore: { rules: readFileSync(process.argv[2], 'utf8'), host: '127.0.0.1', port: 8080 } });
 await env.clearFirestore();
 const vai = (uid, email) => env.authenticatedContext(uid, { email }).firestore();
-const la = env.unauthenticatedContext().firestore(), tu = vai('tu', 'tu@x.vn'), nv = vai('nv', 'nv@x.vn'), khoa = vai('khoa', 'khoa@x.vn'), qt = vai('qt', 'jinzo.davis@gmail.com');
+const la = env.unauthenticatedContext().firestore(), tu = vai('tu', 'tu@x.vn'), nv = vai('nv', 'nv@x.vn'), khoa = vai('khoa', 'khoa@x.vn'), qt = vai('qt', 'jinzo.davis@gmail.com'), ql = vai('ql', 'ql@x.vn'), nv2 = vai('nv2', 'nv2@x.vn');
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();
   await setDoc(doc(d, 'dsNhanVien/nv'), { email: 'nv@x.vn', ten: 'NV', mo: true });
   await setDoc(doc(d, 'dsNhanVien/khoa'), { email: 'khoa@x.vn', ten: 'K', mo: false });
+  await setDoc(doc(d, 'dsNhanVien/nv2'), { email: 'nv2@x.vn', ten: 'NV2', mo: true, vai: 'nhanvien' });
+  await setDoc(doc(d, 'dsNhanVien/ql'), { email: 'ql@x.vn', ten: 'QL', mo: true, vai: 'admin' });
+  await setDoc(doc(d, 'dsNhanVien/qlkhoa'), { email: 'k2@x.vn', ten: 'K2', mo: false, vai: 'admin' });
   await setDoc(doc(d, 'davisStudio/catalog'), { a: 1 });
 });
 const F = 'a'.repeat(40), G = 'b'.repeat(40), b = Bytes.fromUint8Array(new Uint8Array(1000));
@@ -84,7 +87,64 @@ for (const [t, d, u] of [['khách', la, 'x'], ['tự đăng ký', tu, 'tu'], ['b
   await chan(`${t} đọc nội dung mẫu`, getDoc(doc(d, 'dsDemo/m1/noiDung/svg')));
   await chan(`${t} thêm mẫu`, ca(d, 'm3', demo(u)));
 }
-await duoc('quản trị xóa mẫu', deleteDoc(doc(qt, 'dsDemo/m1')));
+await duoc('admin xóa mẫu', deleteDoc(doc(ql, 'dsDemo/m1')));
+
+// Admin (không phải chủ)
+await duoc('admin xem danh sách nhân viên', getDocs(collection(ql, 'dsNhanVien')));
+await chan('nhân viên tự lên admin', updateDoc(doc(nv, 'dsNhanVien/nv'), { vai: 'admin' }));
+await chan('admin đổi quyền người khác', updateDoc(doc(ql, 'dsNhanVien/nv'), { vai: 'admin' }));
+await chan('admin ghi catalog Studio', setDoc(doc(ql, 'davisStudio/catalog'), { a: 3 }));
+await chan('admin bị khóa xem danh sách', getDocs(collection(vai('qlkhoa', 'k2@x.vn'), 'dsNhanVien')));
+
+// Đơn demo
+const don = (u, o = {}) => ({ khach: 'Minh', sdt: '0907899890', mauDa: 'Xanh', ghiChu: '', giao: u, tenGiao: 'NV', tao: u, tenTao: 'NV', taoLuc: serverTimestamp(), tt: 'thietke', thang: '', coCat: false, anh: b, sua: u, tenSua: 'NV', luc: serverTimestamp(), ...o });
+const tao = (d, ma, m) => { const w = writeBatch(d); w.set(doc(d, `dsDon/${ma}`), m); w.set(doc(d, `dsDon/${ma}/noiDung/demo`), { b }); return w.commit(); };
+const doi = (d, ma, u, o) => updateDoc(doc(d, `dsDon/${ma}`), { sua: u, tenSua: 'NV', luc: serverTimestamp(), ...o });
+const nd = (d, ma, p) => setDoc(doc(d, `dsDon/${ma}/noiDung/${p}`), { b });
+await duoc('nhân viên hỏi mã chưa có', getDoc(doc(nv, 'dsDon/A1001')));
+await duoc('nhân viên tạo đơn', tao(nv, 'A1001', don('nv')));
+await duoc('nhân viên 2 tạo đơn', tao(nv2, 'A1002', don('nv2')));
+await chan('tạo đơn giao cho người khác', tao(nv, 'A1003', don('nv', { giao: 'nv2' })));
+await chan('tạo đơn mạo người tạo', tao(nv, 'A1003', don('nv', { tao: 'nv2' })));
+await chan('tạo đơn đã chốt sẵn', tao(nv, 'A1003', don('nv', { tt: 'dachot' })));
+await chan('mã đơn có ký tự lạ', tao(nv, 'a b', don('nv')));
+await chan('số điện thoại sai', tao(nv, 'A1003', don('nv', { sdt: '09abc' })));
+await chan('trường lạ', tao(nv, 'A1003', don('nv', { x: 1 })));
+await chan('giành đơn người khác bằng cách tạo đè', tao(nv, 'A1002', don('nv')));
+await duoc('xem đơn của mình', getDocs(query(collection(nv, 'dsDon'), where('giao', '==', 'nv'), where('tt', 'in', ['thietke', 'dagui']))));
+await chan('xem đơn của người khác', getDocs(query(collection(nv, 'dsDon'), where('giao', '==', 'nv2'))));
+await chan('nhân viên xem tất cả đơn', getDocs(collection(nv, 'dsDon')));
+await chan('mở đơn người khác', getDoc(doc(nv, 'dsDon/A1002')));
+await chan('đọc bản vẽ đơn người khác', getDoc(doc(nv, 'dsDon/A1002/noiDung/demo')));
+await chan('ghi bản vẽ đơn người khác', nd(nv, 'A1002', 'demo'));
+await chan('đổi trạng thái đơn người khác', doi(nv, 'A1002', 'nv', { tt: 'dagui' }));
+await chan('nhân viên tự chuyển đơn', doi(nv, 'A1001', 'nv', { giao: 'nv2', tenGiao: 'NV2' }));
+await chan('đổi giờ tạo', doi(nv, 'A1001', 'nv', { taoLuc: serverTimestamp() }));
+await chan('trạng thái lạ', doi(nv, 'A1001', 'nv', { tt: 'x' }));
+await chan('đã cắt mà thiếu tháng', doi(nv, 'A1001', 'nv', { tt: 'dacat' }));
+await duoc('sửa bản demo của mình', nd(nv, 'A1001', 'demo'));
+await duoc('thêm file cắt', nd(nv, 'A1001', 'cat'));
+await chan('phần lạ', nd(nv, 'A1001', 'khac'));
+await duoc('đổi trạng thái đơn mình', doi(nv, 'A1001', 'nv', { tt: 'dachot' }));
+await chan('sửa demo sau khi chốt', nd(nv, 'A1001', 'demo'));
+await duoc('sửa file cắt sau khi chốt', nd(nv, 'A1001', 'cat'));
+await duoc('mở lại để sửa', doi(nv, 'A1001', 'nv', { tt: 'cansua' }));
+await duoc('sửa lại được', nd(nv, 'A1001', 'demo'));
+await chan('nhân viên xóa đơn', deleteDoc(doc(nv, 'dsDon/A1001')));
+await duoc('admin xem hết', getDocs(collection(ql, 'dsDon')));
+await duoc('admin chuyển đơn', doi(ql, 'A1001', 'ql', { giao: 'nv2', tenGiao: 'NV2' }));
+await chan('người cũ hết quyền đọc', getDoc(doc(nv, 'dsDon/A1001')));
+await chan('người cũ hết quyền ghi', nd(nv, 'A1001', 'demo'));
+await duoc('người mới đọc được', getDoc(doc(nv2, 'dsDon/A1001/noiDung/demo')));
+await duoc('đã gửi file cắt', doi(nv2, 'A1001', 'nv2', { tt: 'dacat', thang: '2026-12' }));
+for (const [t, d, u] of [['khách', la, 'x'], ['tự đăng ký', tu, 'tu'], ['bị khóa', khoa, 'khoa'], ['admin bị khóa', vai('qlkhoa', 'k2@x.vn'), 'qlkhoa']]) {
+  await chan(`${t} đọc đơn`, getDoc(doc(d, 'dsDon/A1002')));
+  await chan(`${t} dò mã đơn`, getDoc(doc(d, 'dsDon/KHONGCO')));
+  await chan(`${t} xem danh sách đơn`, getDocs(collection(d, 'dsDon')));
+  await chan(`${t} đọc bản vẽ`, getDoc(doc(d, 'dsDon/A1002/noiDung/demo')));
+  await chan(`${t} tạo đơn`, tao(d, 'A1009', don(u)));
+}
+await duoc('admin xóa đơn', deleteDoc(doc(ql, 'dsDon/A1002')));
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();
 process.exit();

@@ -19,11 +19,17 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid))
         && get(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid)).data.mo == true);
     }
-    match /dsNhanVien/{uid} {
-      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
-      allow list, write: if isAdmin();
+    // Admin do chủ xưởng đặt: xem hết đơn, chuyển đơn, xoá mẫu và font. Không quản lý tài khoản.
+    function laQuanLy() {
+      return isAdmin() || (laNhanVien()
+        && get(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid)).data.get('vai', '') == 'admin');
     }
-    // Kho font chung: nhân viên đọc và thêm, chỉ admin sửa và xoá
+    match /dsNhanVien/{uid} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid) || laQuanLy();
+      allow list: if laQuanLy();
+      allow write: if isAdmin();
+    }
+    // Kho font chung: nhân viên đọc và thêm, admin sửa và xoá
     match /dsFont/{id} {
       allow read: if laNhanVien();
       allow create: if laNhanVien()
@@ -36,7 +42,7 @@ service cloud.firestore {
         && request.resource.data.bang in ['unicode', 'vni', 'tcvn3']
         && request.resource.data.phan is int && request.resource.data.phan >= 1 && request.resource.data.phan <= 12
         && request.resource.data.luc == request.time;
-      allow update, delete: if isAdmin();
+      allow update, delete: if laQuanLy();
       // Nội dung file font, cắt thành từng phần dưới 1 MB. Font đã vào kho rồi thì không ghi đè được.
       match /phan/{so} {
         allow read: if laNhanVien();
@@ -45,10 +51,10 @@ service cloud.firestore {
           && id.matches('[0-9a-f]{40}') && so.matches('[0-9]{2}') && int(so) < 12
           && request.resource.data.keys().hasOnly(['b'])
           && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
-        allow delete: if isAdmin();
+        allow delete: if laQuanLy();
       }
     }
-    // Thư viện demo: nhân viên đọc, thêm, sửa; chỉ admin xoá
+    // Thư viện demo: nhân viên đọc, thêm, sửa; admin xoá
     match /dsDemo/{id} {
       allow read: if laNhanVien();
       allow create, update: if laNhanVien()
@@ -59,13 +65,55 @@ service cloud.firestore {
         && request.resource.data.anh is bytes && request.resource.data.anh.size() <= 60000
         && request.resource.data.sua == request.auth.uid
         && request.resource.data.luc == request.time;
-      allow delete: if isAdmin();
+      allow delete: if laQuanLy();
       match /noiDung/{phan} {
         allow read: if laNhanVien();
         allow create, update: if laNhanVien() && phan == 'svg'
           && request.resource.data.keys().hasOnly(['b'])
           && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
-        allow delete: if isAdmin();
+        allow delete: if laQuanLy();
+      }
+    }
+    // Đơn demo của khách. Mã tài liệu là mã đơn. Nhân viên chỉ thấy đơn được giao cho mình, admin thấy hết.
+    match /dsDon/{ma} {
+      function cua(d) { return laQuanLy() || (laNhanVien() && d.giao == request.auth.uid); }
+      function hopLe(d) {
+        return d.keys().hasOnly(['khach', 'sdt', 'mauDa', 'ghiChu', 'giao', 'tenGiao', 'tao', 'tenTao', 'taoLuc', 'tt', 'thang', 'coCat', 'anh', 'sua', 'tenSua', 'luc'])
+          && d.khach is string && d.khach.size() <= 100
+          && d.sdt is string && d.sdt.matches('[0-9]{9,15}')
+          && d.mauDa is string && d.mauDa.size() <= 60
+          && d.ghiChu is string && d.ghiChu.size() <= 500
+          && d.giao is string && d.giao.size() > 0 && d.giao.size() <= 128
+          && d.tenGiao is string && d.tenGiao.size() <= 200
+          && d.tenTao is string && d.tenTao.size() <= 200
+          && d.tt in ['thietke', 'dagui', 'cansua', 'dachot', 'dacat']
+          && (d.tt == 'dacat' ? d.thang.matches('[0-9]{4}-[0-9]{2}') : d.thang == '')
+          && d.coCat is bool
+          && d.anh is bytes && d.anh.size() <= 60000
+          && d.sua == request.auth.uid && d.tenSua is string && d.tenSua.size() <= 200
+          && d.luc == request.time;
+      }
+      allow get: if laNhanVien() && (resource == null || cua(resource.data));
+      allow list: if cua(resource.data);
+      allow create: if ma.matches('[A-Z0-9][A-Z0-9-]{1,39}') && hopLe(request.resource.data)
+        && cua(request.resource.data)
+        && request.resource.data.tao == request.auth.uid && request.resource.data.taoLuc == request.time
+        && request.resource.data.tt == 'thietke';
+      // Chỉ admin đổi được người phụ trách.
+      allow update: if cua(resource.data) && hopLe(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tao', 'tenTao', 'taoLuc'])
+        && (laQuanLy() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['giao', 'tenGiao']));
+      allow delete: if laQuanLy();
+      match /noiDung/{phan} {
+        function don() { return get(/databases/$(database)/documents/dsDon/$(ma)).data; }
+        function donSau() { return getAfter(/databases/$(database)/documents/dsDon/$(ma)).data; }
+        allow read: if cua(don());
+        // Khách đã chốt thì bản demo khoá lại; muốn sửa phải chuyển đơn về "Khách cần sửa".
+        allow create, update: if phan in ['demo', 'cat'] && cua(donSau())
+          && (phan == 'cat' || !(donSau().tt in ['dachot', 'dacat']))
+          && request.resource.data.keys().hasOnly(['b'])
+          && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
+        allow delete: if laQuanLy();
       }
     }
     // Mọi thứ khác: khoá

@@ -1,6 +1,8 @@
 # Mở đăng nhập, kho font và thư viện demo cho DS File
 
-Làm một lần, khoảng 5 phút. Phần Studio giữ nguyên.
+Khoảng 5 phút. Phần Studio giữ nguyên.
+
+**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo và quyền Admin cần quy tắc mới.
 
 ## 1. Dán quy tắc bảo mật mới
 
@@ -21,6 +23,8 @@ Trước khi dán quy tắc, tài khoản quản trị vẫn vào và vẽ đư�
 ## 3. Tạo tài khoản cho nhân viên
 
 Góc trên phải bấm **Quản trị → Nhân viên**. Nhập tên, email, bấm **Tạo tài khoản**, rồi gửi mật khẩu tạm cho người đó. Ai nghỉ việc thì bấm **Khóa**.
+
+Cột **Quyền**: *Nhân viên* chỉ thấy đơn demo của mình; *Admin* thấy hết đơn, chuyển đơn cho người khác, xóa mẫu demo và font. Chỉ chủ xưởng tạo, khóa tài khoản và đổi quyền.
 
 Nếu app báo email đã có tài khoản: người đó đăng nhập DS File một lần, gửi anh mã hiện trên màn hình, anh dán vào ô **Mã tài khoản**.
 

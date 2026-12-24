@@ -10,7 +10,11 @@ import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoKhoa, khoXoa,
 
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
 export interface MauGoc { id: string; ma: string; ten: string; luc: number }
-interface Nhap { luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc }
+/** Bản vẽ đang mở thuộc một đơn khách: bản demo hoặc file cắt. Lưu là lưu vào đơn. */
+export interface CuaDon { ma: string; phan: 'demo' | 'cat'; luc: number }
+/** Phần lưu vào đơn nằm ở man-don.ts, nối vào đây để hai file không gọi vòng nhau. */
+export const noiDon = { luu: async (): Promise<boolean> => false };
+interface Nhap { don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc }
 
 export const bv = {
   hinh: [] as Hinh[],
@@ -24,6 +28,7 @@ export const bv = {
   goc: null as string | null,
   luc: '',
   demo: undefined as MauGoc | undefined,
+  don: undefined as CuaDon | undefined,
 };
 interface Moc { hinh: Hinh[]; giong: Giong; chon: Set<string> }
 let truoc: Moc[] = [], sau: Moc[] = [], dangLuu = false;
@@ -62,7 +67,7 @@ const maTab: Promise<string> = (async () => {
 let hen = 0;
 async function ghiNhap() {
   const k = 'nhap:' + (await maTab);
-  await (daSua() ? khoGhi(k, { luc: Date.now(), ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc, demo: bv.demo } satisfies Nhap) : khoXoa(k));
+  await (daSua() ? khoGhi(k, { luc: Date.now(), ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc, demo: bv.demo, don: bv.don } satisfies Nhap) : khoXoa(k));
 }
 function luuNhap() {
   clearTimeout(hen);
@@ -276,7 +281,7 @@ export const chuCanXem = () => bv.hinh.filter((h) => h.xem && !h.an);
 
 // ---- Mở, lưu
 function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, giong: Giong, daLuu: boolean) {
-  Object.assign(bv, { demo: undefined, giong, ten, tep, goc, luc: '', chon: new Set() });
+  Object.assign(bv, { demo: undefined, don: undefined, giong, ten, tep, goc, luc: '', chon: new Set() });
   ngatGop();
   truoc = []; sau = []; doDang = null; moc = daLuu ? { hinh, giong } : null;
   dat(hinh);
@@ -318,7 +323,30 @@ export function daLuuDemo(goc: MauGoc, hinh: Hinh[], giong: Giong) {
   lam();
 }
 
+/** Mở bản vẽ của một đơn. */
+export async function moCuaDon(ten: string, chu: string, don: CuaDon, daLuu = true) {
+  const hinh = docSvg(chu);
+  if (!(await duocBo())) return false;
+  thay(hinh, ten, undefined, null, docGiong(chu), daLuu);
+  bv.don = don;
+  lam();
+  return true;
+}
+/** Vừa lưu vào đơn: không nhắc lưu nữa. */
+export function daLuuDon(don: CuaDon, ten: string, hinh: Hinh[], giong: Giong) {
+  Object.assign(bv, { don, ten, tep: undefined, goc: null, demo: undefined });
+  moc = { hinh, giong };
+  bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  luuNhap();
+  lam();
+}
+
 export async function luu(banMoi = false): Promise<boolean> {
+  if (bv.don && !banMoi) {
+    if (dangLuu) return false;
+    dangLuu = true;
+    try { return await noiDon.luu(); } finally { dangLuu = false; }
+  }
   if (dangLuu) return false;
   dangLuu = true;
   const { hinh, giong } = bv, svg = noiDung();
@@ -327,6 +355,7 @@ export async function luu(banMoi = false): Promise<boolean> {
       const ten = await hoiTai(bv.ten, 'svg');
       if (!ten) return false;
       taiXuong(ten + '.svg', svg, 'svg');
+      if (bv.don) return true;
       bv.ten = ten;
     } else {
       let tep = banMoi ? undefined : bv.tep;
@@ -350,6 +379,7 @@ export async function luu(banMoi = false): Promise<boolean> {
         doDang = await tep.getFile().then((f) => f.text()).catch(() => null);
         throw e;
       }
+      if (bv.don) { bao(`Đã lưu một bản ra ${tep.name}. Bản trong đơn thì bấm Lưu.`); return true; }
       bv.tep = tep;
       bv.ten = tep.name.replace(/\.svg$/i, '');
       bao(`Đã lưu ${tep.name}`);
@@ -383,6 +413,7 @@ export async function moNhap() {
       if ((await hoi('Mở lại bản đang vẽ dở?', `"${n.ten}" chưa kịp lưu ở lần trước.${con ? ` Còn ${con} bản dở khác: mở thêm tab mới để lấy lại.` : ''}`, ['Mở lại', 'Bỏ bản này'])) !== 1) {
         thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false);
         bv.demo = n.demo;
+        bv.don = n.don;
         if (k !== cua) { await ghiNhap(); await khoXoa(k); }
         lam();
         return;
