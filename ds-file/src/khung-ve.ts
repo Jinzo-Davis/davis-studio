@@ -8,6 +8,8 @@ export interface CongCu {
   xuong(p: Diem, ev: PointerEvent, bam: Element): void;
   keo?(p: Diem, ev: PointerEvent): void;
   tha?(ev: PointerEvent): void;
+  /** Nhấp chuột phải (hoặc phím +) khi đang kéo. */
+  nhan?(): void;
   /** Di chuột khi không nhấn. */
   di?(p: Diem, ev: PointerEvent): void;
   dup?(p: Diem): void;
@@ -235,8 +237,14 @@ export function ganKhung() {
     keo = congCu[ve.congCu];
     keo.xuong(mm(q), ev, ev.target as Element);
   };
+  e.oncontextmenu = (ev) => ev.preventDefault();
   e.onpointermove = (ev) => {
     const q = cho(ev);
+    // Đang giữ chuột trái thì nút khác bấm thêm chỉ báo qua sự kiện di chuột.
+    if (keo && keo !== 'trang' && keo !== 'giong') {
+      if (ev.button === 2 && ev.buttons & 2) { xa(); keo.nhan?.(); return; }
+      if (ev.button === 0 && !(ev.buttons & 1)) { e.onpointerup!(ev); return; }
+    }
     gop(() => {
       if (keo === 'trang') { nhin.gx = q.x - cu.x; nhin.gy = q.y - cu.y; veKhung(); }
       else if (keo === 'giong') {

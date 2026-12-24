@@ -1,6 +1,6 @@
 // Phần chung khi nhập file của phần mềm khác: màu, nối đoạn, gom lỗ.
 import { cach2, daoChieu, doi, khungCua, khungDuong, tai, type Dang, type Diem, type Doan, type DuongCon, type Hinh } from './hinh-hoc';
-import type { MauId } from './mau';
+import { laQuyUoc, mauCua, type MauId, type MauQuyUoc } from './mau';
 
 export interface HinhTho { duong: DuongCon[]; mau: string }
 export interface KetQuaNhap {
@@ -13,13 +13,13 @@ export interface KetQuaNhap {
 export const ghiBo = (bo: Record<string, number>, ten: string, n = 1) => { bo[ten] = (bo[ten] ?? 0) + n; };
 
 /** Các mã màu Corel, Illustrator và RDWorks thường ghi ra cho bốn màu thuần. Ngoài danh sách thì phải hỏi. */
-const QUEN: Record<MauId, string[]> = {
+const QUEN: Record<MauQuyUoc, string[]> = {
   do: ['#e30016', '#ff0000', '#ed1c24', '#e31e24', '#ed3237', '#e30613'],
   den: ['#1b1918', '#000000', '#2b2a29', '#231f20', '#373435', '#1d1d1b', '#1f1a17'],
   xanh: ['#009035', '#00ff00', '#009846', '#00a651', '#00a859', '#009640', '#00923f'],
   hong: ['#e30079', '#ff00ff', '#e5097f', '#ec008c', '#ec268f', '#e6007e', '#db147f'],
 };
-export const doanMau = (hex: string): MauId | null => (Object.keys(QUEN) as MauId[]).find((m) => QUEN[m].includes(hex)) ?? null;
+export const doanMau = (hex: string): MauQuyUoc | null => (Object.keys(QUEN) as MauQuyUoc[]).find((m) => QUEN[m].includes(hex)) ?? null;
 
 /** Nối các đoạn hở có đầu trùng nhau. Chỗ có từ ba đầu gặp nhau thì để nguyên vì không biết nối bên nào. */
 export function noiDoan(ds: DuongCon[], sai = 0.01): DuongCon[] {
@@ -96,7 +96,7 @@ export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId
   // Lỗ khâu cùng cỡ gom thành nhóm cho danh sách gọn.
   const co = new Map<string, Hinh[]>();
   for (const h of ra) if (h.dang.loai === 'tron') { const q = `${h.mau} ${h.dang.w.toFixed(2)}`; co.set(q, [...(co.get(q) ?? []), h]); }
-  for (const [q, ds] of co) if (ds.length >= 10) for (const h of ds) h.nhom = `Lỗ ${q.split(' ')[1].replace('.', ',')} mm ${q.split(' ')[0] === 'den' ? '' : q.split(' ')[0]}`.trim();
+  for (const [q, ds] of co) if (ds.length >= 10) for (const h of ds) h.nhom = `Lỗ ${q.split(' ')[1].replace('.', ',')} mm ${q.split(' ')[0] === 'den' ? '' : laQuyUoc(q.split(' ')[0]) ? q.split(' ')[0] : mauCua(q.split(' ')[0] as MauId).ten}`.trim();
   const b = khungCua(ra);
   return b ? ra.map((h) => ({ ...h, dang: doi(h.dang, 10 - b.x, 10 - b.y) })) : ra;
 }

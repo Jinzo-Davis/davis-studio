@@ -1,10 +1,12 @@
 // Cột bên phải: thuộc tính, màu, song song, rải lỗ, danh sách đối tượng.
 import { doi, khungCua, tamLo, thanhDuong, type DangLo, type DuongCon, type Hinh } from '../../loi/hinh-hoc';
-import { MAU, MAU_IDS, type MauId } from '../../loi/mau';
+import { chuanMau, DAI_MAU, laQuyUoc, MAU, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { raiLo, songSong, vienDaDoi } from '../../loi/song-song';
 import { bv, cungNhom, dangChon, datKhung, lam, quayQuanhTam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
 import { $, bao, docSo, soVn, thoat } from './chung';
 import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenHien } from './cong-cu/chu';
+import { ganPhoi, htmlPhoi } from './phoi-hinh';
+import { capNhatDien, ganDien, htmlDanhDau, htmlDien, khoaDien } from './dien';
 import { tam, veKhung } from './khung-ve';
 
 /** Bảng đang mở khi bấm Song song hoặc Rải lỗ. Số để trống: xưởng tự nhập, app không đặt sẵn. */
@@ -132,12 +134,13 @@ export function veCot() {
   if (bang && bang.id !== maChon()) dongBang();
   const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo');
   const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
-  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], khoaChu(ds), bv.hinh.map((h) => [h.id, h.ten, h.mau, h.nhom, h.khoa, h.an, h.dang.loai])]);
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.nhom, h.khoa, h.an, h.dang.loai])]);
   const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
   if (khoa === khoaCot && cot.childElementCount) {
     cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });
     for (const h of bv.hinh) if (h.dang.loai === 'chu') { const e = cot.querySelector(`[data-dong="h:${CSS.escape(h.id)}"] span`); if (e) e.textContent = tenHien(h); }
     veLo();
+    capNhatDien(cot);
     capNhatChu(ds);
     veBang();
     return;
@@ -151,13 +154,14 @@ export function veCot() {
   if (lo) html += '<p class="mo nho">Muốn xóa vài lỗ: bấm Bỏ nhóm để tách dãy ra từng lỗ.</p>';
   html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('w', 'Rộng', lo)}${o('h', 'Cao', lo)}</div><div class="o4">${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}${o('xoay', 'Xoay (°)')}</div>${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
     : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';
-  html += '</section>' + htmlChu(ds, bi, o);
+  if (mot) html += htmlDanhDau(mot, bi);
+  html += '</section>' + (ds.length ? '' : htmlDien()) + htmlPhoi(ds, bi) + htmlChu(ds, bi, o);
   if (bang) html += `<section class="noi"><h2>${bang.loai === 'lo' ? 'Rải lỗ khâu' : 'Contour (đường song song)'}</h2>${bang.loai === 'lo'
     ? `<div class="o3">${b('dia', 'Đường kính')}${b('buoc', 'Bước lỗ')}${b('cach', 'Cách viền')}</div><p class="mo nho">Cách viền tính vào phía trong. Số âm là ra ngoài, 0 là ngay trên nét.</p>`
     : `<div class="o2">${b('mm', 'Khoảng cách')}<label class="o">Phía<select data-bp><option value="trong">Vào trong</option><option value="ngoai"${bang.phia === 'ngoai' ? ' selected' : ''}>Ra ngoài</option></select></label></div>`}
 <div id="kqb"></div><div class="o2"><button class="nut" id="huyb">Hủy</button><button class="nut chinh" id="apb">Áp dụng</button></div></section>`;
   else if (lo) html += `<section><h2>Lỗ khâu</h2><div class="o3">${o('dia', 'Đường kính')}${o('buoc', 'Bước lỗ')}${o('cach', 'Cách viền')}</div><div id="kql"></div></section>`;
-  html += `<section><h2>${ds.length ? 'Màu nét' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div></section>`;
+  html += `<section><h2>${ds.length ? 'Màu nét' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div>${daiMau(ds.length ? [...new Set(ds.map((h) => h.mau))] : [bv.mau], bi)}</section>`;
   html += `<section><div class="hang"><h2>Đối tượng</h2><span class="mo nho">Giữ Shift để chọn nhiều</span></div>${danhSach()}</section>`;
   cot.innerHTML = html;
   cot.scrollTop = cuon;
@@ -165,15 +169,23 @@ export function veCot() {
   if (lo) veLo();
   veBang();
   gan(cot);
+  ganDien(cot);
+  ganPhoi(cot);
   ganChu(cot, () => { lamMoiCot(); lam(); });
   capNhatChu(ds);
 }
 
+/** Dải màu ngoài quy ước, để dưới bốn màu của xưởng. */
+function daiMau(dung: MauId[], bi: boolean): string {
+  const m = dung.length === 1 ? dung[0] : null, t = bi ? ' disabled' : '', ngoai = m && !laQuyUoc(m) ? mauCua(m) : null;
+  return `<div class="dai" role="group" aria-label="Dải màu">${DAI_MAU.map((d) => `<button data-mau="${d.id}" data-giu="m-${d.id}" style="background:${d.id}" title="${d.ten}" aria-label="${d.ten}" aria-pressed="${m === d.id}"${t}></button>`).join('')}<label title="Màu tự chọn"><input type="color" data-tuchon aria-label="Màu tự chọn" value="${ngoai?.hex ?? '#888888'}"${t}></label></div>
+<p class="mo nho">${ngoai ? `<b>${thoat(ngoai.ten)}</b>: ngoài quy ước, thợ phải tự đặt công suất và tốc độ trên RDWorks.` : 'Dải màu dùng khi cần thêm lớp riêng. Ô cuối cùng là màu tự chọn.'}</p>`;
+}
 function danhSach(): string {
   if (!bv.hinh.length) return '<p class="mo">Chưa có hình nào.</p>';
   const dong = (ma: string, ten: string, ds: Hinh[], g: boolean, con: boolean) => {
     const L = ds.every((h) => h.khoa), A = ds.every((h) => h.an), mo = g && moNhom(ma, ds);
-    return `<li class="${con ? 'con' : ''}${A ? ' an' : ''}">${g ? `<button class="gap" data-gap="${thoat(ma)}" aria-expanded="${mo}" aria-label="${mo ? 'Thu gọn' : 'Mở'} ${thoat(ten)}">${mo ? '▾' : '▸'}</button>` : ''}<button class="ten1" data-dong="${thoat(ma)}" data-giu="d-${thoat(ma)}" aria-pressed="${ds.every((h) => bv.chon.has(h.id))}">${g ? '' : `<i style="background:${MAU[ds[0].mau].hex}"></i>`}<span>${thoat(ten)}${g ? ` (${ds.length})` : ''}</span>${!g && ds[0].dang.loai === 'chu' && ds[0].dang.ghiChu ? '<em>Không cắt</em>' : ''}</button><button class="phu${L ? ' bat' : ''}" data-khoa="${thoat(ma)}" data-giu="k-${thoat(ma)}" aria-label="${L ? 'Mở khóa' : 'Khóa'} ${thoat(ten)}">${L ? 'Đã khóa' : 'Khóa'}</button><button class="phu" data-an="${thoat(ma)}" data-giu="a-${thoat(ma)}" aria-label="${A ? 'Hiện' : 'Ẩn'} ${thoat(ten)}">${A ? 'Hiện' : 'Ẩn'}</button></li>`;
+    return `<li class="${con ? 'con' : ''}${A ? ' an' : ''}">${g ? `<button class="gap" data-gap="${thoat(ma)}" aria-expanded="${mo}" aria-label="${mo ? 'Thu gọn' : 'Mở'} ${thoat(ten)}">${mo ? '▾' : '▸'}</button>` : ''}<button class="ten1" data-dong="${thoat(ma)}" data-giu="d-${thoat(ma)}" aria-pressed="${ds.every((h) => bv.chon.has(h.id))}">${g ? '' : `<i style="background:${mauCua(ds[0].mau).hex}"></i>`}<span>${thoat(ten)}${g ? ` (${ds.length})` : ''}</span>${!g && ds[0].dang.loai === 'chu' && ds[0].dang.ghiChu ? '<em>Không cắt</em>' : ''}</button><button class="phu${L ? ' bat' : ''}" data-khoa="${thoat(ma)}" data-giu="k-${thoat(ma)}" aria-label="${L ? 'Mở khóa' : 'Khóa'} ${thoat(ten)}">${L ? 'Đã khóa' : 'Khóa'}</button><button class="phu" data-an="${thoat(ma)}" data-giu="a-${thoat(ma)}" aria-label="${A ? 'Hiện' : 'Ẩn'} ${thoat(ten)}">${A ? 'Hiện' : 'Ẩn'}</button></li>`;
   };
   const ra: string[] = [], da = new Set<string>();
   for (const h of [...bv.hinh].reverse()) {
@@ -201,7 +213,10 @@ function gan(cot: HTMLElement) {
   moi('#xoa', xoa);
   moi('#huyb', () => { dongBang(); lam(); });
   moi('#apb', apDungBang);
-  moi('[data-mau]', (n) => { const m = n.dataset.mau as MauId; bv.mau = m; if (bv.chon.size) suaChon((h) => ({ ...h, mau: m })); else lam(); });
+  const datMau = (m: MauId) => { bv.mau = m; if (bv.chon.size) suaChon((h) => ({ ...h, mau: m })); else lam(); };
+  moi('[data-mau]', (n) => datMau(n.dataset.mau as MauId));
+  const tu = cot.querySelector<HTMLInputElement>('[data-tuchon]');
+  if (tu) tu.onchange = () => datMau(chuanMau(tu.value));
   moi('[data-gap]', (n) => { gapNhom.set(n.dataset.gap!, n.getAttribute('aria-expanded') !== 'true'); lam(); });
   moi('[data-khoa]', (n) => batCo(cua(n.dataset.khoa!), 'khoa'));
   moi('[data-an]', (n) => batCo(cua(n.dataset.an!), 'an'));

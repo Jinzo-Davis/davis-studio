@@ -29,12 +29,22 @@ function ghep(d: DangChu, q: { duong: DangChu['duong']; thieu: string[]; tran: b
   if (!q.duong.length) throw new Error(q.thieu.length ? `Font ${d.font.ten} không có chữ nào trong nội dung này.` : 'Nội dung chữ đang trống.');
   return { ...d, duong: q.duong, thieu: q.thieu.join(' ') || undefined, tran: q.tran || undefined };
 }
+let dangCho = 0, hang = Promise.resolve();
 /** Sửa chữ đang chọn. `gop`: các lần sửa liền nhau cùng khóa tính là một bước hoàn tác. `giuTam`: giữ chữ ở chỗ cũ. */
-export async function suaChu(f: (d: DangChu) => DangChu, gop = '', giuTam = false): Promise<void> {
-  const ds = dangChon().filter(laChu), id = new Set(ds.map((h) => h.id));
-  if (!ds.length || !suaDuoc(ds)) return;
+export async function suaChu(f: (d: DangChu) => DangChu, gop = '', giuTam = false, dien?: Hinh[]): Promise<void> {
+  // Điền nhanh thì sửa được cả chữ đang khóa trong mẫu.
+  const ds = (dien ?? dangChon()).filter(laChu), id = new Set(ds.map((h) => h.id));
+  if (!ds.length || (!dien && !suaDuoc(ds))) return;
+  let xong: (() => void) | undefined;
   try {
-    const can = [...new Set(ds.map((h) => f(h.dang).font))];
+    // Còn lần sửa trước đang chờ tải thì xếp hàng, để lần gõ cũ không đè lên lần gõ mới.
+    const can = [...new Set(ds.map((h) => f(h.dang).font))], choTai = !tinh || can.some((c) => !fontDaCo(c.id));
+    if (dangCho || choTai) {
+      const truoc = hang;
+      dangCho++;
+      hang = new Promise((r) => { xong = r; });
+      await truoc;
+    }
     if (!tinh || can.some((c) => !fontDaCo(c.id))) {
       const cho = setTimeout(() => bao('Đang tải font…'), 300);
       try { [tinh] = await Promise.all([import('../../../loi/chu'), ...can.map((c) => layFont(c.id, c.ten))]); } finally { clearTimeout(cho); }
@@ -42,17 +52,17 @@ export async function suaChu(f: (d: DangChu) => DangChu, gop = '', giuTam = fals
     let doi = false;
     // Đọc lại bản vẽ: trong lúc chờ tải font có thể đã sửa thêm.
     const moi = bv.hinh.map((h) => {
-      if (!id.has(h.id) || !laChu(h) || h.khoa) return h;
+      if (!id.has(h.id) || !laChu(h) || (h.khoa && !dien)) return h;
       const t = f(h.dang), a = khungDuong(h.dang.duong);
       let d = ghep(t, tinh!.dungChu(fontDaCo(t.font.id)!, t));
       const b = khungDuong(d.duong);
       if (giuTam && a && b) d = doiCho(d, [1, 0, 0, 1, a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2]) as DangChu;
-      nhoKieu(d);
+      if (!dien) nhoKieu(d);
       doi = true;
       return { ...h, dang: d };
     });
     if (doi) sua(moi, bv.giong, gop);
-  } catch (e) { bao((e as Error).message); lam(); }
+  } catch (e) { bao((e as Error).message); lam(); } finally { if (xong) { dangCho--; xong(); } }
 }
 const oNd = () => document.querySelector<HTMLTextAreaElement>('#nd');
 export const goChu = () => { const o = oNd(); o?.focus(); o?.select(); };

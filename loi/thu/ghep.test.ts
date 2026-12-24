@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ghepHinh, sangPaper } from '../ghep';
+import { ghepHinh, sangPaper, vienNgoai } from '../ghep';
 import { demTrung, cach2, dienTich, khungDang, khungDuong, tamLo, thanhDuong, type Dang, type DuongCon, type Hinh } from '../hinh-hoc';
 import { coGian, raiLo, songSong, vienDaDoi } from '../song-song';
 
@@ -132,4 +132,12 @@ test('báo nét trùng sau khi cắt trừ', () => {
   const v = D(cn(0, 0, 80, 160, 9)), lo = [...D(cn(10, 10, 20, 30, 4))];
   expect(demTrung([h('v', v), h('lo', lo)])).toBe(0);
   expect(demTrung([h('v', ghepHinh('tru', [lo, v])), h('lo', lo)])).toBe(1);
+});
+
+test('viền bao: ôm ngoài, bỏ lỗ bên trong, hình rời thì ra nhiều viền', () => {
+  const a = D(cn(0, 0, 10, 10)), tong = (ds: DuongCon[]) => ds.reduce((t, p) => t + Math.abs(dienTich(p)), 0);
+  const v = vienNgoai([ghepHinh('tru', [D(tron(4, 4, 2)), a]), D(cn(8, 0, 7, 10))]);
+  expect(v.length).toBe(1); expect(tong(v)).toBeCloseTo(150, 6);
+  expect(vienNgoai([a, D(cn(20, 0, 10, 10))]).length).toBe(2);
+  expect(ghepHinh('tru', [a, a], true)).toEqual([]);
 });

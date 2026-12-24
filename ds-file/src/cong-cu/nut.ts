@@ -1,9 +1,9 @@
 // Bút vẽ và chỉnh điểm nút.
-import { cach2, tai, type Diem, type Doan, type DuongCon } from '../../../loi/hinh-hoc';
+import { boGoc, cach2, tai, type Diem, type Doan, type DuongCon } from '../../../loi/hinh-hoc';
 import { chatBz } from '../../../loi/song-song';
 import { bv, dangChon, doiSangDuong, lam, sua, suaDuoc, them } from '../ban-ve';
-import { bao } from '../chung';
-import { batDiem, boBat, congCu, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
+import { bao, soVn } from '../chung';
+import { batDiem, boBat, congCu, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
 
 /** Điểm nút: tay cong vào và ra (nếu có). */
 export interface Nut { p: Diem; vao?: Diem; ra?: Diem }
@@ -90,6 +90,9 @@ let chonNut = new Set<string>(), keoGi: { loai: 'nut' | 'vao' | 'ra'; i: number;
 let mem = false, dangKeo = false;
 const hinhNut = () => { const d = dangChon(); return d.length === 1 && d[0].dang.loai !== 'lo' && d[0].dang.loai !== 'chu' ? d[0] : null; };
 const net = (): Net[] => { const h = hinhNut(); const d = h && doiSangDuong(h).dang; return d?.loai === 'duong' ? d.duong.map(sangNut) : []; };
+/** Chữ nhật: kéo góc nào cũng bo tròn đều cả 4 góc, như Corel. Muốn chỉnh từng điểm thì Ctrl+Q trước. */
+let boGocKeo: { u: number; v: number } | null = null;
+const hinhCn = () => { const h = hinhNut(); return h?.dang.loai === 'cn' ? { h, d: h.dang } : null; };
 const thang = (n: Nut) => {
   if (!n.vao || !n.ra) return false;
   const a = cach2(n.p, n.vao), b = cach2(n.p, n.ra);
@@ -105,7 +108,9 @@ const dich = (q: Diem | undefined, x: number, y: number) => q && { x: q.x + x, y
 congCu.nut = {
   contro: 'default',
   xuong(p, ev, bam) {
-    keoGi = null; tu = p; dangKeo = false;
+    keoGi = null; tu = p; dangKeo = false; boGocKeo = null;
+    const g = bam.getAttribute('data-bo');
+    if (g) { if (suaDuoc()) { const [u, v] = g.split(',').map(Number); boGocKeo = { u, v }; } return; }
     const k = bam.getAttribute('data-nut');
     if (k) {
       if (!suaDuoc()) return;
@@ -127,6 +132,16 @@ congCu.nut = {
     lam();
   },
   keo(p) {
+    const c = boGocKeo && hinhCn();
+    if (boGocKeo && c) {
+      if (!dangKeo && cach2(p, tu) * nhin.k < 3) return;
+      dangKeo = true;
+      const { d } = c, { u, v } = boGocKeo, x = u ? d.x + d.w - p.x : p.x - d.x, y = v ? d.y + d.h - p.y : p.y - d.y;
+      const r = Math.max(0, Math.min(Math.round(Math.max(x, y) * 10) / 10, d.w / 2, d.h / 2));
+      tam.hinh = bv.hinh.map((q) => (q === c.h ? { ...q, dang: { ...d, r } } : q));
+      veKhung();
+      return;
+    }
     if (!keoGi || (!dangKeo && cach2(p, tu) * nhin.k < 3)) return;
     dangKeo = true;
     const { loai, i, j } = keoGi, h = hinhNut()!;
@@ -143,9 +158,10 @@ congCu.nut = {
     }
     ghiNet(ns, false);
   },
-  tha() { const t = tam.hinh; tam.hinh = null; keoGi = null; if (t && dangKeo) sua(t); else veKhung(); },
-  bo() { tam.hinh = null; keoGi = null; chonNut.clear(); },
+  tha() { const t = tam.hinh; tam.hinh = null; keoGi = null; boGocKeo = null; if (t && dangKeo) sua(t); else veKhung(); },
+  bo() { tam.hinh = null; keoGi = null; boGocKeo = null; chonNut.clear(); },
   dup(p) {
+    if (hinhCn()) return bao('Muốn thêm điểm cho chữ nhật: bấm Ctrl+Q để chuyển thành đường cong trước.');
     const ns = net();
     if (!ns.length || !suaDuoc()) return;
     let gan = 8 / nhin.k, cho: [number, number, number] | null = null;
@@ -169,7 +185,15 @@ congCu.nut = {
     const h = hinhNut();
     if (!h) { chonNut.clear(); return ''; }
     if (h.id !== idCu) { idCu = h.id; if (!keoGi) chonNut.clear(); }
-    const d = tam.hinh ? tam.hinh.find((q) => q.id === h.id)?.dang : null, ns = d?.loai === 'duong' ? d.duong.map(sangNut) : net();
+    const d = tam.hinh ? tam.hinh.find((q) => q.id === h.id)?.dang : null, c = d ?? h.dang;
+    if (c.loai === 'cn') {
+      const r = boGoc(c), ds = [0, 1].flatMap((u) => [0, 1].flatMap((v) => {
+        const x = c.x + u * c.w, y = c.y + v * c.h, a = { x: x + (u ? -r : r), y }, b = { x, y: y + (v ? -r : r) };
+        return (r > 0 ? [a, b] : [a]).map((q) => o(px(q), dangKeo && boGocKeo?.u === u && boGocKeo.v === v, `data-bo="${u},${v}" style="cursor:move"`));
+      })).join(''), g = px({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
+      return ds + (boGocKeo && dangKeo ? nhanMm(g.x, g.y, `Bo góc ${soVn(r)} mm`) : '');
+    }
+    const ns = d?.loai === 'duong' ? d.duong.map(sangNut) : net();
     let t = '', n = '';
     ns.forEach((g, i) => g.nut.forEach((q, j) => {
       const m = `${i},${j}`, c = chonNut.has(m);

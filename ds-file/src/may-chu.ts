@@ -2,7 +2,7 @@
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
-import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore/lite';
+import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
 /** Email quản trị, giống firebase/firestore.rules. Quyền thật do quy tắc trên máy chủ quyết định. */
@@ -64,6 +64,29 @@ export async function themNhanVien(email: string, ten: string, mk: string): Prom
   } finally { await deleteApp(phu); }
 }
 export const capQuyen = (uid: string, email: string, ten: string) => chay(() => ghiNhanVien(uid, email, ten));
+
+// ---- Thư viện demo
+export interface Demo { id: string; ma: string; ten: string; tenSua: string; luc: number; anh: Uint8Array<ArrayBuffer> }
+const NOI_DUNG = 900_000;
+const doiNen = async (b: BlobPart, s: GenericTransformStream) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s as ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>)).arrayBuffer());
+const thanhDemo = (id: string, d: Record<string, unknown>): Demo => ({ id, ma: String(d.ma), ten: String(d.ten), tenSua: String(d.tenSua), luc: (d.luc as Timestamp).toMillis(), anh: new Uint8Array((d.anh as Bytes).toUint8Array()) });
+export const dsDemo = () => chay(async () => (await getDocs(collection(db, 'dsDemo'))).docs.map((d) => thanhDemo(d.id, d.data())));
+export const docDemo = (id: string) => chay(async () => { const d = await getDoc(doc(db, 'dsDemo', id)); return d.exists() ? thanhDemo(id, d.data()) : null; });
+export const taiDemo = (id: string) => chay(async () => {
+  const b = (await getDoc(doc(db, 'dsDemo', id, 'noiDung', 'svg'))).get('b') as Bytes | undefined;
+  if (!b) throw Object.assign(new Error('Mẫu này đã bị xóa khỏi thư viện.'), { name: 'DS' });
+  return new TextDecoder().decode(await doiNen(new Uint8Array(b.toUint8Array()), new DecompressionStream('gzip')));
+});
+/** Ghi thông tin và nội dung cùng một lần: không bao giờ có mẫu dở dang. */
+export const ghiDemo = (id: string, m: { ma: string; ten: string; anh: Uint8Array; svg: string }, nguoi: Nguoi) => chay(async () => {
+  const b = await doiNen(m.svg, new CompressionStream('gzip'));
+  if (b.length > NOI_DUNG) throw Object.assign(new Error('Bản vẽ này quá nặng để đưa vào thư viện. Bớt hình rồi thử lại.'), { name: 'DS' });
+  const w = writeBatch(db);
+  w.set(doc(db, 'dsDemo', id), { ma: m.ma, ten: m.ten, anh: Bytes.fromUint8Array(m.anh), sua: nguoi.uid, tenSua: nguoi.ten, luc: serverTimestamp() });
+  w.set(doc(db, 'dsDemo', id, 'noiDung', 'svg'), { b: Bytes.fromUint8Array(b) });
+  await w.commit();
+});
+export const xoaDemo = (id: string) => chay(async () => { const w = writeBatch(db); w.delete(doc(db, 'dsDemo', id, 'noiDung', 'svg')); w.delete(doc(db, 'dsDemo', id)); await w.commit(); });
 
 // ---- Kho font chung
 export async function maFont(b: ArrayBuffer): Promise<string> {

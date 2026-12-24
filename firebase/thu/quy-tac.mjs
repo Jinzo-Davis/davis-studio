@@ -3,7 +3,7 @@
 //   npx firebase emulators:exec --only firestore --project demo-ds "node quy-tac.mjs <đường dẫn firestore.rules>"
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({ projectId: 'demo-ds', firestore: { rules: readFileSync(process.argv[2], 'utf8'), host: '127.0.0.1', port: 8080 } });
 await env.clearFirestore();
@@ -66,6 +66,25 @@ await duoc('quản trị thêm phần', setDoc(doc(qt, `dsFont/${G}/phan/00`), {
 await duoc('quản trị thêm font', setDoc(doc(qt, `dsFont/${G}`), meta('qt')));
 await duoc('quản trị xóa font', deleteDoc(doc(qt, `dsFont/${F}`)));
 await duoc('quản trị xóa phần', deleteDoc(doc(qt, `dsFont/${F}/phan/00`)));
+// Thư viện demo
+const demo = (sua, o = {}) => ({ ma: 'BD01', ten: 'Bao da', anh: b, sua, tenSua: 'NV', luc: serverTimestamp(), ...o });
+const ca = (d, id, m) => { const w = writeBatch(d); w.set(doc(d, `dsDemo/${id}`), m); w.set(doc(d, `dsDemo/${id}/noiDung/svg`), { b }); return w.commit(); };
+await duoc('nhân viên thêm mẫu', ca(nv, 'm1', demo('nv')));
+await duoc('nhân viên khác sửa mẫu', ca(qt, 'm1', demo('qt')));
+await duoc('nhân viên đọc mẫu', getDocs(collection(nv, 'dsDemo')));
+await duoc('nhân viên đọc nội dung', getDoc(doc(nv, 'dsDemo/m1/noiDung/svg')));
+await chan('thiếu mã', ca(nv, 'm2', demo('nv', { ma: '' })));
+await chan('mạo tên', ca(nv, 'm2', demo('qt')));
+await chan('ảnh quá lớn', ca(nv, 'm2', demo('nv', { anh: Bytes.fromUint8Array(new Uint8Array(60001)) })));
+await chan('nội dung chỗ lạ', setDoc(doc(nv, 'dsDemo/m1/noiDung/khac'), { b }));
+await chan('nhân viên xóa mẫu', deleteDoc(doc(nv, 'dsDemo/m1')));
+await chan('nhân viên xóa nội dung', deleteDoc(doc(nv, 'dsDemo/m1/noiDung/svg')));
+for (const [t, d, u] of [['khách', la, 'x'], ['tự đăng ký', tu, 'tu'], ['bị khóa', khoa, 'khoa']]) {
+  await chan(`${t} đọc mẫu`, getDocs(collection(d, 'dsDemo')));
+  await chan(`${t} đọc nội dung mẫu`, getDoc(doc(d, 'dsDemo/m1/noiDung/svg')));
+  await chan(`${t} thêm mẫu`, ca(d, 'm3', demo(u)));
+}
+await duoc('quản trị xóa mẫu', deleteDoc(doc(qt, 'dsDemo/m1')));
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();
 process.exit();

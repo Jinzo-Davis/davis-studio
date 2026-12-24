@@ -48,6 +48,26 @@ service cloud.firestore {
         allow delete: if isAdmin();
       }
     }
+    // Thư viện demo: nhân viên đọc, thêm, sửa; chỉ admin xoá
+    match /dsDemo/{id} {
+      allow read: if laNhanVien();
+      allow create, update: if laNhanVien()
+        && request.resource.data.keys().hasOnly(['ma', 'ten', 'anh', 'sua', 'tenSua', 'luc'])
+        && request.resource.data.ma is string && request.resource.data.ma.size() > 0 && request.resource.data.ma.size() <= 60
+        && request.resource.data.ten is string && request.resource.data.ten.size() <= 100
+        && request.resource.data.tenSua is string && request.resource.data.tenSua.size() <= 200
+        && request.resource.data.anh is bytes && request.resource.data.anh.size() <= 60000
+        && request.resource.data.sua == request.auth.uid
+        && request.resource.data.luc == request.time;
+      allow delete: if isAdmin();
+      match /noiDung/{phan} {
+        allow read: if laNhanVien();
+        allow create, update: if laNhanVien() && phan == 'svg'
+          && request.resource.data.keys().hasOnly(['b'])
+          && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
+        allow delete: if isAdmin();
+      }
+    }
     // Mọi thứ khác: khoá
     match /{document=**} {
       allow read, write: if false;

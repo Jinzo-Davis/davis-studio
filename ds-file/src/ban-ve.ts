@@ -1,12 +1,15 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
 import { doiCho, khongDau, khungCua, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { laCho } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bao, hoi } from './chung';
 import { chonLuu, daHuy, ghi, ghiThang, khoDoc, khoGhi, khoXoa, taiXuong, xinQuyen } from './tep';
 
-interface Nhap { ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null }
+/** Mẫu gốc trong Thư viện demo đang được sửa. */
+export interface MauGoc { id: string; ma: string; ten: string; luc: number }
+interface Nhap { ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc }
 
 export const bv = {
   hinh: [] as Hinh[],
@@ -19,6 +22,7 @@ export const bv = {
   /** Nội dung file lần cuối mở hoặc lưu: để biết người khác có sửa không. */
   goc: null as string | null,
   luc: '',
+  demo: undefined as MauGoc | undefined,
 };
 interface Moc { hinh: Hinh[]; giong: Giong; chon: Set<string> }
 let truoc: Moc[] = [], sau: Moc[] = [], dangLuu = false;
@@ -43,7 +47,7 @@ let hen = 0;
 function luuNhap() {
   clearTimeout(hen);
   hen = window.setTimeout(() => {
-    const viec = daSua() ? khoGhi('nhap', { ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc } satisfies Nhap) : khoXoa('nhap');
+    const viec = daSua() ? khoGhi('nhap', { ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc, demo: bv.demo } satisfies Nhap) : khoXoa('nhap');
     viec.catch(() => bao('Không lưu được bản nháp trong trình duyệt. Nhớ bấm Lưu thường xuyên.'));
   }, 400);
 }
@@ -113,7 +117,7 @@ export function them(loai: string, dang: Hinh['dang'], mau = bv.mau) {
   sua([...bv.hinh, h]);
 }
 export function doiSangDuong(h: Hinh): Hinh {
-  return h.dang.loai === 'cn' || h.dang.loai === 'tron' || h.dang.loai === 'chu' ? { ...h, dang: { loai: 'duong', duong: thanhDuong(h.dang) } } : h;
+  return h.dang.loai === 'cn' || h.dang.loai === 'tron' || h.dang.loai === 'chu' ? { ...h, dang: { loai: 'duong', duong: thanhDuong(h.dang) }, dien: h.dang.loai === 'chu' ? undefined : h.dien } : h;
 }
 
 // ---- Nhóm
@@ -153,7 +157,7 @@ export function gopLai() {
   if (ds.length < 2) return bao('Chọn từ hai hình trở lên để gộp.');
   if (!suaDuoc()) return;
   const cuoi = ds[ds.length - 1], bo = new Set(ds.map((h) => h.id));
-  const moi: Hinh = { ...cuoi, dang: { loai: 'duong', duong: ds.flatMap((h) => thanhDuong(h.dang)) } };
+  const moi: Hinh = { ...cuoi, dien: undefined, dang: { loai: 'duong', duong: ds.flatMap((h) => thanhDuong(h.dang)) } };
   bv.chon = new Set([cuoi.id]);
   sua(bv.hinh.flatMap((h) => (h === cuoi ? [moi] : bo.has(h.id) ? [] : [h])));
 }
@@ -202,7 +206,7 @@ export const nhanBan = () => dan(bv.hinh.filter((h) => bv.chon.has(h.id)));
 export interface Ho { h: Hinh; p: DuongCon; mm: number }
 let nhoHo: { hinh: Hinh[] | null; ds: Ho[] } = { hinh: null, ds: [] };
 export function duongHo(): Ho[] {
-  if (nhoHo.hinh !== bv.hinh) nhoHo = { hinh: bv.hinh, ds: bv.hinh.flatMap((h) => (h.an || h.mau === 'xanh' || h.dang.loai !== 'duong' ? [] : h.dang.duong.filter((p) => !p.kin).map((p) => {
+  if (nhoHo.hinh !== bv.hinh) nhoHo = { hinh: bv.hinh, ds: bv.hinh.flatMap((h) => (h.an || laCho(h) || h.mau === 'xanh' || h.dang.loai !== 'duong' ? [] : h.dang.duong.filter((p) => !p.kin).map((p) => {
     const c = p.doan[p.doan.length - 1].d;
     return { h, p, mm: Math.sqrt((c.x - p.dau.x) ** 2 + (c.y - p.dau.y) ** 2) };
   }))) };
@@ -218,7 +222,7 @@ export function noiKinHet() {
 
 // ---- Mở, lưu
 function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, giong: Giong, daLuu: boolean) {
-  Object.assign(bv, { giong, ten, tep, goc, luc: '', chon: new Set() });
+  Object.assign(bv, { demo: undefined, giong, ten, tep, goc, luc: '', chon: new Set() });
   ngatGop();
   truoc = []; sau = []; doDang = null; moc = daLuu ? { hinh, giong } : null;
   dat(hinh);
@@ -241,6 +245,23 @@ export async function moNhapNgoai(ten: string, hinh: Hinh[]) {
   if (!(await duocBo())) return false;
   thay(hinh, ten, undefined, null, { d: [], n: [] }, false);
   return true;
+}
+
+/** Mở một mẫu demo: mặc định là bản sao, `goc` là sửa chính mẫu đó. */
+export async function moDemo(ten: string, chu: string, goc?: MauGoc) {
+  const hinh = docSvg(chu);
+  if (!(await duocBo())) return false;
+  thay(hinh, ten, undefined, null, docGiong(chu), true);
+  bv.demo = goc;
+  lam();
+  return true;
+}
+/** Vừa lưu vào thư viện: không nhắc lưu nữa, trừ khi đang sửa một file trên máy. */
+export function daLuuDemo(goc: MauGoc, hinh: Hinh[], giong: Giong) {
+  if (bv.demo) bv.demo = goc;
+  if (!bv.tep) { moc = { hinh, giong }; bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
+  luuNhap();
+  lam();
 }
 
 export async function luu(banMoi = false): Promise<boolean> {
@@ -300,7 +321,7 @@ export async function moNhap() {
     const hinh = docSvg(n.svg);
     const c = await hoi('Mở lại bản đang vẽ dở?', `"${n.ten}" chưa kịp lưu ở lần trước.`, ['Mở lại', 'Bỏ bản này']);
     if (c === 1) await khoXoa('nhap');
-    else thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false);
+    else thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false), bv.demo = n.demo;
   } catch { await khoXoa('nhap'); }
 }
 

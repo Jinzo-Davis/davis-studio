@@ -35,7 +35,7 @@ function ra(o: paper.PathItem): DuongCon[] {
 }
 
 /** `ds` là các hình kín theo thứ tự chọn. Với "tru", hình cuối bị các hình trước cắt đi. */
-export function ghepHinh(kieu: 'ghep' | 'tru' | 'giao', ds: DuongCon[][]): DuongCon[] {
+export function ghepHinh(kieu: 'ghep' | 'tru' | 'giao', ds: DuongCon[][], choRong = false): DuongCon[] {
   if (ds.length < 2) throw new Error('Chọn ít nhất hai hình.');
   if (ds.some((h) => !h.length || h.some((p) => !p.kin))) throw new Error('Có hình chưa khép kín. Nối kín trước rồi làm lại.');
   const m = ds.map(mieng), o = { insert: false };
@@ -43,6 +43,13 @@ export function ghepHinh(kieu: 'ghep' | 'tru' | 'giao', ds: DuongCon[][]): Duong
   if (kieu === 'tru') { k = m.pop()!; for (const c of m) k = k.subtract(c, o); }
   else { k = m.shift()!; for (const c of m) k = kieu === 'ghep' ? k.unite(c, o) : k.intersect(c, o); }
   const kq = ra(k);
-  if (!kq.length) throw new Error(kieu === 'giao' ? 'Các hình không chồng lên nhau.' : 'Cắt xong không còn gì.');
+  if (!kq.length && !choRong) throw new Error(kieu === 'giao' ? 'Các hình không chồng lên nhau.' : 'Cắt xong không còn gì.');
   return kq;
+}
+/** Đường viền ôm ngoài tất cả các hình, bỏ mọi lỗ bên trong. */
+export function vienNgoai(ds: DuongCon[][]): DuongCon[] {
+  // Mỗi đường con là một miếng đặc rồi hàn lại: lỗ bên trong tự mất.
+  const dac = ghepHinh('ghep', ds).map((p) => [p]);
+  const kin = dac.length > 1 ? ghepHinh('ghep', dac) : dac[0];
+  return kin;
 }

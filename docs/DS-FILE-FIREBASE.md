@@ -1,4 +1,4 @@
-# Mở đăng nhập và kho font cho DS File
+# Mở đăng nhập, kho font và thư viện demo cho DS File
 
 Làm một lần, khoảng 5 phút. Phần Studio giữ nguyên.
 
@@ -16,7 +16,7 @@ Không cần đổi gì ở **Storage**: font được lưu trong Firestore.
 
 Mở DS File, đăng nhập bằng email và mật khẩu quản trị đang dùng cho trang quản trị Studio. Quên mật khẩu thì bấm **Quên mật khẩu**.
 
-Trước khi dán quy tắc, tài khoản quản trị vẫn vào và vẽ được. Trang Nhân viên và kho font chung thì chưa chạy.
+Trước khi dán quy tắc, tài khoản quản trị vẫn vào và vẽ được. Trang Nhân viên, kho font chung và thư viện demo thì chưa chạy.
 
 ## 3. Tạo tài khoản cho nhân viên
 

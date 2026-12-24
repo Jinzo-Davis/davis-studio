@@ -67,6 +67,20 @@ export function taiXuong(ten: string, chu: string, kieu: Kieu) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
+export async function luuAnh(ten: string, anh: Blob): Promise<void> {
+  if (!window.showSaveFilePicker) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(anh);
+    a.download = ten;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    return;
+  }
+  const w = await (await window.showSaveFilePicker({ suggestedName: ten, types: [{ description: 'Ảnh PNG', accept: { 'image/png': ['.png'] } }] })).createWritable();
+  await w.write(anh);
+  await w.close();
+}
+
 // ---- Kho nhỏ trong trình duyệt: bản nháp và thư mục NAS đã chọn
 function kho<T>(mode: IDBTransactionMode, viec: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((xong, loi) => {

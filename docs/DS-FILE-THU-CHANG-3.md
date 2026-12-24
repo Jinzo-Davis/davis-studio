@@ -23,11 +23,24 @@ Làm `docs/DS-FILE-FIREBASE.md` trước. Mở bằng **Chrome** hoặc **Edge**
 
 Trên MacBook, chuyển thành đường cong là **Control+Q**, vì ⌘+Q sẽ thoát trình duyệt.
 
+3. **Bo góc:** vẽ chữ nhật, bấm F10 (Shape), kéo một góc. Cả 4 góc phải bo đều.
+4. **Nhân bản nhanh:** giữ chuột trái kéo hình, nhấp chuột phải rồi thả. Trên trackpad thì bấm phím **+** khi đang kéo.
+5. **Cắt, phối hình:** chọn hai hình trở lên, dùng các nút ở cột bên phải. Thử **Bỏ phần khuất**, **Trên trừ dưới**, **Dưới trừ trên** và so với Corel.
+6. **Dải màu:** 4 màu quy ước ở trên, dải màu thêm ở dưới. Xuất một file có 5 đến 6 màu lạ, mở bằng RDWorks xem mỗi màu có ra một lớp riêng không. Phần này em chưa kiểm được trên RDWorks thật.
+
 ## D. Tài khoản
 
 1. Tạo một tài khoản nhân viên, đăng nhập ở máy khác, dùng thử font trong kho.
 2. Khóa tài khoản đó. Lần mở app sau, máy kia phải bị đưa về màn hình đăng nhập.
 
+## E. Thư viện demo
+
+1. Mở một mẫu thật. Chọn dòng chữ, đặt nhãn ở ô **Chỗ điền nhanh** (ví dụ `Tên khách`). Vẽ khung chữ nhật chỗ khắc logo, đặt nhãn `Logo khách`. Khung này không bị cắt.
+2. Bấm **Demo → Lưu vào thư viện**, nhập mã sản phẩm.
+3. Bấm **Demo → Thư viện demo**, tìm theo mã, bấm vào mẫu. Bỏ chọn hình thì ô **Điền nhanh** hiện ở cột phải: gõ tên, chọn file logo `.svg` hoặc `.dxf`.
+4. Bấm **Demo → Ảnh gửi khách**, chọn màu da, **Chép ảnh** rồi dán vào Zalo.
+5. **Sửa mẫu gốc** là sửa chính mẫu trong thư viện. Bấm vào ảnh mẫu thì chỉ mở bản sao.
+
 ## Chưa có
 
-Thư viện demo, mở thẳng file `.cdr`, khắc ảnh.
+Mở thẳng file `.cdr`, khắc ảnh.

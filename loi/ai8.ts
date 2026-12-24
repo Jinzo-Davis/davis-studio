@@ -1,7 +1,7 @@
 // Xuất Illustrator 8 (PostScript). Giữ đúng cấu trúc của write_ai8 trong cong-cu/convert.py,
 // là bản đã cắt thử thành công trên RDWorks ngày 24/12/2026.
 import { khongDau, khungCua, PT_MM, thanhDuong, type Diem, type DuongCon, type Hinh } from './hinh-hoc';
-import { MAU } from './mau';
+import { mauCua } from './mau';
 
 const NET_PT = 0.216;
 const LE_PT = 10;
@@ -23,7 +23,7 @@ export function xuatAi8(ds: Hinh[], tieuDe: string): string {
     + '%AI5_TargetResolution: 800\n%AI5_NumLayers: 1\n%AI8_OpenToView: 0 0 1 1 1 1 1 0 0 0 0 0 0 1 0 1 1 0\n'
     + '%AI5_OpenViewLayers: 7\n%%PageOrigin:0 0\n%%EndComments\n%%BeginProlog\n%%EndProlog\n%%BeginSetup\n%%EndSetup\n'
     + '%AI5_BeginLayer\n1 1 1 1 0 0 0 79 128 255 0 100 Lb\n(Layer 1) Ln\n0 A\n';
-  const net = (h: Hinh) => MAU[h.mau].cmyk.map((c) => c.toFixed(4)).join(' ') + ` K\n0 i 0 J 0 j ${NET_PT.toFixed(4)} w 4 M []0 d\n`;
+  const net = (h: Hinh) => mauCua(h.mau).cmyk.map((c) => c.toFixed(4)).join(' ') + ` K\n0 i 0 J 0 j ${NET_PT.toFixed(4)} w 4 M []0 d\n`;
   const ve = (p: DuongCon) => `${P(p.dau)} m\n` + p.doan.map((s) => (s.loai === 'L' ? `${P(s.d)} l\n` : `${P(s.a)} ${P(s.b)} ${P(s.d)} c\n`)).join('') + (p.kin ? 's\n' : 'S\n');
   for (const h of ds) {
     const p = thanhDuong(h.dang);

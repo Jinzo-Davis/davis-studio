@@ -1,6 +1,6 @@
 // File làm việc .svg: toạ độ mm, dữ liệu sửa được nằm trong data-ds-*.
 import { chuoiD, khungCua, thanhDuong, type Dang, type Diem, type Doan, type DuongCon, type Hinh, type XepChu } from './hinh-hoc';
-import { MAU, type MauId } from './mau';
+import { laMau, laQuyUoc, mauCua, type MauId } from './mau';
 
 const thoat = (s: string) => s.replace(/[\x00-\x1f]/g, ' ').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const gonSo = (_: string, v: unknown) => (typeof v === 'number' ? +v.toFixed(6) + 0 : v);
@@ -12,8 +12,8 @@ export function ghiSvg(ds: Hinh[], giong: Giong = { d: [], n: [] }): string {
   const k = khungCua(ds) ?? { x: 0, y: 0, w: 100, h: 100 };
   const [x, y, w, h] = [k.x, k.y, k.w, k.h].map((n) => +n.toFixed(4));
   const dong = ds.map((q) =>
-    `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.an ? ' display="none"' : ''} data-ds-mau="${q.mau}" data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="none" stroke="${MAU[q.mau].hex}" stroke-width="0.0762"/>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="${ds.some((h) => h.dang.loai === 'chu') ? 3 : 2}"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
+    `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.dien ? ` data-ds-dien="${thoat(q.dien)}"` : ''}${q.an ? ' display="none"' : ''} data-ds-mau="${q.mau}" data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="none" stroke="${mauCua(q.mau).hex}" stroke-width="0.0762"/>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="${ds.some((h) => h.dang.loai === 'chu' || h.dien || !laQuyUoc(h.mau)) ? 3 : 2}"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
 }
 
 const loi = (s: string): never => { throw new Error(s); };
@@ -75,7 +75,7 @@ export function docSvg(chu: string): Hinh[] {
     const mau = e.getAttribute('data-ds-mau') as MauId;
     let dang: Dang;
     try {
-      if (e.localName !== 'path' || !Object.hasOwn(MAU, mau) || e.hasAttribute('transform')) throw new Error();
+      if (e.localName !== 'path' || !laMau(mau) || e.hasAttribute('transform')) throw new Error();
       dang = docDang(e.getAttribute('data-ds-hinh'));
       if (!khop(e.getAttribute('d') ?? '', chuoiD(thanhDuong(dang)))) throw new Error();
     } catch {
@@ -84,7 +84,7 @@ export function docSvg(chu: string): Hinh[] {
     let id = e.getAttribute('data-ds-id') || crypto.randomUUID();
     if (ids.has(id)) id = crypto.randomUUID();
     ids.add(id);
-    const nhom = e.getAttribute('data-ds-nhom');
-    return { id, ten: e.getAttribute('data-ds-ten') || 'Hình', mau, dang, ...(nhom ? { nhom } : {}), ...(e.hasAttribute('data-ds-khoa') ? { khoa: true } : {}), ...(e.getAttribute('display') === 'none' ? { an: true } : {}) };
+    const nhom = e.getAttribute('data-ds-nhom'), dien = e.getAttribute('data-ds-dien');
+    return { id, ten: e.getAttribute('data-ds-ten') || 'Hình', mau, dang, ...(nhom ? { nhom } : {}), ...(dien ? { dien } : {}), ...(e.hasAttribute('data-ds-khoa') ? { khoa: true } : {}), ...(e.getAttribute('display') === 'none' ? { an: true } : {}) };
   });
 }

@@ -1,18 +1,21 @@
 import { khungCua, khungDang, type Diem, type Hinh, type Khung } from '../../../loi/hinh-hoc';
 import { coGian } from '../../../loi/song-song';
-import { bv, cungNhom, dangChon, lam, sua, suaDuoc } from '../ban-ve';
+import { bv, cungNhom, dan, dangChon, lam, sua, suaDuoc } from '../ban-ve';
 import { soVn } from '../chung';
 import { goChu } from './chu';
 import { batDiem, batKhoi, congCu, datTam, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
+/** Đang kéo bản sao, hình gốc đứng yên. */
+let nhanBan = false, cuoi: [Diem, PointerEvent] | null = null;
+const datNhan = (b: boolean) => { nhanBan = b; cuoi = null; congCu.chon.contro = b ? 'copy' : 'default'; };
 const daChon = (h: Hinh) => bv.chon.has(h.id);
 const chiLo = () => { const d = dangChon(); return d.length > 0 && d.every((h) => h.dang.loai === 'lo'); };
 
 congCu.chon = {
   contro: 'default',
   xuong(p, ev, bam) {
-    p0 = p; kieu = ''; qua = false;
+    p0 = p; kieu = ''; qua = false; datNhan(false);
     const num = bam.getAttribute('data-num'), b = khungCua(dangChon());
     if (num && b) { if (suaDuoc()) { [u, v] = num.split(',').map(Number); cu = b; kieu = 'gian'; } return; }
     const h = trung(p);
@@ -30,14 +33,16 @@ congCu.chon = {
     qua = true;
     if (kieu === 'quet') { quet = { x: Math.min(p.x, p0.x), y: Math.min(p.y, p0.y), w: Math.abs(p.x - p0.x), h: Math.abs(p.y - p0.y) }; veKhung(); return; }
     if (!kieu) return;
+    cuoi = [p, ev];
+    const boQua = nhanBan ? undefined : daChon;
     let n: Khung;
     if (kieu === 'doi') {
       let dx = p.x - p0.x, dy = p.y - p0.y;
       if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-      const d = batKhoi(cu, dx, dy, daChon);
+      const d = batKhoi(cu, dx, dy, boQua ?? (() => false));
       n = { ...cu, x: cu.x + d.x, y: cu.y + d.y };
     } else {
-      const q = batDiem(p, daChon);
+      const q = batDiem(p, boQua);
       n = { ...cu };
       if (u !== 0.5) n.w = Math.max(0.1, u ? q.x - cu.x : cu.x + cu.w - q.x);
       if (v !== 0.5) n.h = Math.max(0.1, v ? q.y - cu.y : cu.y + cu.h - q.y);
@@ -47,23 +52,30 @@ congCu.chon = {
       if (u === 0) n.x = cu.x + cu.w - n.w;
       if (v === 0) n.y = cu.y + cu.h - n.h;
     }
-    try { datTam(coGian(bv.hinh, daChon, cu, n)); } catch { /* co quá nhỏ so với dãy lỗ: giữ hình trước đó */ }
+    try { const t = coGian(bv.hinh, daChon, cu, n); datTam(nhanBan ? [...bv.hinh, ...t.filter(daChon)] : t); } catch { /* co quá nhỏ so với dãy lỗ: giữ hình trước đó */ }
+  },
+  nhan() {
+    if (nhanBan || (kieu !== 'doi' && kieu !== 'gian')) return;
+    const c = cuoi;
+    datNhan(true);
+    if (c) this.keo!(...c); else veKhung();
   },
   tha() {
-    const t = tam.hinh, q = quet;
+    const t = tam.hinh, q = quet, sao = nhanBan;
+    datNhan(false);
     tam.hinh = null; quet = null; kieu = '';
-    if (t) return sua(t);
+    if (t) return sao ? dan(t.slice(bv.hinh.length), 0) : sua(t);
     if (q) {
       const trong = (h: Hinh) => { const k = khungDang(h.dang); return k.x >= q.x && k.y >= q.y && k.x + k.w <= q.x + q.w && k.y + k.h <= q.y + q.h; };
       for (const h of bv.hinh) if (!h.an && !h.khoa && !daChon(h) && cungNhom(h).every((n) => n.an || trong(n))) bv.chon.add(h.id);
     }
     lam();
   },
-  bo() { tam.hinh = null; quet = null; kieu = ''; },
+  bo() { datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
   dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); setTimeout(goChu); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
   lop() {
     if (quet) { const a = px(quet); return `<rect x="${a.x}" y="${a.y}" width="${quet.w * nhin.k}" height="${quet.h * nhin.k}" fill="#1a5fd0" fill-opacity=".07" stroke="#1a5fd0"/>`; }
-    const ds = (tam.hinh ?? bv.hinh).filter((h) => daChon(h) && !h.an), b = khungCua(ds);
+    const ds = (tam.hinh ? tam.hinh.slice(nhanBan ? bv.hinh.length : 0) : bv.hinh).filter((h) => daChon(h) && !h.an), b = khungCua(ds);
     if (!b) return '';
     const a = px(b), r = { ...a, w: b.w * nhin.k, h: b.h * nhin.k }, khoa = ds.some((h) => h.khoa);
     const num = khoa || chiLo() ? '' : [0, 0.5, 1].flatMap((V) => [0, 0.5, 1].filter((U) => U !== 0.5 || V !== 0.5).map((U) =>

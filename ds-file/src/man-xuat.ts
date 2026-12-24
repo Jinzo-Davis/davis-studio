@@ -1,21 +1,24 @@
 import { xuatAi8 } from '../../loi/ai8';
 import { xuatDxf } from '../../loi/dxf';
+import { laCho } from '../../loi/anh-demo';
+import { chuaDien } from './dien';
 import { demTrung, tamLo, type Hinh } from '../../loi/hinh-hoc';
-import { MAU, MAU_IDS, type MauId } from '../../loi/mau';
+import { laQuyUoc, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { bv, duongHo, tenXuat } from './ban-ve';
 import { $, anhXem, bao, hoi, thoat } from './chung';
 import { chonLuu, daHuy, ghi, ghiThang, taiXuong } from './tep';
 
 export function manXuat(veLai: () => void) {
-  const ds = bv.hinh.filter((h) => !h.an), an = bv.hinh.length - ds.length, ho = duongHo().length, trung = demTrung(ds);
+  const ds = bv.hinh.filter((h) => !h.an && !laCho(h)), an = bv.hinh.filter((h) => h.an && !laCho(h)).length, trong = chuaDien().length, ho = duongHo().length, trung = demTrung(ds);
   const lo = (h: Hinh) => (h.dang.loai === 'lo' ? tamLo(h.dang).tam.length : 0);
   const ghiChu = (h: Hinh) => h.dang.loai === 'chu' && !!h.dang.ghiChu, chu = (h: Hinh) => h.dang.loai === 'chu' && !h.dang.ghiChu;
   const thieu = ds.filter((h) => h.dang.loai === 'chu' && h.dang.thieu).length;
   const dem = (m: MauId) => { const q = ds.filter((h) => h.mau === m), g = q.filter(ghiChu).length, c = q.filter(chu).length, l = q.reduce((a, h) => a + lo(h), 0), k = q.filter((h) => !lo(h) && h.dang.loai !== 'chu').length; return [c && `${c} dòng chữ`, g && `${g} ghi chú (không cắt)`, l && `${l} lỗ khâu`, k && `${k} hình`].filter(Boolean).join(', '); };
-  const dong = MAU_IDS.map((m) => ({ m: MAU[m], n: dem(m) })).filter((d) => d.n);
+  const ngoai = [...new Set(ds.map((h) => h.mau))].filter((m) => !laQuyUoc(m));
+  const dong = [...MAU_IDS, ...ngoai].map((m) => ({ m: mauCua(m), n: dem(m) })).filter((d) => d.n);
   $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Xuất cho RDWorks</span></div><button id="ve">Quay lại bản vẽ</button></header>
 <div class="than"><main class="xem"><h1>${thoat(bv.ten)}</h1><p class="mo">Hình thợ sẽ thấy khi mở bằng RDWorks.</p>${anhXem(ds, 'Hình sẽ xuất')}</main>
-<aside class="cot"><section>${ho ? `<p class="canh">Còn ${ho} đường chưa khép kín. Vẫn xuất được, nhưng miếng cắt có thể không rời ra.</p>` : '<p class="dem">Mọi đường cắt đều khép kín.</p>'}${trung ? `<p class="canh">${trung} đường nằm trùng khít lên đường khác. Laser sẽ cắt hai lần cùng một chỗ. Thường gặp sau khi Cắt trừ: xóa hình dùng để cắt nếu không cần nữa.</p>` : ''}${thieu ? `<p class="canh">${thieu} dòng chữ có ký tự mà font không có, các ký tự đó sẽ không được khắc.</p>` : ''}${an ? `<p class="canh">${an} hình đang ẩn sẽ không có trong file.</p>` : ''}</section><section><h2>Kiểu file</h2>
+<aside class="cot"><section>${ho ? `<p class="canh">Còn ${ho} đường chưa khép kín. Vẫn xuất được, nhưng miếng cắt có thể không rời ra.</p>` : '<p class="dem">Mọi đường cắt đều khép kín.</p>'}${trung ? `<p class="canh">${trung} đường nằm trùng khít lên đường khác. Laser sẽ cắt hai lần cùng một chỗ. Thường gặp sau khi Cắt trừ: xóa hình dùng để cắt nếu không cần nữa.</p>` : ''}${ngoai.length ? `<p class="canh">${ngoai.length} màu ngoài quy ước: ${thoat(ngoai.map((m) => mauCua(m).ten).join(', '))}. Báo thợ đặt công suất và tốc độ cho các màu này trên RDWorks.</p>` : ''}${thieu ? `<p class="canh">${thieu} dòng chữ có ký tự mà font không có, các ký tự đó sẽ không được khắc.</p>` : ''}${trong ? `<p class="canh">Còn ${trong} chỗ điền hình chưa có hình, sẽ không có trong file.</p>` : ''}${an ? `<p class="canh">${an} hình đang ẩn sẽ không có trong file.</p>` : ''}</section><section><h2>Kiểu file</h2>
 <label class="kieu"><input type="radio" name="kieu" value="ai" checked><span><b>.ai (Illustrator 8)</b><span class="nho mo">Dùng hằng ngày.</span></span></label>
 <label class="kieu"><input type="radio" name="kieu" value="dxf"><span><b>.dxf</b><span class="nho mo">Dự phòng khi file .ai có vấn đề.</span></span></label></section>
 <section><h2>Trong file có</h2>${dong.map((d) => `<div class="hang" style="justify-content:flex-start;align-items:center"><i class="o-mau" style="background:${d.m.hex}"></i><span><b>${d.m.ten}</b>: ${d.n}<br><span class="mo nho">${d.m.dung}</span></span></div>`).join('')}</section>

@@ -1,0 +1,47 @@
+// Ảnh demo gửi khách: tô màu da, hình khắc, lỗ. Trả về SVG, app đổi thành PNG.
+import { chiaNho, chuoiD, dienTich, khungCua, khungDuong, thanhDuong, trongDaGiac, type Diem, type DuongCon, type Hinh, type Khung } from './hinh-hoc';
+
+export interface KieuAnh { da: string; khac: string; nen: string; /** Tô kín hình khắc kín (chữ luôn tô kín). */ toKin: boolean }
+/** Chỗ dành cho hình khắc: chỉ để điền, không cắt, không có trong ảnh. */
+export const laCho = (h: Hinh) => !!h.dien && h.dang.loai !== 'chu';
+const LO_NHO = 4; // mm²: nhỏ hơn thì coi là lỗ khâu, vẽ màu tối
+
+export type Vai = 'mieng' | 'lo' | 'cham' | 'net';
+/** Phân vai các đường cắt kín: miếng da, lỗ thủng, chấm lỗ khâu, hay chỉ là đường kẻ (như Contour lót). */
+export function phanVai(ds: DuongCon[]): Vai[] {
+  const o = ds.map((p, i) => ({ i, dt: Math.abs(dienTich(p)), k: khungDuong([p])!, q: null as Diem[] | null, vai: 'net' as Vai })).sort((a, b) => b.dt - a.dt || a.i - b.i);
+  const trong = (a: Khung, b: Khung) => a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01;
+  const lon: typeof o = [];
+  for (const c of o) {
+    let cha: (typeof o)[0] | undefined;
+    const v = ds[c.i].dau, w = { x: c.k.x + c.k.w / 2, y: c.k.y + c.k.h / 2 }, thu = { x: v.x + (w.x - v.x) * 1e-3, y: v.y + (w.y - v.y) * 1e-3 };
+    for (let j = lon.length - 1; j >= 0 && !cha; j--) if (trong(c.k, lon[j].k) && trongDaGiac(thu, (lon[j].q ??= chiaNho(ds[lon[j].i], 0.5)))) cha = lon[j];
+    c.vai = c.dt < LO_NHO ? 'cham' : !cha ? 'mieng' : cha.vai !== 'lo' && c.dt < cha.dt * 0.5 ? 'lo' : 'net';
+    if (c.vai !== 'cham') lon.push(c);
+  }
+  const ra: Vai[] = [];
+  for (const c of o) ra[c.i] = c.vai;
+  return ra;
+}
+
+export const sangToi = (mau: string, k: number) => '#' + [1, 3, 5].map((i) => { const v = parseInt(mau.slice(i, i + 2), 16); return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('');
+export const doSang = (mau: string) => [0.299, 0.587, 0.114].reduce((a, h, i) => a + h * parseInt(mau.slice(1 + 2 * i, 3 + 2 * i), 16), 0) / 255;
+
+/** Cạnh dài của ảnh là `canh` điểm ảnh. */
+export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000): { svg: string; w: number; h: number } {
+  const ds = tat.filter((h) => !h.an && !laCho(h) && !(h.dang.loai === 'chu' && h.dang.ghiChu)), k = khungCua(ds);
+  if (!k) throw new Error('Không có hình nào để làm ảnh.');
+  const le = Math.max(k.w, k.h) * 0.06, W = k.w + 2 * le, H = k.h + 2 * le, ti = canh / Math.max(W, H), n = Math.max(W, H) / 1000;
+  const cat = ds.filter((h) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu').flatMap((h) => thanhDuong(h.dang));
+  const kin = cat.filter((p) => p.kin), vai = phanVai(kin), theo = (v: Vai) => chuoiD(kin.filter((_, i) => vai[i] === v));
+  const lo = chuoiD(ds.filter((h) => h.dang.loai === 'lo').flatMap((h) => thanhDuong(h.dang))), toi = sangToi(kieu.da, doSang(kieu.da) < 0.25 ? 0.3 : -0.35);
+  const khac = ds.filter((h) => h.mau === 'xanh' || h.dang.loai === 'chu').map((h) => {
+    const d = thanhDuong(h.dang), dac = h.dang.loai === 'chu' || kieu.toKin, a = chuoiD(d.filter((p) => p.kin && dac)), b = chuoiD(d.filter((p) => !p.kin || !dac));
+    return (a && `<path d="${a}" fill="${kieu.khac}" fill-rule="evenodd"/>`) + (b && `<path d="${b}" fill="none" stroke="${kieu.khac}" stroke-width="${1.6 * n}"/>`);
+  }).join('');
+  const p = (d: string, t: string) => (d ? `<path d="${d}" ${t}/>` : '');
+  const w = Math.round(W * ti), h = Math.round(H * ti);
+  return { w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${k.x - le} ${k.y - le} ${W} ${H}"><rect x="${k.x - le}" y="${k.y - le}" width="${W}" height="${H}" fill="${kieu.nen}"/>`
+    + p(theo('mieng'), `fill="${kieu.da}" stroke="${toi}" stroke-width="${2 * n}"`) + p(theo('net'), `fill="none" stroke="${toi}" stroke-width="${1.2 * n}"`) + p(theo('lo'), `fill="${kieu.nen}" stroke="${toi}" stroke-width="${2 * n}"`)
+    + p(theo('cham') + lo, `fill="${toi}"`) + p(chuoiD(cat.filter((q) => !q.kin)), `fill="none" stroke="${toi}" stroke-width="${1.5 * n}"`) + khac + '</svg>' };
+}

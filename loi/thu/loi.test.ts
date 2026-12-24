@@ -138,3 +138,19 @@ test('xoay, lật giữ đúng loại hình', () => {
   expect(x.loai).toBe('duong');
   expect(doDai(thanhDuong(x))).toBeCloseTo(doDai(thanhDuong(cn)), 6);
 });
+
+test('dải màu: CMYK, lớp và số màu không trùng nhau; ghi, đọc, xuất đủ', async () => {
+  const { chuanMau, DAI_MAU, MAU_IDS, mauCua } = await import('../mau');
+  const tat = [...MAU_IDS, ...DAI_MAU.map((d) => d.id)];
+  for (const k of ['cmyk', 'lop', 'aci', 'hex', 'ten'] as const) expect(new Set(tat.map((m) => String(mauCua(m)[k]))).size, k).toBe(tat.length);
+  expect(['#ff0000', '#000000', '#00ff00', '#ff00ff', '#00ffff', '#123456'].map(chuanMau)).toEqual(['do', 'den', 'xanh', 'hong', '#00a0e3', '#123456']);
+  const ds = [...tat, '#123456' as const, '#654321' as const].map((m, i) => h(m, { loai: 'cn', x: i * 10, y: 0, w: 5, h: 5, r: 0 }, `H${i}`));
+  const svg = ghiSvg(ds);
+  expect(svg).toContain('data-ds-file="3"');
+  expect(docSvg(svg).map((q) => q.mau)).toEqual(ds.map((q) => q.mau));
+  expect(() => docSvg(svg.replace('data-ds-mau="#123456"', 'data-ds-mau="#12"'))).toThrow();
+  const net = [...xuatAi8(ds, 'x').matchAll(/^(\S+ \S+ \S+ \S+) K$/gm)].map((q) => q[1]);
+  expect(net.length).toBe(ds.length); expect(new Set(net).size).toBe(ds.length);
+  const lop = [...xuatDxf(ds).matchAll(/POLYLINE\r\n8\r\n(\S+)\r\n62\r\n(\d+)/g)];
+  expect(new Set(lop.map((q) => q[1])).size).toBe(ds.length); expect(new Set(lop.map((q) => q[2])).size).toBe(ds.length);
+});

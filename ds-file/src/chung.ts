@@ -1,5 +1,6 @@
 import { chuoiD, khungCua, nho, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
-import { MAU } from '../../loi/mau';
+import { laCho } from '../../loi/anh-demo';
+import { mauCua } from '../../loi/mau';
 
 export const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 export const thoat = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -8,8 +9,8 @@ export const soVn = (n: number, le = 2) => (+n.toFixed(le) + 0).toLocaleString('
 export const docSo = (s: string) => (/^\s*-?\d*[.,]?\d+\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : NaN);
 
 const dHinh = nho((d: Hinh['dang']) => chuoiD(thanhDuong(d)));
-export const veHinh = (h: Hinh, mau = MAU[h.mau].hex) =>
-  `<path d="${dHinh(h.dang)}" fill="none" stroke="${mau}" stroke-width="${h.dang.loai === 'lo' ? 1 : 1.5}" vector-effect="non-scaling-stroke"/>`;
+export const veHinh = (h: Hinh, mau = mauCua(h.mau).hex) =>
+  `<path d="${dHinh(h.dang)}" fill="none" stroke="${laCho(h) ? '#8a6d1f' : mau}"${laCho(h) ? ' stroke-dasharray="6 4"' : ''} stroke-width="${h.dang.loai === 'lo' ? 1 : 1.5}" vector-effect="non-scaling-stroke"/>`;
 
 export function anhXem(tat: Hinh[], nhan: string): string {
   const ds = tat.filter((h) => !h.an), k = khungCua(ds);
