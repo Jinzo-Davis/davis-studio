@@ -17,10 +17,13 @@ export const timFont = (id: string) => moiFont().find((f) => f.id === id);
 /** Font cùng họ, gần với kiểu đậm/nghiêng cần nhất. */
 export const kieuGan = (ho: string, dam: boolean, nghieng: boolean) =>
   moiFont().filter((f) => f.ho === ho).sort((a, b) => lech(a, dam, nghieng) - lech(b, dam, nghieng))[0] as FontMeta | undefined;
-/** Font cùng tên với font ghi trong file .cdr. Không có thì thôi, không thay bằng font khác. */
+/** Font miễn phí có bề rộng từng chữ bằng Arial. */
+export const THAY_ARIAL = 'Liberation Sans';
+const LA_ARIAL = /^(arial|arialmt|helvetica)$/;
+/** Font cùng tên với font ghi trong file .cdr. Chỉ Arial và Helvetica có font thay, còn lại không có thì thôi. */
 export function timTheoTen(ten: string, dam: boolean, nghieng: boolean): FontMeta | undefined {
   const gon = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, ''), co = (t: string) => moiFont().find((f) => gon(f.ho) === gon(t))?.ho;
-  const ngan = ten.replace(/([\s_-]+(bold|italic|regular))+$/i, ''), ho = co(ten) ?? co(ngan);
+  const ngan = ten.replace(/([\s_-]+(bold|italic|regular))+$/i, ''), ho = co(ten) ?? co(ngan) ?? (LA_ARIAL.test(gon(ngan)) ? THAY_ARIAL : undefined);
   return ho === undefined ? undefined : kieuGan(ho, dam || /bold/i.test(ten.slice(ngan.length)), nghieng || /italic/i.test(ten.slice(ngan.length)));
 }
 const lech = (f: FontMeta, dam: boolean, nghieng: boolean) => (f.dam === dam ? 0 : 1) + (f.nghieng === nghieng ? 0 : 2);

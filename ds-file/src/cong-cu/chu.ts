@@ -3,7 +3,7 @@ import { doiCho, khungDuong, thanhDuong, type DangChu, type Hinh, type MaTran, t
 import { vienDaDoi } from '../../../loi/song-song';
 import { bv, dangChon, lam, ngatGop, sua, suaDuoc, them } from '../ban-ve';
 import { bao, soVn, thoat } from '../chung';
-import { fontDaCo, kieuGan, layFont, moiFont, timFont, timTheoTen } from '../kho-font';
+import { fontDaCo, kieuGan, layFont, moiFont, THAY_ARIAL, timFont, timTheoTen } from '../kho-font';
 import { batDiem, congCu, trung, ve, veKhung } from '../khung-ve';
 import { chonFont } from '../man-font';
 
@@ -153,7 +153,7 @@ export function htmlChu(ds: Hinh[], bi: boolean, o: (id: string, nhan: string) =
   const x = d.xep, k = cung((q) => q.xep.kieu) ? x.kieu : '', chon = (v: string, ten: string) => `<option value="${v}"${k === v ? ' selected' : ''}>${ten}</option>`;
   const x1 = ds.length === 1 ? ds[0].xem : undefined, coFont = x1 === 'font' && timTheoTen(d.font.ten, false, false);
   const nhac = x1 === 'font' ? `<p class="canh">Kho chưa có font <b>${thoat(d.font.ten)}</b> nên app chỉ giữ chỗ, chữ này không được xuất. ${coFont ? 'Font này vừa có trong kho.' : 'Thêm font vào kho hoặc chọn font khác.'}</p>${coFont ? `<button class="nut" id="dunglai"${t}>Dựng lại chữ</button>` : ''}`
-    : x1 ? `<p class="canh">Chữ dựng lại từ file .cdr, có thể lệch chỗ hoặc lệch cỡ. So với bản trong Corel.</p><button class="nut" id="daxem"${t}>Đã xem, đúng rồi</button>` : '';
+    : x1 ? `<p class="canh">${d.font.ten === THAY_ARIAL ? `Dùng ${THAY_ARIAL} thay cho Arial hoặc Helvetica: bề rộng bằng nhau, nét hơi khác. ` : ''}Chữ dựng lại từ file .cdr, có thể lệch chỗ hoặc lệch cỡ. So với bản trong Corel.</p><button class="nut" id="daxem"${t}>Đã xem, đúng rồi</button>` : '';
   return `<section><h2>Chữ</h2>${nhac}${ds.length === 1 ? `<label class="o">Nội dung<textarea id="nd" data-giu="nd" rows="3" spellcheck="false"${t}>${thoat(d.nd)}</textarea></label>` : ''}
 <button class="nut font" id="font" data-giu="font"${t}><span class="mo nho">Font</span><b>${cung((q) => q.font.id) ? thoat(d.font.ten) : 'Nhiều font'}</b></button>
 <div class="day"><button class="nut" data-kieu="dam" data-giu="dam" aria-pressed="${!!f?.dam}"${bi || !co('dam') ? ' disabled' : ''}><b>Đậm</b></button><button class="nut" data-kieu="nghieng" data-giu="nghieng" aria-pressed="${!!f?.nghieng}"${bi || !co('nghieng') ? ' disabled' : ''}><i>Nghiêng</i></button></div>

@@ -32,6 +32,8 @@ export async function nhapNgoai({ ten, chu, byte }: TepMo): Promise<boolean> {
   const mau = [...new Set(kq.hinh.map((h) => h.mau))].map((m) => ({ m, n: kq.hinh.filter((h) => h.mau === m).length, doan: doanMau(m) }));
   const la = mau.filter((m) => !m.doan);
   let heSo = 1;
+  // Màu lạ giữ nguyên, không tự đổi sang màu cắt. Hình không màu thì trong Corel cũng không thấy, trừ khi cả file không ghi màu.
+  const sanDen = (m: string) => !/^#/.test(m) && mau.length === 1, chon = (b: boolean) => (b ? ' selected' : '');
   const quy = new Map<string, MauId | null>(mau.map((m) => [m.m, m.doan]));
   if (kq.donVi || la.length || boChu || cdr?.chu) {
     const co = (s: number) => `${soVn(k.w * s)} × ${soVn(k.h * s)} mm`;
@@ -40,7 +42,7 @@ export async function nhapNgoai({ ten, chu, byte }: TepMo): Promise<boolean> {
       + (boChu ? `<p class="canh"><b>Không đọc được:</b> ${thoat(boChu)}. Các phần này sẽ không có trong bản vẽ.</p>` : '')
       + (cdr?.chu ? `<p class="canh"><b>${cdr.chu} chữ còn gõ được</b> đã được dựng lại, có thể lệch chỗ. Bản vẽ sẽ nhắc xem lại từng chữ.${cdr.thieuFont.length ? ` Kho chưa có font: <b>${thoat(cdr.thieuFont.join(', '))}</b>.` : ''}</p>` : '')
       + (kq.donVi ? `<fieldset><legend>File không ghi đơn vị. Kích thước nào đúng?</legend>${kq.donVi.map((d, i) => `<label><input type="radio" name="dv" value="${d.k}"${i ? '' : ' checked'}> ${co(d.k)} <span class="mo nho">${thoat(d.ten)}</span></label>`).join('')}</fieldset>` : '')
-      + (la.length ? `<fieldset><legend>Màu ngoài quy ước, chuyển thành màu nào?</legend>${la.map((m, i) => `<label class="hang"><span><i class="o-mau nho-o" style="background:${/^#/.test(m.m) ? m.m : '#888'}"></i>${thoat(m.m)}, ${m.n} hình</span><select data-la="${i}">${MAU_IDS.map((q) => `<option value="${q}"${q === 'den' ? ' selected' : ''}>${MAU[q].ten}: ${MAU[q].dung}</option>`).join('')}${/^#[0-9a-f]{6}$/.test(m.m) ? `<option value="${chuanMau(m.m)}">Giữ nguyên màu này</option>` : ''}<option value="">Bỏ, không nhập</option></select></label>`).join('')}</fieldset>` : ''),
+      + (la.length ? `<fieldset><legend>Màu ngoài quy ước. Muốn đổi sang màu của xưởng thì chọn ở đây.</legend>${la.map((m, i) => `<label class="hang"><span><i class="o-mau nho-o" style="background:${/^#/.test(m.m) ? m.m : '#888'}"></i>${thoat(m.m)}, ${m.n} hình</span><select data-la="${i}">${MAU_IDS.map((q) => `<option value="${q}"${chon(q === 'den' && sanDen(m.m))}>${MAU[q].ten}: ${MAU[q].dung}</option>`).join('')}${/^#[0-9a-f]{6}$/.test(m.m) ? `<option value="${chuanMau(m.m)}" selected>Giữ nguyên màu này</option>` : ''}<option value=""${chon(!/^#/.test(m.m) && !sanDen(m.m))}>Bỏ, không nhập</option></select></label>`).join('')}</fieldset>` : ''),
       ['Nhập', 'Hủy']);
     if (dat !== 0) return false;
     if (kq.donVi) heSo = +$<HTMLInputElement>('#hoi [name=dv]:checked').value;

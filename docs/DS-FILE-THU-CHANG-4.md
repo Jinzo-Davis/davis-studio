@@ -6,9 +6,11 @@
 1. Bấm **Mở**, **Chọn một file**, chọn file `.cdr` (hoặc kéo file thả vào bản vẽ).
 2. So với Corel: đủ hình, đúng màu viền, đúng màu tô.
 3. Đo hai kích thước đã biết (cả miếng, và một lỗ).
-4. File nhiều trang: app hỏi mở trang nào.
-5. Bấm **Lưu**: app tạo file `.svg` mới, file `.cdr` gốc không đổi.
-6. Làm các bước trên với file từ Corel X7 trở về trước, và file từ bản 23 trở lên.
+4. Góc bo của hình chữ nhật: chồng thử lên miếng cũ, hoặc đo bán kính.
+5. File nhiều trang: app hỏi mở trang nào.
+6. Bấm **Lưu**: app tạo file `.svg` mới, file `.cdr` gốc không đổi.
+7. Màu lạ được giữ nguyên, hình không viền không tô bị bỏ. Muốn khác thì chọn trong bảng lúc nhập.
+8. Làm các bước trên với file từ Corel X7 trở về trước, và file từ bản 23 trở lên.
 
 Nhóm, tên lớp, ảnh, bóng, trong suốt không giữ được. App báo đã bỏ qua ảnh và hiệu ứng nào.
 
@@ -18,7 +20,17 @@ Nhóm, tên lớp, ảnh, bóng, trong suốt không giữ được. App báo đ
 3. Font VNI và `.Vn`: nội dung phải hiện đúng tiếng Việt có dấu.
 4. Kho thiếu font: chữ hiện thành khung nét đứt và **không được xuất**. Thêm font vào kho rồi bấm **Dựng lại chữ**, hoặc chọn font khác.
 
-## C. Đổi cả kho
+5. Chữ Arial, Helvetica: app dùng Liberation Sans, bề rộng chữ bằng nhau. Kho có sẵn Arial thì app dùng Arial.
+6. Xem đủ rồi thì bấm **Đã xem hết** để tắt nhắc một lượt.
+
+## C. Xuất một cụm
+1. Quét chuột quanh một cụm (đủ viền, lỗ khâu, ghi chú), bấm **Xuất cho RDWorks**.
+2. Màn hình xuất chọn sẵn **Chỉ … hình đang chọn**. So kích thước ghi trên hình với cụm trong Corel.
+3. App báo ghi chú chưa chọn thì bấm **Thêm vào**.
+4. Mở file bằng RDWorks: đúng cụm, đủ lỗ, đọc được ghi chú vật liệu. Ghi chú màu đen nằm chung lớp với lỗ khâu, nhớ bỏ chọn trước khi cắt.
+5. Chỉ chọn một hình, hoặc không chọn gì, thì app xuất cả bản vẽ.
+
+## D. Đổi cả kho
 Nên thử trước với một thư mục nhỏ khoảng 20 file.
 1. **Mở**, **Đổi kho .cdr**, chọn thư mục `.cdr` và một thư mục mới để lưu.
 2. Bấm **Bắt đầu đổi**, rồi thử bấm **Dừng** và chạy lại: phải làm tiếp, không đổi lại file đã xong.
@@ -26,5 +38,5 @@ Nên thử trước với một thư mục nhỏ khoảng 20 file.
 
 File `Backup_of_…` của Corel được bỏ qua. File nhiều trang ra nhiều file `.svg`.
 
-## D. Cắt thử
+## E. Cắt thử
 Mở một mẫu `.cdr` đang chạy hằng ngày, xuất `.ai`, cắt và đo lại. Màu và kích thước phải giống lúc xuất từ Corel.

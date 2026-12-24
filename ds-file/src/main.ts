@@ -3,7 +3,7 @@ import type { MocGian, Truc } from '../../loi/gian-deu';
 import { khongCat } from '../../loi/anh-demo';
 import { FileNgoai } from '../../loi/svg';
 import { batCo, lamMoiCot, moBang, veCot } from './bang';
-import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, suaChon, taoMoi, xoa, type Can } from './ban-ve';
+import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, taoMoi, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
@@ -122,7 +122,7 @@ function nguCanh() {
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
   e.innerHTML = (ho.length ? `<span class="ho" role="status">${ho.length} đường chưa khép kín: ${thoat(ten.slice(0, 2).join(', '))}${ten.length > 2 ? '…' : ''}</span><button class="nut" id="xemho">Xem</button><button class="nut" id="noikin">Nối kín</button>` : '')
-    + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span><button class="nut" id="xemchu">Xem</button>` : '')
+    + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span><button class="nut" id="xemchu">Xem</button>${xem.length > 1 && xem.some((h) => h.xem === 'lech') ? '<button class="nut" id="xemhet">Đã xem hết</button>' : ''}` : '')
     + (ve.congCu === 'dagiac' ? `<label class="ngang">Số cạnh <input type="text" inputmode="numeric" id="canh" value="${ve.canh}"></label>` : '')
     + (ve.congCu === 'nut' && n ? '<button class="nut" id="nnhon">Góc nhọn</button><button class="nut" id="nmem">Cong mềm</button><button class="nut" id="nxoa">Xóa điểm</button>' : '')
     + `<span class="mo nho giup" title="${GIUP[ve.congCu]}">${GIUP[ve.congCu]}</span>`;
@@ -130,6 +130,7 @@ function nguCanh() {
   let i = 0;
   gan('xemho', () => { const ds = duongHo(), o = ds[i++ % ds.length]; bv.chon = new Set([o.h.id]); ve.congCu = 'chon'; lam(); const c = o.p.dau, d = o.p.doan[o.p.doan.length - 1].d, r = Math.max(o.mm, 8); vuaKhung({ x: (c.x + d.x) / 2 - r, y: (c.y + d.y) / 2 - r, w: 2 * r, h: 2 * r }); });
   gan('xemchu', () => { const ds = chuCanXem(), h = ds[(ds.findIndex((q) => bv.chon.has(q.id)) + 1) % ds.length]; bv.chon = new Set([h.id]); ve.congCu = 'chon'; lam(); const k = khungCua([h])!, r = Math.max(k.w, k.h) * 0.6; vuaKhung({ x: k.x - r, y: k.y - r, w: k.w + 2 * r, h: k.h + 2 * r }); });
+  gan('xemhet', () => sua(bv.hinh.map((h) => (h.xem === 'lech' && !h.an ? { ...h, xem: undefined } : h))));
   gan('noikin', noiKinHet);
   gan('nnhon', () => doiNut('nhon'));
   gan('nmem', () => doiNut('mem'));

@@ -1,6 +1,6 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
 import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
-import { doi, doiCho, khongDau, khungCua, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { doi, doiCho, khongDau, khungCua, khungDang, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import { khongCat } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
@@ -233,6 +233,14 @@ export function noiKinHet() {
 }
 
 /** Chữ dựng lại từ .cdr chưa được xem. */
+/** Hình chưa chọn nằm gọn trong khung vùng chọn, và chữ ghi chú nằm trong khung hoặc sát bên ngoài. */
+export function sotLai(ds: Hinh[]): Hinh[] {
+  const k = khungCua(ds), co = new Set(ds.map((h) => h.id)), GAN = 15;
+  if (!k) return [];
+  const trong = ({ x, y, w, h }: Khung) => x >= k.x - 0.01 && y >= k.y - 0.01 && x + w <= k.x + k.w + 0.01 && y + h <= k.y + k.h + 0.01;
+  const sat = ({ x, y, w, h }: Khung) => x < k.x + k.w + GAN && x + w > k.x - GAN && y < k.y + k.h + GAN && y + h > k.y - GAN;
+  return bv.hinh.filter((h) => { if (h.an || khongCat(h) || co.has(h.id)) return false; const q = khungDang(h.dang); return h.dang.loai === 'chu' ? sat(q) : trong(q); });
+}
 export const chuCanXem = () => bv.hinh.filter((h) => h.xem && !h.an);
 
 // ---- Mở, lưu

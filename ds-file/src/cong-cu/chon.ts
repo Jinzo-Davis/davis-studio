@@ -89,7 +89,8 @@ congCu.chon = {
     if (t) return sao ? dan(t.slice(bv.hinh.length), 0) : sua(t);
     if (q) {
       const trong = (h: Hinh) => { const k = khungDang(h.dang); return k.x >= q.x && k.y >= q.y && k.x + k.w <= q.x + q.w && k.y + k.h <= q.y + q.h; };
-      for (const h of bv.hinh) if (!h.an && !h.khoa && !daChon(h) && cungNhom(h).every((n) => n.an || trong(n))) bv.chon.add(h.id);
+      const hut = new Set(bv.hinh.filter((h) => h.nhom && !h.an && !trong(h)).map((h) => h.nhom)); // nhóm chưa nằm trọn trong ô quét
+      for (const h of bv.hinh) if (!h.an && !h.khoa && !daChon(h) && (h.nhom ? !hut.has(h.nhom) : trong(h))) bv.chon.add(h.id);
     }
     lam();
   },

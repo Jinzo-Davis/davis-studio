@@ -7,6 +7,7 @@ import { CHU_VIET, maCu, veUnicode } from '../bang-ma';
 import { PhongChu } from '../chu';
 import { khungDuong, type DangChu } from '../hinh-hoc';
 import { doanMau, thanhHinh } from '../nhap';
+import { timTheoTen } from '../../ds-file/src/kho-font';
 import { dungLai, nhapTrang, trangCoHinh, type ChuCdr, type KetQuaCdr, type TimFont, type TrangCdr } from '../nhap-cdr';
 import { docSvg, ghiSvg } from '../svg';
 
@@ -81,4 +82,17 @@ test('thiếu font: chỉ giữ chỗ, không xuất; có font thì dựng lại
   const moi = dungLai(h[1].dang as DangChu, { id: 'x', ten: 'X', phong });
   expect(moi.co).toBeCloseTo((10 * phong.caoHoa) / phong.em, 9); expect(moi.nd).toBe('Hà'); expect(moi.co * moi.dong).toBeCloseTo(12, 9);
   expect(ghiSvg(h.map((x) => ({ ...x, xem: undefined })))).toContain('data-ds-file="3"');
+});
+test('Arial và Helvetica dùng Liberation Sans, font khác không thay', () => {
+  const t = (s: string, dam = false, ng = false) => timTheoTen(s, dam, ng)?.id;
+  expect(['Arial', 'ArialMT', 'Helvetica', 'arial'].map((s) => t(s))).toEqual(Array(4).fill('gf-liberationsans-400'));
+  expect([t('Arial', true), t('Arial Bold'), t('Arial', false, true), t('Arial', true, true)]).toEqual(['gf-liberationsans-700', 'gf-liberationsans-700', 'gf-liberationsans-400i', 'gf-liberationsans-700i']);
+  expect(['Arial Black', 'Arial Narrow', 'Helvetica Neue', 'VNI-Helve', '.VnArial', 'Times New Roman'].map((s) => t(s))).toEqual(Array(6).fill(undefined));
+});
+test('lỗ khâu chia nhóm theo từng dãy, không gộp cả bản vẽ', () => {
+  const lo = (x: number, y: number) => { const k = 0.138; return { mau: '#1b1918', duong: [{ dau: { x: x + 0.25, y }, kin: true, doan: [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]].map(([a, b, c, d]) => ({ loai: 'C' as const, a: { x: x + a * 0.25 - b * k, y: y + b * 0.25 + a * k }, b: { x: x + c * 0.25 + d * k, y: y + d * 0.25 - c * k }, d: { x: x + c * 0.25, y: y + d * 0.25 } })) }] }; };
+  const day = (x: number) => Array.from({ length: 20 }, (_, i) => lo(x, i * 3));
+  const nhom = (h: ReturnType<typeof lo>[]) => { const d: Record<string, number> = {}; for (const q of thanhHinh({ hinh: h, bo: {} }, 1, doanMau)) d[q.nhom ?? '-'] = (d[q.nhom ?? '-'] ?? 0) + 1; return d; };
+  expect(nhom([...day(0), ...day(6), lo(200, 0)])).toEqual({ 'Lỗ 0,50 mm, dãy 1': 20, 'Lỗ 0,50 mm, dãy 2': 20, '-': 1 }); // hai dãy cách nhau 6 mm, bước 3 mm
+  expect(nhom(day(0))).toEqual({ 'Lỗ 0,50 mm': 20 });
 });

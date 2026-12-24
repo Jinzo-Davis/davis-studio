@@ -76,6 +76,20 @@ export function laTron(p: DuongCon): Dang | null {
   return { loai: 'tron', x: o.x - r, y: o.y - r, w: 2 * r, h: 2 * r };
 }
 
+/** Chia các lỗ thành từng dãy: lỗ kề nhau theo bước khâu thì cùng dãy. Nhờ vậy quét chọn một cụm là lấy đủ lỗ của cụm đó. */
+function gomCum(ds: Hinh[]): Hinh[][] {
+  const XA = 8, p = ds.map(({ dang: d }) => (d.loai === 'tron' ? { x: d.x + d.w / 2, y: d.y + d.h / 2 } : { x: 0, y: 0 })), o = new Map<string, number[]>();
+  const kh = (x: number, y: number) => `${Math.floor(x / XA)},${Math.floor(y / XA)}`;
+  p.forEach((q, i) => { const k = kh(q.x, q.y); o.set(k, [...(o.get(k) ?? []), i]); });
+  const ke = p.map((q, i) => [-XA, 0, XA].flatMap((u) => [-XA, 0, XA].flatMap((v) => o.get(kh(q.x + u, q.y + v)) ?? [])).filter((j) => j !== i).map((j) => ({ j, d: cach2(q, p[j]) })));
+  const gan = ke.map((k) => Math.min(...k.filter((t) => t.d > 0.05).map((t) => t.d)));
+  const goc = p.map((_, i) => i), tim = (i: number): number => { while (goc[i] !== i) i = goc[i] = goc[goc[i]]; return i; };
+  ke.forEach((k, i) => { for (const { j, d } of k) if (d <= Math.min(XA, 1.8 * Math.min(gan[i], gan[j])) || d <= 0.05) goc[tim(j)] = tim(i); });
+  const ra = new Map<number, Hinh[]>();
+  ds.forEach((h, i) => { const g = tim(i); ra.set(g, [...(ra.get(g) ?? []), h]); });
+  return [...ra.values()];
+}
+
 /** Đổi kết quả đọc thành hình của DS File. `mau` quy màu lạ về bốn màu; null là bỏ. */
 export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId | null): Hinh[] {
   const nhan = (p: Diem): Diem => ({ x: p.x * k, y: p.y * k });
@@ -98,7 +112,11 @@ export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId
   // Lỗ khâu cùng cỡ gom thành nhóm cho danh sách gọn.
   const co = new Map<string, Hinh[]>();
   for (const h of ra) if (h.dang.loai === 'tron') { const q = `${h.mau} ${h.dang.w.toFixed(2)}`; co.set(q, [...(co.get(q) ?? []), h]); }
-  for (const [q, ds] of co) if (ds.length >= 10) for (const h of ds) h.nhom = `Lỗ ${q.split(' ')[1].replace('.', ',')} mm ${q.split(' ')[0] === 'den' ? '' : laQuyUoc(q.split(' ')[0]) ? q.split(' ')[0] : mauCua(q.split(' ')[0] as MauId).ten}`.trim();
+  for (const [q, ds] of co) {
+    const [m, w] = q.split(' '), ten = `Lỗ ${w.replace('.', ',')} mm ${m === 'den' ? '' : laQuyUoc(m) ? m : mauCua(m as MauId).ten}`.trim();
+    const cum = ds.length >= 10 ? gomCum(ds).filter((c) => c.length >= 10) : [];
+    cum.forEach((c, i) => { for (const h of c) h.nhom = cum.length > 1 ? `${ten}, dãy ${i + 1}` : ten; });
+  }
   const b = khungCua(ra);
   return b ? ra.map((h) => ({ ...h, dang: doi(h.dang, 10 - b.x, 10 - b.y) })) : ra;
 }

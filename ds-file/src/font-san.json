@@ -75,5 +75,9 @@
 {"id": "gf-courierprime-400", "ho": "Courier Prime", "dam": false, "nghieng": false, "loai": "mono", "tep": "courierprime.ttf", "duDau": false},
 {"id": "gf-courierprime-700", "ho": "Courier Prime", "dam": true, "nghieng": false, "loai": "mono", "tep": "courierprime-dam.ttf", "duDau": false},
 {"id": "gf-courierprime-400i", "ho": "Courier Prime", "dam": false, "nghieng": true, "loai": "mono", "tep": "courierprime-nghieng.ttf", "duDau": false},
-{"id": "gf-courierprime-700i", "ho": "Courier Prime", "dam": true, "nghieng": true, "loai": "mono", "tep": "courierprime-nghieng-dam.ttf", "duDau": false}
+{"id": "gf-courierprime-700i", "ho": "Courier Prime", "dam": true, "nghieng": true, "loai": "mono", "tep": "courierprime-nghieng-dam.ttf", "duDau": false},
+{"id": "gf-liberationsans-400", "ho": "Liberation Sans", "dam": false, "nghieng": false, "loai": "modern", "tep": "liberationsans.ttf", "duDau": true},
+{"id": "gf-liberationsans-700", "ho": "Liberation Sans", "dam": true, "nghieng": false, "loai": "modern", "tep": "liberationsans-dam.ttf", "duDau": true},
+{"id": "gf-liberationsans-400i", "ho": "Liberation Sans", "dam": false, "nghieng": true, "loai": "modern", "tep": "liberationsans-nghieng.ttf", "duDau": true},
+{"id": "gf-liberationsans-700i", "ho": "Liberation Sans", "dam": true, "nghieng": true, "loai": "modern", "tep": "liberationsans-dam-nghieng.ttf", "duDau": true}
 ]

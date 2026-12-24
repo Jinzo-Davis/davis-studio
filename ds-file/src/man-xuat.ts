@@ -2,30 +2,42 @@ import { xuatAi8 } from '../../loi/ai8';
 import { xuatDxf } from '../../loi/dxf';
 import { khongCat } from '../../loi/anh-demo';
 import { chuaDien } from './dien';
-import { demTrung, tamLo, type Hinh } from '../../loi/hinh-hoc';
+import { demTrung, khungCua, tamLo, type Hinh } from '../../loi/hinh-hoc';
 import { laQuyUoc, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
-import { bv, chuCanXem, duongHo, tenXuat } from './ban-ve';
-import { $, anhXem, bao, hoi, thoat } from './chung';
+import { bv, chuCanXem, dangChon, duongHo, sotLai, tenXuat } from './ban-ve';
+import { $, anhXem, bao, hoi, soVn, thoat } from './chung';
 import { chonLuu, daHuy, ghi, ghiThang, taiXuong } from './tep';
 
-export function manXuat(veLai: () => void) {
-  const ds = bv.hinh.filter((h) => !h.an && !khongCat(h)), an = bv.hinh.filter((h) => h.an && !khongCat(h)).length, trong = chuaDien().length, ho = duongHo().length, trung = demTrung(ds);
+type Pham = 'chon' | 'het';
+/** Xưởng thường bày nhiều bộ trên một bản vẽ rồi chọn một cụm để xuất. Chọn đúng một hình thường là hình vừa vẽ, nên vẫn xuất cả bản vẽ. */
+export function manXuat(veLai: () => void, pham: Pham = dangChon().length > 1 ? 'chon' : 'het', giuO: { ten?: string; kieu?: 'ai' | 'dxf' } = {}) {
+  const cat = bv.hinh.filter((h) => !h.an && !khongCat(h)), daChon = cat.filter((h) => bv.chon.has(h.id));
+  if (!daChon.length || daChon.length === cat.length) pham = 'het';
+  const motPhan = pham === 'chon', ds = motPhan ? daChon : cat, thuoc = (h: Hinh) => !motPhan || bv.chon.has(h.id);
+  const an = motPhan ? 0 : bv.hinh.filter((h) => h.an && !khongCat(h)).length, trong = chuaDien().filter(thuoc).length, ho = duongHo().filter((o) => thuoc(o.h)).length, trung = demTrung(ds);
+  const khung = khungCua(ds)!, sot = motPhan ? sotLai(daChon) : [], sotChu = sot.filter((h) => h.dang.loai === 'chu').length, sotHinh = sot.length - sotChu;
   const lo = (h: Hinh) => (h.dang.loai === 'lo' ? tamLo(h.dang).tam.length : 0);
   const ghiChu = (h: Hinh) => h.dang.loai === 'chu' && !!h.dang.ghiChu, chu = (h: Hinh) => h.dang.loai === 'chu' && !h.dang.ghiChu;
-  const xem = chuCanXem(), giu = xem.filter((h) => h.xem === 'font').length, thieu = ds.filter((h) => h.dang.loai === 'chu' && h.dang.thieu).length;
+  const xem = chuCanXem().filter(thuoc), giu = xem.filter((h) => h.xem === 'font').length, thieu = ds.filter((h) => h.dang.loai === 'chu' && h.dang.thieu).length;
   const dem = (m: MauId) => { const q = ds.filter((h) => h.mau === m), g = q.filter(ghiChu).length, c = q.filter(chu).length, l = q.reduce((a, h) => a + lo(h), 0), k = q.filter((h) => !lo(h) && h.dang.loai !== 'chu').length; return [c && `${c} dòng chữ`, g && `${g} ghi chú (không cắt)`, l && `${l} lỗ khâu`, k && `${k} hình`].filter(Boolean).join(', '); };
   const ngoai = [...new Set(ds.map((h) => h.mau))].filter((m) => !laQuyUoc(m));
   const dong = [...MAU_IDS, ...ngoai].map((m) => ({ m: mauCua(m), n: dem(m) })).filter((d) => d.n);
   $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Xuất cho RDWorks</span></div><button id="ve">Quay lại bản vẽ</button></header>
-<div class="than"><main class="xem"><h1>${thoat(bv.ten)}</h1><p class="mo">Hình thợ sẽ thấy khi mở bằng RDWorks.</p>${anhXem(ds.map((h) => ({ ...h, to: undefined })), 'Hình sẽ xuất')}</main>
-<aside class="cot"><section>${ho ? `<p class="canh">Còn ${ho} đường chưa khép kín. Vẫn xuất được, nhưng miếng cắt có thể không rời ra.</p>` : '<p class="dem">Mọi đường cắt đều khép kín.</p>'}${trung ? `<p class="canh">${trung} đường nằm trùng khít lên đường khác. Laser sẽ cắt hai lần cùng một chỗ. Thường gặp sau khi Cắt trừ: xóa hình dùng để cắt nếu không cần nữa.</p>` : ''}${ds.some((h) => h.to) ? '<p class="mo nho">Màu tô chỉ để xem và làm demo, không có trong file. Máy chạy theo màu viền.</p>' : ''}${ngoai.length ? `<p class="canh">${ngoai.length} màu ngoài quy ước: ${thoat(ngoai.map((m) => mauCua(m).ten).join(', '))}. Báo thợ đặt công suất và tốc độ cho các màu này trên RDWorks.</p>` : ''}${thieu ? `<p class="canh">${thieu} dòng chữ có ký tự mà font không có, các ký tự đó sẽ không được khắc.</p>` : ''}${giu ? `<p class="canh">${giu} chữ từ file .cdr thiếu font, sẽ không có trong file. Thêm font hoặc chọn font khác rồi xuất lại.</p>` : ''}${xem.length > giu ? `<p class="canh">${xem.length - giu} chữ dựng lại từ file .cdr chưa xem lại, có thể lệch chỗ.</p>` : ''}${trong ? `<p class="canh">Còn ${trong} chỗ điền hình chưa có hình, sẽ không có trong file.</p>` : ''}${an ? `<p class="canh">${an} hình đang ẩn sẽ không có trong file.</p>` : ''}</section><section><h2>Kiểu file</h2>
-<label class="kieu"><input type="radio" name="kieu" value="ai" checked><span><b>.ai (Illustrator 8)</b><span class="nho mo">Dùng hằng ngày.</span></span></label>
-<label class="kieu"><input type="radio" name="kieu" value="dxf"><span><b>.dxf</b><span class="nho mo">Dự phòng khi file .ai có vấn đề.</span></span></label></section>
+<div class="than"><main class="xem"><h1>${thoat(bv.ten)}</h1><p class="mo">Hình thợ sẽ thấy khi mở bằng RDWorks. Cả khối rộng <b id="kt">${soVn(khung.w)} × ${soVn(khung.h)} mm</b>.</p>${anhXem(ds.map((h) => ({ ...h, to: undefined })), 'Hình sẽ xuất')}</main>
+<aside class="cot">${daChon.length && daChon.length < cat.length ? `<section><h2>Xuất phần nào</h2>
+<label class="kieu"><input type="radio" name="pham" value="chon"${motPhan ? ' checked' : ''}><span><b>Chỉ ${daChon.length} hình đang chọn</b><span class="nho mo">${cat.length - daChon.length} hình khác không có trong file.</span></span></label>
+<label class="kieu"><input type="radio" name="pham" value="het"${motPhan ? '' : ' checked'}><span><b>Cả bản vẽ</b><span class="nho mo">${cat.length} hình.</span></span></label>
+${sot.length ? `<div class="canh"><p>${[sotHinh && `${sotHinh} hình nằm trong cụm`, sotChu && `${sotChu} dòng chữ nằm sát cụm`].filter(Boolean).join(' và ')} chưa được chọn, sẽ không có trong file.</p><button class="nut" id="them">Thêm vào</button></div>` : ''}</section>` : ''}<section>${ho ? `<p class="canh">Còn ${ho} đường chưa khép kín. Vẫn xuất được, nhưng miếng cắt có thể không rời ra.</p>` : '<p class="dem">Mọi đường cắt đều khép kín.</p>'}${trung ? `<p class="canh">${trung} đường nằm trùng khít lên đường khác. Laser sẽ cắt hai lần cùng một chỗ. Thường gặp sau khi Cắt trừ: xóa hình dùng để cắt nếu không cần nữa.</p>` : ''}${ds.some((h) => h.to) ? '<p class="mo nho">Màu tô chỉ để xem và làm demo, không có trong file. Máy chạy theo màu viền.</p>' : ''}${ngoai.length ? `<p class="canh">${ngoai.length} màu ngoài quy ước: ${thoat(ngoai.map((m) => mauCua(m).ten).join(', '))}. Báo thợ đặt công suất và tốc độ cho các màu này trên RDWorks.</p>` : ''}${thieu ? `<p class="canh">${thieu} dòng chữ có ký tự mà font không có, các ký tự đó sẽ không được khắc.</p>` : ''}${giu ? `<p class="canh">${giu} chữ từ file .cdr thiếu font, sẽ không có trong file. Thêm font hoặc chọn font khác rồi xuất lại.</p>` : ''}${xem.length > giu ? `<p class="canh">${xem.length - giu} chữ dựng lại từ file .cdr chưa xem lại, có thể lệch chỗ.</p>` : ''}${trong ? `<p class="canh">Còn ${trong} chỗ điền hình chưa có hình, sẽ không có trong file.</p>` : ''}${an ? `<p class="canh">${an} hình đang ẩn sẽ không có trong file.</p>` : ''}</section><section><h2>Kiểu file</h2>
+<label class="kieu"><input type="radio" name="kieu" value="ai"${giuO.kieu === 'dxf' ? '' : ' checked'}><span><b>.ai (Illustrator 8)</b><span class="nho mo">Dùng hằng ngày.</span></span></label>
+<label class="kieu"><input type="radio" name="kieu" value="dxf"${giuO.kieu === 'dxf' ? ' checked' : ''}><span><b>.dxf</b><span class="nho mo">Dự phòng khi file .ai có vấn đề.</span></span></label></section>
 <section><h2>Trong file có</h2>${dong.map((d) => `<div class="hang" style="justify-content:flex-start;align-items:center"><i class="o-mau" style="background:${d.m.hex}"></i><span><b>${d.m.ten}</b>: ${d.n}<br><span class="mo nho">${d.m.dung}</span></span></div>`).join('')}</section>
-<section><label class="o">Tên file<input type="text" id="tenx" value="${thoat(tenXuat())}"></label><button class="nut chinh" id="ghi">Xuất file .ai</button>
+<section><label class="o">Tên file<input type="text" id="tenx" value="${thoat(giuO.ten ?? tenXuat())}"></label><button class="nut chinh" id="ghi">Xuất file .${giuO.kieu ?? 'ai'}</button>
 <p class="mo nho">Thứ tự chạy, công suất và tốc độ chỉnh trên RDWorks.</p></section></aside></div>`;
   const kieu = () => $<HTMLInputElement>('[name=kieu]:checked').value as 'ai' | 'dxf';
   document.querySelectorAll<HTMLInputElement>('[name=kieu]').forEach((r) => { r.onchange = () => { $('#ghi').textContent = `Xuất file .${kieu()}`; }; });
+  const lai = (p: Pham) => manXuat(veLai, p, { ten: $<HTMLInputElement>('#tenx').value, kieu: kieu() });
+  document.querySelectorAll<HTMLInputElement>('[name=pham]').forEach((r) => { r.onchange = () => { lai(r.value as Pham); $(`[name=pham][value=${r.value}]`).focus(); }; });
+  document.querySelector('#them')?.addEventListener('click', () => { for (const h of sot) bv.chon.add(h.id); lai('chon'); });
   $('#ve').onclick = veLai;
   $<HTMLButtonElement>('#ghi').onclick = async (e) => {
     const nut = e.currentTarget as HTMLButtonElement, k = kieu();

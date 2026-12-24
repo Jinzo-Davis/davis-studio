@@ -13,7 +13,7 @@ lay() { # tên, địa chỉ, sha256
 lay libcdr "https://codeload.github.com/LibreOffice/libcdr/tar.gz/$CDR" 5360e574823647228bfc8130750563792572caa12c9189753d95c9159086283d
 lay lcms https://codeload.github.com/mm2/Little-CMS/tar.gz/refs/tags/lcms2.16 cb4bf968aa66e3d5d16d1f094a99595966d4330cbd6be46c66129f2747ad2b0d
 lay rev https://sourceforge.net/projects/libwpd/files/librevenge/librevenge-0.0.5/librevenge-0.0.5.tar.xz/download 106d0c44bb6408b1348b9e0465666fa83b816177665a22cd017e886c1aaeeb34
-patch -p1 -d libcdr < "$day/chu-viet.patch"
+for p in chu-viet chu-nhat; do patch -p1 -d libcdr < "$day/$p.patch"; done
 
 co=(-Oz -fexceptions -sUSE_ZLIB=1 -sUSE_BOOST_HEADERS=1 -DNDEBUG -DLIBCDR_BUILD -DLIBREVENGE_BUILD '-DVERSION="0.1.11"' -Ilibcdr/inc -Irev/inc -Ilcms/include -Ilibcdr/src/lib -Irev/src/lib -Wno-everything)
 echo 'int main(){}' > e.c; emcc "${co[@]}" e.c -o e.js # tải zlib, boost một lần trước khi dịch song song
