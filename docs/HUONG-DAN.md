@@ -1,14 +1,16 @@
 # Davis Studio — Hướng dẫn triển khai (GitHub + Firebase + Vercel)
 
-## Các file trong gói
+## Các file trong repo
+Chỉ thư mục `studio/` được đưa lên web. Các thư mục khác (`docs/`, `firebase/`, `cong-cu/`) chỉ để lưu trong repo.
+
 | File | Dùng để |
 |---|---|
-| `index.html` | Trang cho khách (`/`) — không có nút quản trị |
-| `admin.html` | Trang quản trị (`/admin`) — đăng nhập để sửa nội dung, ảnh, thông tin |
-| `firebase-config.js` | Nơi dán cấu hình Firebase (file nhỏ, sửa ngay trên GitHub) |
-| `vercel.json` | Cho Vercel: link `/admin` gọn, không cho Google index trang admin |
-| `firestore.rules`, `storage.rules` | Luật bảo mật: ai cũng xem được, chỉ email admin được sửa |
-| `cors.json` | Cho phép trang đọc ảnh từ Firebase Storage để phối vân da |
+| `studio/index.html` | Trang cho khách (`/`) — không có nút quản trị |
+| `studio/admin.html` | Trang quản trị (`/admin`) — đăng nhập để sửa nội dung, ảnh, thông tin |
+| `studio/firebase-config.js` | Nơi dán cấu hình Firebase (file nhỏ, sửa ngay trên GitHub) |
+| `vercel.json` | Cho Vercel: chỉ đưa `studio/` lên web, link `/admin` gọn, không cho Google index trang admin |
+| `firebase/firestore.rules`, `firebase/storage.rules` | Luật bảo mật: ai cũng xem được, chỉ email admin được sửa |
+| `firebase/cors.json` | Cho phép trang đọc ảnh từ Firebase Storage để phối vân da |
 
 Cách hoạt động: anh sửa ở `/admin` → bấm **Lưu lên máy chủ** → dữ liệu lưu trên Firebase → khách mở `/` thấy ngay. GitHub + Vercel chỉ chứa giao diện, chỉ đổi khi nâng cấp tính năng.
 
@@ -27,11 +29,11 @@ Vào https://console.firebase.google.com → chọn project Firebase anh đang c
 
 **1.3. Tạo Firestore Database**
 - **Build → Firestore Database → Create database** → vị trí `asia-southeast1 (Singapore)` → **Start in production mode**.
-- Tab **Rules**: xoá hết, dán nội dung file `firestore.rules`, đổi `EMAIL_ADMIN@gmail.com` thành email ở bước 1.2 (viết thường) → **Publish**.
+- Tab **Rules**: xoá hết, dán nội dung file `firebase/firestore.rules`, đổi `EMAIL_ADMIN@gmail.com` thành email ở bước 1.2 (viết thường) → **Publish**.
 
 **1.4. Tạo Storage**
 - **Build → Storage → Get started** → chọn vùng `US-CENTRAL1` (có hạn mức miễn phí "Always Free") → production mode.
-- Tab **Rules**: dán nội dung `storage.rules`, đổi email giống bước 1.3 → **Publish**.
+- Tab **Rules**: dán nội dung `firebase/storage.rules`, đổi email giống bước 1.3 → **Publish**.
 - Ghi lại tên bucket hiện ở đầu trang Files, dạng `gs://TEN-PROJECT.firebasestorage.app`.
 
 **1.5. Bật CORS cho Storage** (để phối vân da/màu da không lỗi)
@@ -52,10 +54,10 @@ echo '[{"origin":["*"],"method":["GET","HEAD"],"responseHeader":["Content-Type"]
 Vào repo `github.com/Jinzo-Davis/davis-studio`.
 
 **2.1. Tải file lên**
-- **Add file → Upload files** → kéo thả tất cả file trong gói (thay luôn `index.html` cũ) → **Commit changes**.
+- Vào đúng thư mục chứa file cần thay (trang web nằm trong `studio/`) → **Add file → Upload files** → kéo thả file → **Commit changes**. Không tải `index.html`, `admin.html` ra thư mục gốc: Vercel sẽ không dùng tới.
 
 **2.2. Dán cấu hình Firebase**
-- Mở `firebase-config.js` → bấm biểu tượng bút chì ✏ → dán 6 giá trị từ bước 1.6 vào giữa các dấu ngoặc kép → **Commit changes**.
+- Mở `studio/firebase-config.js` → bấm biểu tượng bút chì ✏ → dán 6 giá trị từ bước 1.6 vào giữa các dấu ngoặc kép → **Commit changes**.
 - Cấu hình này là thông tin công khai của web app (không phải mật khẩu), an toàn để nằm trên GitHub — bảo mật thật nằm ở Rules (bước 1.3, 1.4).
 
 ---
@@ -63,7 +65,7 @@ Vào repo `github.com/Jinzo-Davis/davis-studio`.
 ## Bước 3 — Vercel
 **3.1. Nếu repo đã nối với Vercel** (site test đang chạy): mỗi lần commit ở bước 2, Vercel tự triển khai lại sau khoảng 1 phút. Xem ở https://vercel.com → project → **Deployments** (trạng thái **Ready**).
 
-**3.2. Nếu chưa nối**: **Add New → Project → Import** repo `davis-studio` → Framework Preset: **Other** → để trống Build Command và Output Directory → **Deploy**.
+**3.2. Nếu chưa nối**: **Add New → Project → Import** repo `davis-studio` → Framework Preset: **Other** → để nguyên Build Command và Output Directory (đã khai báo trong `vercel.json`) → **Deploy**.
 
 **3.3. Kiểm tra**
 - `https://<ten-site>.vercel.app/` → trang khách.
@@ -90,4 +92,4 @@ Nếu bấm Lưu báo "chưa được cấp quyền": kiểm tra email trong Rul
 - Không đưa link `/admin` lên website.
 
 ## Thêm người quản trị
-Firebase → Authentication → Users → **Add user**, rồi thêm email đó vào danh sách trong cả `firestore.rules` và `storage.rules` (Firebase Console → Rules) → Publish.
+Firebase → Authentication → Users → **Add user**, rồi thêm email đó vào danh sách trong cả `firebase/firestore.rules` và `firebase/storage.rules` (Firebase Console → Rules) → Publish.
