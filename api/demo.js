@@ -36,6 +36,10 @@ async function dem(ds) {
     const qua = moi.find((x) => x.dem > x.n);
     if (qua) throw new LoiKhach('khoa', `Bạn thử quá nhiều lần. Chờ khoảng ${Math.max(1, Math.ceil((qua.het.toMillis() - nay) / PHUT))} phút rồi thử lại, hoặc nhắn Davis.`, 429);
     for (const x of moi) t.set(x.ref, { dem: x.dem, het: x.het });
+    }).catch((e) => {
+    // Quá nhiều yêu cầu chen nhau vào cùng một bộ đếm: chỉ xảy ra khi bị gửi dồn.
+    if (e?.code === 10) throw new LoiKhach('khoa', 'Bạn thử quá nhiều lần. Chờ ít phút rồi thử lại, hoặc nhắn Davis.', 429);
+    throw e;
   });
   return () => Promise.all(o.map((x) => x.ref.update({ dem: FieldValue.increment(-1) }))).catch(() => {});
 }
@@ -56,7 +60,8 @@ function docVe(v) {
   return o;
 }
 const dungVe = (d, ve) => { if (!d || !bang(ve.s, ky('sdt|' + d.sdt))) throw new LoiKhach('hetphien', 'Phiên xem đã hết hạn. Bạn nhập lại số điện thoại và mã đơn nhé.', 401); };
-const banCua = (s) => String(s.updateTime.toMillis());
+/** Dấu của bản khách đang nhìn: đổi bản vẽ hoặc đổi màu da đều ra dấu mới. */
+const banCua = (s, d) => `${s.updateTime.toMillis()}.${ky('mau|' + d.mauDa).slice(0, 12)}`;
 
 /** Những gì khách được thấy. Không có ghi chú nội bộ, người thiết kế hay số điện thoại. */
 async function choKhach(ma, d) {
@@ -65,7 +70,7 @@ async function choKhach(ma, d) {
   const nd = db.collection('dsDon').doc(ma).collection('noiDung'), [demo, khach] = await Promise.all([nd.doc('demo').get(), d.web?.coSua ? nd.doc('khach').get() : null]);
   if (!demo.exists) throw new LoiKhach('sai', 'Demo của đơn này chưa sẵn sàng. Bạn nhắn Davis nhé.', 404);
   const svg = boNoiBo(gunzipSync(demo.get('b'), { maxOutputLength: 40_000_000 }).toString('utf8'));
-  return { ...ra, ban: banCua(demo), b: gzipSync(svg).toString('base64'), ...(khach?.exists ? { sua: JSON.parse(khach.get('j')) } : {}) };
+  return { ...ra, ban: banCua(demo, d), b: gzipSync(svg).toString('base64'), ...(khach?.exists ? { sua: JSON.parse(khach.get('j')) } : {}) };
 }
 
 async function vao(req, q) {
@@ -94,14 +99,15 @@ async function gui(q) {
     dungVe(d, ve);
     if (d.tt === 'dachot' || d.tt === 'dacat') throw new LoiKhach('dachot', 'Demo này đã được xác nhận trước đó.', 409);
     if (d.tt !== 'dagui' || !demo.exists) throw new LoiKhach('doi', 'Davis đang chỉnh demo này. Bạn tải lại để xem trạng thái mới.', 409);
-    // Khách phải xác nhận đúng bản đang nhìn thấy.
-    if (banCua(demo) !== q.ban) throw new LoiKhach('doi', 'Davis vừa cập nhật demo. Bạn xem lại bản mới rồi xác nhận nhé.', 409);
+    // Khách phải xác nhận đúng bản vẽ và đúng màu da đang nhìn thấy. Gửi yêu cầu sửa thì chỉ cần đúng bản vẽ.
+    const nay = banCua(demo, d), cu = typeof q.ban === 'string' ? q.ban : '';
+    if (chot ? nay !== cu : nay.split('.')[0] !== cu.split('.')[0]) throw new LoiKhach('doi', 'Davis vừa cập nhật demo. Bạn xem lại bản mới rồi xác nhận nhé.', 409);
     const luc = FieldValue.serverTimestamp();
     t.update(ref, { tt: chot ? 'dachot' : 'cansua', web: { viec: chot ? 'chot' : 'sua', luc, coSua, ghiChu, coAnh: !!anh }, sua: 'khach', tenSua: 'Khách', luc });
     t.set(nd.doc('khach'), { j });
     if (anh) t.set(nd.doc('anhKhach'), { b: anh }); else t.delete(nd.doc('anhKhach'));
     // Khi khách chốt, giữ luôn bản demo lúc đó để đối chiếu về sau.
-    t.set(ref.collection('lichSu').doc(), { viec: chot ? 'chot' : 'sua', luc, j, ghiChu, coAnh: !!anh, ...(chot ? { b: demo.get('b') } : {}) });
+    t.set(ref.collection('lichSu').doc(), { viec: chot ? 'chot' : 'sua', luc, j, ghiChu, coAnh: !!anh, ...(chot ? { b: demo.get('b'), mauDa: d.mauDa } : {}) });
   });
   return { don: await choKhach(ve.m, (await ref.get()).data()) };
 }

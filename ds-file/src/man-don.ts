@@ -31,7 +31,7 @@ async function docDemo(d: mc.Don): Promise<{ hinh: Hinh[]; chu: string }> {
 async function xemYeuCau(d: mc.Don) {
   const [ls, anh] = await Promise.all([mc.lichSuDon(d.ma), d.web?.coAnh ? mc.docAnhKhach(d.ma) : null]), url = anh ? URL.createObjectURL(new Blob([anh])) : '';
   const luc = (l: number) => new Date(l).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
-  await hoiForm(`Khách làm trên Studio, đơn ${thoat(d.ma)}`, `${url ? `<div class="anh-khach-gui"><img src="${url}" alt="Ảnh khách gửi kèm"><a class="nut" href="${url}" download="${d.ma}-khach-gui.jpg">Lưu ảnh khách gửi</a></div>` : ''}${ls.map((x) => `<div class="lan-khach"><b>${x.viec === 'chot' ? 'Xác nhận demo' : 'Yêu cầu sửa'}, ${luc(x.luc)}</b><p>${thoat(x.ghiChu) || (x.coSua ? '' : 'Giữ nguyên bản Davis gửi.')}</p>${x.coSua ? '<p class="mo nho">Khách có chỉnh trực tiếp trên demo. Bấm "Mở demo" để thấy bản đã chỉnh.</p>' : ''}${x.coAnh ? '<p class="mo nho">Có gửi kèm ảnh.</p>' : ''}</div>`).join('') || '<p class="mo">Khách chưa gửi gì trên Studio.</p>'}`, ['Đóng']);
+  await hoiForm(`Khách làm trên Studio, đơn ${thoat(d.ma)}`, `${url ? `<div class="anh-khach-gui"><img src="${url}" alt="Ảnh khách gửi kèm"><a class="nut" href="${url}" download="${d.ma}-khach-gui.jpg">Lưu ảnh khách gửi</a></div>` : ''}${ls.map((x) => `<div class="lan-khach"><b>${x.viec === 'chot' ? 'Xác nhận demo' : 'Yêu cầu sửa'}, ${luc(x.luc)}</b>${x.mauDa ? `<p>Màu da: ${thoat(x.mauDa)}</p>` : ''}<p>${thoat(x.ghiChu) || (x.coSua ? '' : 'Giữ nguyên bản Davis gửi.')}</p>${x.coSua ? '<p class="mo nho">Khách có chỉnh trực tiếp trên demo. Bấm "Mở demo" để thấy bản đã chỉnh.</p>' : ''}${x.coAnh ? '<p class="mo nho">Có gửi kèm ảnh.</p>' : ''}</div>`).join('') || '<p class="mo">Khách chưa gửi gì trên Studio.</p>'}`, ['Đóng']);
   if (url) URL.revokeObjectURL(url);
 }
 const coHinh = (ds: Hinh[]) => ds.some((h) => !h.an);
@@ -97,6 +97,16 @@ async function sanGui(ma: string): Promise<boolean> {
   if (!n || n === 'khac' || !n.web?.coSua) return true;
   await hoi('Phần khách chỉnh chưa được lưu', `Khách đã chỉnh demo đơn ${ma} trên Studio. Bấm "Mở demo", kiểm tra rồi bấm Lưu, sau đó mới đánh dấu đã gửi khách.`, ['Đã hiểu']);
   return false;
+}
+/** Chọn da thật trong ảnh gửi khách thì đơn đang mở đổi màu theo. */
+export async function doiMauDon(mau: string) {
+  const d = bv.don;
+  if (!d) return;
+  const truoc = await mc.doiMauDa(d.ma, mau, toi!);
+  // Đơn đã bị người khác hoặc khách sửa trước đó thì giữ mốc cũ, để lúc lưu vẫn còn lời nhắc.
+  if (truoc !== d.luc) return;
+  const s = await mc.docDon(d.ma);
+  if (s && s !== 'khac' && bv.don?.ma === d.ma) bv.don = { ...bv.don, luc: s.luc };
 }
 /** Sau khi gửi ảnh cho khách hoặc xuất file cắt: đổi trạng thái đơn đang mở. */
 export async function danhDau(tt: mc.TrangThai): Promise<boolean> {

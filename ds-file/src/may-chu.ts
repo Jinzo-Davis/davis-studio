@@ -4,7 +4,7 @@ import type { SuaKhach } from '../../loi/sua-khach';
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
-import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
+import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
 /** Email quản trị, giống firebase/firestore.rules. Quyền thật do quy tắc trên máy chủ quyết định. */
@@ -116,8 +116,8 @@ export type TrangThai = 'thietke' | 'dagui' | 'cansua' | 'dachot' | 'dacat';
 export type PhanDon = 'demo' | 'cat';
 export interface TinDon { khach: string; sdt: string; mauDa: string; ghiChu: string }
 export interface Don extends TinDon { ma: string; giao: string; tenGiao: string; tenTao: string; taoLuc: number; tt: TrangThai; thang: string; coCat: boolean; anh: Uint8Array<ArrayBuffer>; tenSua: string; luc: number; /** Việc khách vừa làm trên Studio, chưa được xử lý. */ web?: KhachLam }
-export interface KhachLam { viec: 'sua' | 'chot'; luc: number; coSua: boolean; ghiChu: string; coAnh: boolean }
-const thanhKhach = (d: Record<string, unknown>): KhachLam => ({ viec: d.viec === 'chot' ? 'chot' : 'sua', luc: (d.luc as Timestamp).toMillis(), coSua: d.coSua === true, ghiChu: String(d.ghiChu ?? ''), coAnh: d.coAnh === true });
+export interface KhachLam { viec: 'sua' | 'chot'; luc: number; coSua: boolean; ghiChu: string; coAnh: boolean; /** Màu da lúc khách chốt. */ mauDa?: string }
+const thanhKhach = (d: Record<string, unknown>): KhachLam => ({ viec: d.viec === 'chot' ? 'chot' : 'sua', luc: (d.luc as Timestamp).toMillis(), coSua: d.coSua === true, ghiChu: String(d.ghiChu ?? ''), coAnh: d.coAnh === true, ...(d.mauDa ? { mauDa: String(d.mauDa) } : {}) });
 const thanhDon = (ma: string, d: Record<string, unknown>): Don => {
   const s = (k: string) => String(d[k] ?? ''), t = (k: string) => (d[k] as Timestamp).toMillis();
   return { ma, khach: s('khach'), sdt: s('sdt'), mauDa: s('mauDa'), ghiChu: s('ghiChu'), giao: s('giao'), tenGiao: s('tenGiao'), tenTao: s('tenTao'), taoLuc: t('taoLuc'), tt: d.tt as TrangThai, thang: s('thang'), coCat: d.coCat === true, anh: new Uint8Array((d.anh as Bytes).toUint8Array()), tenSua: s('tenSua'), luc: t('luc'), ...(d.web ? { web: thanhKhach(d.web as Record<string, unknown>) } : {}) };
@@ -152,6 +152,14 @@ export const ghiBanVe = (id: string, phan: PhanDon, svg: string, anh: Uint8Array
   await w.commit();
 });
 export const suaTinDon = (id: string, t: TinDon, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { ...t, ...vet(n) }));
+/** Đổi màu da của đơn, khách vào Xem demo thấy ngay. Khách đã chốt thì không đổi. Trả về lần sửa ngay trước đó. */
+export const doiMauDa = (id: string, mauDa: string, n: Nguoi) => chay(() => runTransaction(db, async (t) => {
+  const r = doc(db, 'dsDon', id), s = await t.get(r);
+  if (!s.exists()) throw loiDs('Không thấy đơn này.');
+  if (['dachot', 'dacat'].includes(s.get('tt') as string)) throw loiDs(`Khách đã chốt đơn này với màu ${s.get('mauDa') || 'chưa ghi'}, nên chỉ đổi màu trên ảnh. Muốn đổi màu của đơn thì chuyển đơn về "Khách cần sửa".`);
+  if (s.get('mauDa') !== mauDa) t.update(r, { mauDa, ...vet(n) });
+  return (s.get('luc') as Timestamp).toMillis();
+}));
 const thangNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 export const datTrangThai = (id: string, tt: TrangThai, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { tt, thang: tt === 'dacat' ? thangNay() : '', ...(tt === 'dagui' || tt === 'thietke' ? { web: deleteField() } : {}), ...vet(n) }));
 export const chuyenDon = (ids: string[], cho: { uid: string; ten: string }, n: Nguoi) => chay(async () => {

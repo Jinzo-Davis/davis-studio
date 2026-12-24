@@ -39,7 +39,11 @@ await lam('thứ lạ thay cho chữ', async () => { for (const x of [{ $ne: 1 }
 await xoa(); await tao('DV-1'); await tao('DV-2', { sdt: '0911111111' }); ban = (await goi(dung)).don.ban;
 await lam('một máy dò dồn 60 lần cùng lúc: chỉ 12 lần được kiểm tra', async () => {
   ip = '2.2.2.2'; const r = await Promise.all(Array.from({ length: 60 }, (_, i) => goi({ viec: 'vao', sdt: '090000' + (1000 + i), ma: 'X' + i })));
-  assert(r.filter((x) => x.tt === 404).length <= 12, String(r.filter((x) => x.tt === 404).length)); assert(r.some((x) => x.tt === 429)); assert.equal((await goi(dung)).tt, 429);
+  assert(r.every((x) => x.tt === 404 || x.tt === 429), String(r.map((x) => x.tt)));
+  // Yêu cầu chen nhau bị từ chối thì không tính lượt. Dò tiếp cho tới khi bị khóa: tổng cộng vẫn chỉ 12 lượt.
+  let sai = r.filter((x) => x.tt === 404).length;
+  for (let i = 0; i < 15; i++) if ((await goi({ viec: 'vao', sdt: '0900002' + (100 + i), ma: 'Z' + i })).tt === 404) sai++;
+  assert.equal(sai, 12); assert.equal((await goi(dung)).tt, 429);
 });
 await lam('nhiều máy cùng dò một số điện thoại vẫn bị khóa', async () => { let sai = 0; for (let i = 0; i < 30; i++) { ip = '3.3.3.' + i; if ((await goi({ viec: 'vao', sdt: '0922222222', ma: 'Y' + i })).tt === 404) sai++; } assert.equal(sai, 20); });
 await lam('nhiều máy cùng dò một mã đơn vẫn bị khóa', async () => { let sai = 0; for (let i = 0; i < 30; i++) { ip = '4.4.4.' + i; if ((await goi({ viec: 'vao', sdt: '09333333' + (10 + i), ma: 'DV-2' })).tt === 404) sai++; } assert.equal(sai, 20); });
@@ -56,6 +60,13 @@ await lam('dữ liệu chỉnh sửa độc', async () => {
   assert.equal((await db.doc('dsDon/DV-1').get()).get('tt'), 'dagui');
 });
 await lam('chốt khi chưa đồng ý, hoặc còn yêu cầu, hoặc bản cũ', async () => { assert.equal((await gui({ viec: 'chot', ghiChu: '' })).tt, 400); assert.equal((await gui({ viec: 'chot', dongY: true })).tt, 400); assert.equal((await gui({ viec: 'chot', ghiChu: '', dongY: true, ban: '1' })).tt, 409); });
+await lam('xưởng đổi màu da thì khách phải xem lại mới chốt được, còn gửi yêu cầu thì vẫn được', async () => {
+  await tao('DV-7'); const r = await goi({ ...dung, ma: 'DV-7' }), g = (o) => goi({ ve: r.ve, ban: r.don.ban, ...o });
+  await db.doc('dsDon/DV-7').update({ mauDa: 'Đỏ đô' }); assert.equal((await g({ viec: 'chot', dongY: true })).tt, 409);
+  const m = await g({ viec: 'xem' }); assert.equal(m.don.mauDa, 'Đỏ đô'); assert.equal((await g({ viec: 'chot', dongY: true, ban: m.don.ban })).tt, 200);
+  assert.equal((await db.collection('dsDon/DV-7/lichSu').get()).docs[0].get('mauDa'), 'Đỏ đô');
+  await tao('DV-6'); const k = await goi({ ...dung, ma: 'DV-6' }); await db.doc('dsDon/DV-6').update({ mauDa: 'Đỏ đô' }); assert.equal((await goi({ viec: 'sua', ve: k.ve, ban: k.don.ban, ghiChu: 'x' })).tt, 200);
+});
 await lam('chỉ lưu đúng các trường cho phép', async () => {
   const r = await gui({ viec: 'chot', ghiChu: '', dongY: true, tt: 'dacat', giao: 'x', sua: { doi: [{ k: 'a', dx: 1, nd: 'A\u202eB\u0000', x: '<img>' }], y: 1 } }); assert.equal(r.tt, 200, r.tho);
   const s = (await db.doc('dsDon/DV-1').get()).data(); assert.equal(s.tt, 'dachot'); assert.equal(s.giao, 'u1'); assert.equal(s.web.viec, 'chot');

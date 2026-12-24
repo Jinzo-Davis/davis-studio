@@ -4,7 +4,7 @@ import type { Hinh } from '../../loi/hinh-hoc';
 import { bv, dangChon, tenXuat } from './ban-ve';
 import { $, bao, hoiForm, thoat } from './chung';
 import { chuaDien } from './dien';
-import { danhDau } from './man-don';
+import { danhDau, doiMauDon } from './man-don';
 import { docDon, dsMauDa } from './may-chu';
 import { kieuDa, timMauDa, type MauDa } from '../../loi/mau-da';
 import { daHuy, luuAnh } from './tep';
@@ -80,18 +80,35 @@ ${chon.length ? `<label class="tich"><input type="checkbox" id="achon"><span>Ch�
   const d = $<HTMLDialogElement>('#hoi'), o = (s: string) => $<HTMLInputElement>(s), kq = (s: string) => { if (d.open) $('#akq').textContent = s; };
   const ds = () => (document.querySelector<HTMLInputElement>('#achon')?.checked ? chon : tat);
   const png = async () => thanhPng(await anhCoChu(ds(), kieu, chu, 2000)), nhoLai = () => { try { localStorage.setItem('ds-anh', JSON.stringify({ da: kieu.da, luuY: chu.luuY })); } catch { /* máy không cho nhớ */ } };
-  let luot = 0, that = '', dsDa: MauDa[] = [];
+  let luot = 0, that = '', dsDa: MauDa[] = [], tuGo = false, daBam = false, mauDon = '', canLuu = '', luuMau: Promise<unknown> = Promise.resolve();
+  const SAN = 'Chép ảnh rồi dán thẳng vào Zalo, Messenger.';
+  const datTen = (ten: string) => { if (!tuGo) { chu = { ...chu, mau: ten }; o('#amau').value = ten; } };
+  /** Đổi màu da của đơn theo màu vừa bấm. Bấm nhiều màu liên tiếp thì chỉ lưu màu cuối. */
+  const doiDon = (ten: string) => {
+    canLuu = ten;
+    luuMau = luuMau.then(async () => {
+      if (canLuu !== ten) return;
+      try { await doiMauDon(ten); mauDon = ten; if (canLuu === ten) kq(`Đã đổi màu da của đơn sang ${ten}. Khách vào Xem demo sẽ thấy màu này.`); } catch (e) { if (canLuu === ten) kq((e as Error).message); }
+    });
+  };
+  const phuDa = async (m: MauDa, bam: boolean) => {
+    const l = ++luot;
+    if (bam) daBam = true;
+    that = m.id; veDa(); kq('Đang phủ màu da…'); datTen(m.ten);
+    if (bam && don) doiDon(m.ten);
+    try {
+      const k = await kieuDa(m);
+      if (l !== luot || !d.open) return;
+      kieu = { ...k, toKin: kieu.toKin, ...(tuKhac ? { khac: kieu.khac } : {}) }; ve();
+      if (!bam || !don) kq(SAN);
+    } catch { if (l === luot) { that = ''; veDa(); kq('Không tải được ảnh da này. Kiểm tra mạng rồi thử lại.'); } }
+  };
   const veDa = () => {
     $('#athat').innerHTML = dsDa.length ? dsDa.map((m) => `<button type="button" data-that="${thoat(m.id)}" title="${thoat(m.ten)}" aria-label="Da ${thoat(m.ten)}" aria-pressed="${m.id === that}" style="background-color:${m.hex}"></button>`).join('') : '<p class="mo nho">Chưa tải được màu da trên Studio.</p>';
     $('#athat').querySelectorAll<HTMLElement>('[data-that]').forEach((b) => {
       const m = dsDa.find((x) => x.id === b.dataset.that)!;
       if (m.img) b.style.backgroundImage = `url("${m.img.replace(/["\\\n]/g, '')}")`;
-      b.onclick = async () => {
-        const cu = dsDa.find((x) => x.id === that)?.ten ?? '', l = ++luot;
-        that = m.id; veDa(); kq('Đang phủ màu da…');
-        if (!chu.mau || chu.mau === cu) { chu = { ...chu, mau: m.ten }; o('#amau').value = m.ten; }
-        try { const k = await kieuDa(m); if (l !== luot || !d.open) return; kieu = { ...k, toKin: kieu.toKin, ...(tuKhac ? { khac: kieu.khac } : {}) }; ve(); kq('Chép ảnh rồi dán thẳng vào Zalo, Messenger.'); } catch { if (l === luot) { that = ''; veDa(); kq('Không tải được ảnh da này. Kiểm tra mạng rồi thử lại.'); } }
-      };
+      b.onclick = () => void phuDa(m, true);
     });
   };
   dsMauDa().then((x) => { dsDa = x; if (d.open) veDa(); }, () => { if (d.open) veDa(); });
@@ -101,7 +118,7 @@ ${chon.length ? `<label class="tich"><input type="checkbox" id="achon"><span>Ch�
     const l = ++luot;
     anhCoChu(ds(), kieu, chu, 1100).then((c) => { if (l === luot && d.open) $('#axem').replaceChildren(c); }, (e) => { if (l === luot && d.open) $('#axem').innerHTML = `<p class="canh">${thoat((e as Error).message)}</p>`; });
   };
-  const datDa = (da: string) => { if (that) { that = ''; veDa(); } kieu = { ...kieu, anhDa: undefined, da, khac: tuKhac ? kieu.khac : nenKhac(da) }; nhoLai(); ve(); };
+  const datDa = (da: string) => { daBam = true; canLuu = ''; if (that) { that = ''; veDa(); } if (don) kq(`Màu tô phẳng chỉ đổi trên ảnh này. ${mauDon ? `Khách vào Xem demo vẫn thấy màu ${mauDon}` : 'Đơn chưa có màu da'}, muốn đổi thì chọn ở "Màu da thật".`); kieu = { ...kieu, anhDa: undefined, da, khac: tuKhac ? kieu.khac : nenKhac(da) }; nhoLai(); ve(); };
   d.querySelectorAll<HTMLElement>('[data-da]').forEach((b) => { b.onclick = () => datDa(b.dataset.da!); });
   o('#ada').oninput = () => datDa(o('#ada').value);
   o('#akhac').oninput = () => { tuKhac = true; kieu = { ...kieu, khac: o('#akhac').value }; ve(); };
@@ -116,12 +133,21 @@ ${chon.length ? `<label class="tich"><input type="checkbox" id="achon"><span>Ch�
     try { await luuAnh(`${tenXuat()}.png`, await png()); kq('Đã lưu ảnh.'); } catch (e) { if (!daHuy(e)) kq((e as Error).message); }
   };
   o('#atren').oninput = () => { chu = { ...chu, tren: o('#atren').value.trim() }; ve(); };
-  o('#amau').oninput = () => { chu = { ...chu, mau: o('#amau').value.trim() }; ve(); };
+  o('#amau').oninput = () => { tuGo = true; chu = { ...chu, mau: o('#amau').value.trim() }; ve(); };
   o('#aluuy').onchange = () => { chu = { ...chu, luuY: o('#aluuy').checked }; nhoLai(); ve(); };
   let gui = false;
   document.querySelector<HTMLElement>('#adagui')?.addEventListener('click', () => { gui = true; d.close(); });
-  if (don) void docDon(don.ma).then((n) => { if (n && n !== 'khac' && d.open && !o('#amau').value) { o('#amau').value = n.mauDa; void dsMauDa().then((x) => { const m = timMauDa(x, n.mauDa); if (m) $('#akq').textContent = `Đơn này màu ${m.ten}: bấm màu đó để xem trên da thật.`; }, () => {}); chu = { ...chu, mau: n.mauDa }; ve(); } }, () => {});
+  // Mở lên là đúng màu đang ghi trong đơn, giống cái khách thấy.
+  if (don) void docDon(don.ma).then(async (n) => {
+    if (!n || n === 'khac') return;
+    mauDon ||= n.mauDa;
+    const m = timMauDa(await dsMauDa().catch(() => []), n.mauDa);
+    if (!d.open || daBam) return;
+    datTen(n.mauDa);
+    if (m) await phuDa(m, false); else ve();
+  }, () => {});
   ve();
   await xong;
+  await luuMau;
   if (gui) await danhDau('dagui');
 }
