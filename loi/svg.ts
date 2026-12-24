@@ -5,12 +5,15 @@ import { MAU, type MauId } from './mau';
 const thoat = (s: string) => s.replace(/[\x00-\x1f]/g, ' ').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const gonSo = (_: string, v: unknown) => (typeof v === 'number' ? +v.toFixed(6) + 0 : v);
 
-export function ghiSvg(ds: Hinh[]): string {
+/** Đường gióng: `d` là hoành độ các đường dọc, `n` là tung độ các đường ngang. Không bao giờ được xuất đi cắt. */
+export interface Giong { d: number[]; n: number[] }
+
+export function ghiSvg(ds: Hinh[], giong: Giong = { d: [], n: [] }): string {
   const k = khungCua(ds) ?? { x: 0, y: 0, w: 100, h: 100 };
   const [x, y, w, h] = [k.x, k.y, k.w, k.h].map((n) => +n.toFixed(4));
   const dong = ds.map((q) =>
     `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.an ? ' display="none"' : ''} data-ds-mau="${q.mau}" data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="none" stroke="${MAU[q.mau].hex}" stroke-width="0.0762"/>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="2">\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="2"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
 }
 
 const loi = (s: string): never => { throw new Error(s); };
@@ -37,6 +40,14 @@ function khop(a: string, b: string): boolean {
   if (a === b) return true;
   const S = /-?\d+(?:\.\d+)?/g, x = a.match(S) ?? [], y = b.match(S) ?? [];
   return a.replace(S, '') === b.replace(S, '') && x.length === y.length && x.every((n, i) => Math.abs(+n - +y[i]) < 0.01);
+}
+
+/** Đường gióng hỏng thì bỏ qua: không ảnh hưởng tới hình cắt. */
+export function docGiong(chu: string): Giong {
+  try {
+    const o = JSON.parse(new DOMParser().parseFromString(chu, 'image/svg+xml').documentElement.getAttribute('data-ds-giong') ?? '');
+    return { d: o.d.map((v: unknown) => so(v)), n: o.n.map((v: unknown) => so(v)) };
+  } catch { return { d: [], n: [] }; }
 }
 
 /** File không phải do DS File ghi, hoặc đã bị phần mềm khác sửa: phải nhập như file ngoài. */

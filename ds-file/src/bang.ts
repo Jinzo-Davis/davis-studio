@@ -15,7 +15,7 @@ export const lamMoiCot = () => { khoaCot = ''; };
 const maChon = () => [...bv.chon].join();
 export function moBang(loai: 'song' | 'lo') {
   const ds = dangChon().filter((h) => h.dang.loai !== 'lo');
-  if (!ds.length) return bao(loai === 'lo' ? 'Chọn viền cần rải lỗ trước.' : 'Chọn hình cần tạo đường song song trước.');
+  if (!ds.length) return bao(loai === 'lo' ? 'Chọn viền cần rải lỗ trước.' : 'Chọn hình cần làm Contour trước.');
   bang = { loai, id: maChon(), mm: '', phia: 'trong', dia: '', buoc: '', cach: '', loi: '' };
   lamMoiCot();
   lam();
@@ -55,7 +55,7 @@ function apDungBang() {
   if (!bang || !kq) { if (bang && !bang.loi) bang.loi = 'Nhập đủ các ô trước.'; veBang(); return; }
   const lo = bang.loai === 'lo', moi: Hinh[] = [];
   for (const { h, dang } of kq) {
-    const ten = tenMoi(lo ? 'Lỗ khâu' : 'Song song'), so = parseInt(ten.match(/\d+$/)![0]) + moi.length;
+    const ten = tenMoi(lo ? 'Lỗ khâu' : 'Contour'), so = parseInt(ten.match(/\d+$/)![0]) + moi.length;
     moi.push({ id: crypto.randomUUID(), ten: ten.replace(/\d+$/, String(so)), mau: lo ? 'den' : h.mau, dang, ...(h.nhom ? { nhom: h.nhom } : {}) });
   }
   dongBang();
@@ -142,10 +142,11 @@ export function veCot() {
   const b = (id: 'mm' | 'dia' | 'buoc' | 'cach', nhan: string) => `<label class="o">${nhan}<input type="text" inputmode="decimal" autocomplete="off" data-b="${id}" value="${thoat(bang![id])}" placeholder="mm"></label>`;
   let html = `<section><div class="hang"><h2>${mot ? 'Đang chọn' : nhom ? `Nhóm ${ds.length} hình` : ds.length ? `${ds.length} hình` : 'Chưa chọn hình'}</h2>${ds.length ? `<button class="nut" id="xoa"${bi ? ' disabled' : ''}>Xóa</button>` : ''}</div>`;
   if (mot || nhom) html += `<label class="o">Tên<input type="text" data-o="ten" data-giu="o-ten" autocomplete="off" maxlength="60" value="${thoat(nhom ?? mot!.ten)}"></label>`;
+  if (lo) html += '<p class="mo nho">Muốn xóa vài lỗ: bấm Bỏ nhóm để tách dãy ra từng lỗ.</p>';
   html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('w', 'Rộng', lo)}${o('h', 'Cao', lo)}</div><div class="o4">${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}${o('xoay', 'Xoay (°)')}</div>${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
     : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';
   html += '</section>';
-  if (bang) html += `<section class="noi"><h2>${bang.loai === 'lo' ? 'Rải lỗ khâu' : 'Đường song song'}</h2>${bang.loai === 'lo'
+  if (bang) html += `<section class="noi"><h2>${bang.loai === 'lo' ? 'Rải lỗ khâu' : 'Contour (đường song song)'}</h2>${bang.loai === 'lo'
     ? `<div class="o3">${b('dia', 'Đường kính')}${b('buoc', 'Bước lỗ')}${b('cach', 'Cách viền')}</div><p class="mo nho">Cách viền tính vào phía trong. Số âm là ra ngoài, 0 là ngay trên nét.</p>`
     : `<div class="o2">${b('mm', 'Khoảng cách')}<label class="o">Phía<select data-bp><option value="trong">Vào trong</option><option value="ngoai"${bang.phia === 'ngoai' ? ' selected' : ''}>Ra ngoài</option></select></label></div>`}
 <div id="kqb"></div><div class="o2"><button class="nut" id="huyb">Hủy</button><button class="nut chinh" id="apb">Áp dụng</button></div></section>`;

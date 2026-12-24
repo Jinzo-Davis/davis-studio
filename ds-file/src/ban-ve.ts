@@ -1,8 +1,8 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
-import { doiCho, khongDau, khungCua, noiKin, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { doiCho, khongDau, khungCua, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
-import { docSvg, ghiSvg } from '../../loi/svg';
+import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bao, hoi } from './chung';
 import { chonLuu, daHuy, ghi, ghiThang, khoDoc, khoGhi, khoXoa, taiXuong, xinQuyen } from './tep';
 
@@ -10,6 +10,7 @@ interface Nhap { ten: string; svg: string; tep?: FileSystemFileHandle; goc: stri
 
 export const bv = {
   hinh: [] as Hinh[],
+  giong: { d: [], n: [] } as Giong,
   /** Theo thứ tự chọn: hình chọn sau cùng là mốc khi căn hàng và là hình bị cắt khi cắt trừ. */
   chon: new Set<string>(),
   mau: 'do' as MauId,
@@ -19,19 +20,20 @@ export const bv = {
   goc: null as string | null,
   luc: '',
 };
-interface Moc { hinh: Hinh[]; chon: Set<string> }
+interface Moc { hinh: Hinh[]; giong: Giong; chon: Set<string> }
 let truoc: Moc[] = [], sau: Moc[] = [], dangLuu = false;
 /** Vùng chọn ở lần vẽ màn hình gần nhất, tức là trước thao tác đang làm. */
 let chonCu = new Set<string>();
 /** Bản vẽ lúc mở hoặc lưu gần nhất; null là chưa từng lưu nội dung này. */
-let moc: Hinh[] | null = [];
+let moc: { hinh: Hinh[]; giong: Giong } | null = { hinh: bv.hinh, giong: bv.giong };
+const noiDung = (b: { hinh: Hinh[]; giong: Giong } = bv) => ghiSvg(b.hinh, b.giong);
 /** Nội dung dở dang do chính lần ghi lỗi trước để lại, không phải người khác sửa. */
 let doDang: string | null = null;
 let veMan = () => {};
 export const khiDoi = (f: () => void) => { veMan = f; };
 export const lam = () => { chonCu = new Set(bv.chon); veMan(); };
 
-export const daSua = () => bv.hinh !== moc && (moc === null || ghiSvg(bv.hinh) !== ghiSvg(moc));
+export const daSua = () => moc === null || ((bv.hinh !== moc.hinh || bv.giong !== moc.giong) && noiDung() !== noiDung(moc));
 /** Hình đang chọn, theo đúng thứ tự chọn. */
 export const dangChon = () => [...bv.chon].map((id) => bv.hinh.find((h) => h.id === id)).filter((h) => h !== undefined);
 export const coTruoc = () => truoc.length > 0;
@@ -41,7 +43,7 @@ let hen = 0;
 function luuNhap() {
   clearTimeout(hen);
   hen = window.setTimeout(() => {
-    const viec = daSua() ? khoGhi('nhap', { ten: bv.ten, svg: ghiSvg(bv.hinh), tep: bv.tep, goc: bv.goc } satisfies Nhap) : khoXoa('nhap');
+    const viec = daSua() ? khoGhi('nhap', { ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc } satisfies Nhap) : khoXoa('nhap');
     viec.catch(() => bao('Không lưu được bản nháp trong trình duyệt. Nhớ bấm Lưu thường xuyên.'));
   }, 400);
 }
@@ -53,16 +55,18 @@ function dat(ds: Hinh[]) {
   luuNhap();
   lam();
 }
-export function sua(ds: Hinh[]) {
-  truoc = [...truoc, { hinh: bv.hinh, chon: chonCu }].slice(-200);
+export function sua(ds: Hinh[], giong = bv.giong) {
+  truoc = [...truoc, { hinh: bv.hinh, giong: bv.giong, chon: chonCu }].slice(-200);
   sau = [];
+  bv.giong = giong;
   dat(ds);
 }
 function lui(tu: Moc[], sang: Moc[]) {
   const t = tu.pop();
   if (!t) return;
-  sang.push({ hinh: bv.hinh, chon: new Set(bv.chon) });
+  sang.push({ hinh: bv.hinh, giong: bv.giong, chon: new Set(bv.chon) });
   bv.chon = new Set(t.chon);
+  bv.giong = t.giong;
   dat(t.hinh);
 }
 export const hoanTac = () => lui(truoc, sau);
@@ -115,8 +119,35 @@ export function nhomLai() {
   suaChon((h) => ({ ...h, nhom: ten }));
 }
 export function boNhom() {
+  if (dangChon().some((h) => h.dang.loai === 'lo') && !dangChon().some((h) => h.nhom)) return tachRoi();
   const g = new Set(dangChon().map((h) => h.nhom).filter(Boolean));
   if (g.size && suaDuoc()) sua(bv.hinh.map((h) => (g.has(h.nhom) ? { ...h, nhom: undefined } : h)));
+}
+/** Tách dãy lỗ ra từng lỗ, tách hình nhiều đường ra từng đường. */
+export function tachRoi() {
+  const tach = (h: Hinh) => h.dang.loai === 'lo' || (h.dang.loai === 'duong' && h.dang.duong.length > 1);
+  if (!dangChon().some(tach)) return bao('Hình này không tách nhỏ thêm được.');
+  if (!suaDuoc()) return;
+  const co = bv.chon, moi: string[] = [];
+  const ds = bv.hinh.flatMap((h) => {
+    if (!co.has(h.id) || !tach(h)) return [h];
+    const d = h.dang, ten = d.loai === 'lo' ? 'Lỗ' : h.ten;
+    const dang: Hinh['dang'][] = d.loai === 'lo' ? tamLo(d).tam.map((c) => ({ loai: 'tron', x: c.x - d.dia / 2, y: c.y - d.dia / 2, w: d.dia, h: d.dia })) : thanhDuong(d).map((p) => ({ loai: 'duong', duong: [p] }));
+    return dang.map((g, i): Hinh => { const id = crypto.randomUUID(); moi.push(id); return { id, ten: `${ten} ${i + 1}`, mau: h.mau, dang: g, ...(h.nhom ? { nhom: h.nhom } : {}) }; });
+  });
+  bv.chon = new Set();
+  sua(ds);
+  bao(`Đã tách thành ${moi.length} hình riêng. Bấm hoặc quét chọn hình cần xóa rồi bấm Delete.`);
+}
+/** Gộp nhiều hình thành một, đường bên trong thành lỗ rỗng. */
+export function gopLai() {
+  const ds = dangChon().filter((h) => h.dang.loai !== 'lo');
+  if (ds.length < 2) return bao('Chọn từ hai hình trở lên để gộp.');
+  if (!suaDuoc()) return;
+  const cuoi = ds[ds.length - 1], bo = new Set(ds.map((h) => h.id));
+  const moi: Hinh = { ...cuoi, dang: { loai: 'duong', duong: ds.flatMap((h) => thanhDuong(h.dang)) } };
+  bv.chon = new Set([cuoi.id]);
+  sua(bv.hinh.flatMap((h) => (h === cuoi ? [moi] : bo.has(h.id) ? [] : [h])));
 }
 /** Các khối đang chọn: một nhóm chọn đủ tính là một khối. */
 export function khoi(): Hinh[][] {
@@ -178,9 +209,9 @@ export function noiKinHet() {
 }
 
 // ---- Mở, lưu
-function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, mocMoi: Hinh[] | null) {
-  Object.assign(bv, { ten, tep, goc, luc: '', chon: new Set() });
-  truoc = []; sau = []; doDang = null; moc = mocMoi;
+function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, giong: Giong, daLuu: boolean) {
+  Object.assign(bv, { giong, ten, tep, goc, luc: '', chon: new Set() });
+  truoc = []; sau = []; doDang = null; moc = daLuu ? { hinh, giong } : null;
   dat(hinh);
 }
 /** Hỏi trước khi bỏ bản đang vẽ dở. */
@@ -189,24 +220,24 @@ export async function duocBo(): Promise<boolean> {
   const c = await hoi('Lưu bản đang vẽ?', `"${bv.ten}" có thay đổi chưa lưu.`, ['Lưu', 'Không lưu', 'Ở lại']);
   return c === 0 ? luu() : c === 1;
 }
-export async function taoMoi() { if (!(await duocBo())) return false; thay([], 'Chưa đặt tên', undefined, null, []); return true; }
+export async function taoMoi() { if (!(await duocBo())) return false; thay([], 'Chưa đặt tên', undefined, null, { d: [], n: [] }, true); return true; }
 export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle) {
   const hinh = docSvg(chu); // đọc được rồi mới hỏi bỏ bản cũ
   if (!(await duocBo())) return false;
-  thay(hinh, ten.replace(/\.svg$/i, ''), tep, chu, hinh);
+  thay(hinh, ten.replace(/\.svg$/i, ''), tep, chu, docGiong(chu), true);
   return true;
 }
 /** Hình nhập từ file ngoài là bản vẽ mới: không giữ liên kết để không ghi đè file gốc. */
 export async function moNhapNgoai(ten: string, hinh: Hinh[]) {
   if (!(await duocBo())) return false;
-  thay(hinh, ten, undefined, null, null);
+  thay(hinh, ten, undefined, null, { d: [], n: [] }, false);
   return true;
 }
 
 export async function luu(banMoi = false): Promise<boolean> {
   if (dangLuu) return false;
   dangLuu = true;
-  const hinh = bv.hinh, svg = ghiSvg(hinh);
+  const { hinh, giong } = bv, svg = noiDung();
   try {
     if (!ghiThang()) {
       taiXuong(bv.ten + '.svg', svg, 'svg');
@@ -238,7 +269,7 @@ export async function luu(banMoi = false): Promise<boolean> {
       bao(`Đã lưu ${tep.name}`);
     }
     bv.goc = svg;
-    moc = hinh;
+    moc = { hinh, giong };
     bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     luuNhap();
     lam();
@@ -260,7 +291,7 @@ export async function moNhap() {
     const hinh = docSvg(n.svg);
     const c = await hoi('Mở lại bản đang vẽ dở?', `"${n.ten}" chưa kịp lưu ở lần trước.`, ['Mở lại', 'Bỏ bản này']);
     if (c === 1) await khoXoa('nhap');
-    else thay(hinh, n.ten, n.tep, n.goc, null);
+    else thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false);
   } catch { await khoXoa('nhap'); }
 }
 

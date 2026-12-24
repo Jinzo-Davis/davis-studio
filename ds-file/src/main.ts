@@ -2,12 +2,14 @@ import { ghepHinh } from '../../loi/ghep';
 import { doi, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
 import { FileNgoai } from '../../loi/svg';
 import { batCo, lamMoiCot, moBang, veCot } from './bang';
-import { boNhom, bv, canHang, chep, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duongHo, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, suaDuoc, taoMoi, tenMoi, thu, xoa, type Can } from './ban-ve';
+import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duongHo, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, suaDuoc, taoMoi, tenMoi, thu, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import { doiNut, soNutChon, xoaNut } from './cong-cu/nut';
 import './cong-cu/ve-hinh';
-import { boBat, congCu, datPhimCach, ganKhung, phong, tam, ve, veKhung, vuaKhung, type TenCongCu } from './khung-ve';
+import { boBat, congCu, datPhimCach, ganKhung, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
+import { ALT, bangPhim, CTRL, phimCua } from './phim';
+import { khungCua } from '../../loi/hinh-hoc';
 import { manMo } from './man-mo';
 import { manXuat } from './man-xuat';
 import { nhapNgoai } from './nhap-ngoai';
@@ -35,7 +37,7 @@ const LENH: [string, string, string, () => void][] = [
   ['ghep', 'Ghép', 'M4 4h10v6h6v10H10v-6H4z', () => ghep('ghep')],
   ['tru', 'Cắt trừ', 'M4 4h10v6h-4v4H4zM14 10h6v10H10v-6', () => ghep('tru')],
   ['giao', 'Giao nhau', 'M4 4h10v10H4zM10 10h10v10H10z', () => ghep('giao')],
-  ['song', 'Song song', 'M4 4h16v16H4zM8 8h8v8H8z', () => moBang('song')],
+  ['song', 'Contour', 'M4 4h16v16H4zM8 8h8v8H8z', () => moBang('song')],
   ['lo', 'Rải lỗ', 'M5 5h.01M12 5h.01M19 5h.01M19 12h.01M19 19h.01M12 19h.01M5 19h.01M5 12h.01', () => moBang('lo')],
   ['', '', '', () => {}],
   ['nhom', 'Nhóm', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h5v5H8zM11 11h5v5h-5z', nhomLai],
@@ -47,7 +49,8 @@ const LENH: [string, string, string, () => void][] = [
   ['latd', 'Lật dọc', 'M3 12h18M7 9L17 3v6zM7 15l10 6v-6z', () => quayQuanhTam(1, 0, 0, -1)],
   ['ban', 'Nhân bản', 'M8 8h12v12H8zM16 8V4H4v12h4', nhanBan],
 ];
-const CAN: [Can, string][] = [['trai', 'Mép trái'], ['giuaN', 'Giữa theo chiều ngang'], ['phai', 'Mép phải'], ['tren', 'Mép trên'], ['giuaD', 'Giữa theo chiều dọc'], ['duoi', 'Mép dưới']];
+const CAN: [Can, string, string][] = [['trai', 'Mép trái', 'L'], ['giuaN', 'Thẳng tâm theo chiều dọc', 'C'], ['phai', 'Mép phải', 'R'], ['tren', 'Mép trên', 'T'], ['giuaD', 'Thẳng tâm theo chiều ngang', 'E'], ['duoi', 'Mép dưới', 'B']];
+const PHIM_LENH: Record<string, string> = { nhom: `${CTRL}+G`, bonhom: `${CTRL}+U`, ban: `${CTRL}+D`, song: `${CTRL}+F9` };
 const hinhVe = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function ghep(kieu: 'ghep' | 'tru' | 'giao') {
@@ -70,14 +73,14 @@ function manVe() {
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
 <button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button></header>
-<div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t]) => `<button data-can="${c}">${t}</button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}">${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
-<div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button></div>
+<div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
+<div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
 <div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}</nav>
 <main id="khung"></main><aside class="cot" aria-label="Thuộc tính"></aside></div>`;
   const bam: Record<string, () => void> = {
     ht: hoanTac, ll: lamLai, mo: () => { roi(); void manMo({ veLai: manVe, moTep, moi }); }, luu: () => void luu(), lm: () => void luu(true),
     xuat: () => { if (!bv.hinh.some((h) => !h.an)) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
-    to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
+    phim: bangPhim, to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
   };
   for (const [id, f] of Object.entries(bam)) $('#' + id).onclick = f;
   document.querySelectorAll<HTMLElement>('[data-lenh]').forEach((b) => { b.onclick = LENH.find((l) => l[0] === b.dataset.lenh)![3]; });
@@ -88,7 +91,7 @@ function manVe() {
   vuaKhung();
 }
 function roi() { congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
-function datCongCu(c: TenCongCu) { if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; lam(); }
+function datCongCu(c: TenCongCu) { if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
 
 function capNhat() {
   const s = daSua();
@@ -99,11 +102,12 @@ function capNhat() {
   $<HTMLButtonElement>('#ht').disabled = !coTruoc();
   $<HTMLButtonElement>('#ll').disabled = !coSau();
   $('#luoi').setAttribute('aria-pressed', String(ve.luoi));
+  $('#bat').title = `Bắt điểm (${ALT}+Z)`;
   $('#bat').setAttribute('aria-pressed', String(ve.bat));
   document.querySelectorAll<HTMLElement>('[data-cc]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cc === ve.congCu)));
   const ds = dangChon(), tat = (id: string, t: boolean) => { $<HTMLButtonElement>(`[data-lenh=${id}]`).disabled = t; };
   tat('nhom', ds.length < 2);
-  tat('bonhom', !ds.some((h) => h.nhom));
+  tat('bonhom', !ds.some((h) => h.nhom || h.dang.loai === 'lo'));
   for (const id of ['khoa', 'latn', 'latd', 'ban']) tat(id, !ds.length);
   $('[data-lenh=khoa] span').textContent = ds.length && ds.every((h) => h.khoa) ? 'Mở khóa' : 'Khóa';
   nguCanh();
@@ -151,35 +155,50 @@ async function moTep(ten?: string, chu?: string, tep?: FileSystemFileHandle) {
 }
 async function moi() { if (await taoMoi()) manVe(); }
 
-const PHIM: Record<string, TenCongCu> = { v: 'chon', f10: 'nut', f5: 'but', f6: 'cn', f7: 'tron', y: 'dagiac', d: 'do' };
+const PHIM: Record<string, TenCongCu> = { v: 'chon', f10: 'nut', a: 'nut', f5: 'but', s: 'but', f6: 'cn', m: 'cn', f7: 'tron', o: 'tron', y: 'dagiac', d: 'do' };
+const PHIM_CAN: Record<string, Can> = Object.fromEntries(CAN.map(([c, , k]) => [k.toLowerCase(), c]));
+const vuaChon = () => { const k = khungCua(dangChon()); if (k) vuaKhung(k); };
 const PHIM_CTRL: Record<string, () => void> = {
-  g: nhomLai, u: boNhom, d: nhanBan, c: chep, v: () => dan(), y: lamLai,
+  g: nhomLai, u: boNhom, d: nhanBan, c: chep, v: () => dan(), y: lamLai, k: tachRoi, l: gopLai, e: () => $('#xuat').click(), i: () => void moTep(), f9: () => moBang('song'),
   x: () => { chep(); xoa(); },
   q: () => suaChon(doiSangDuong),
   a: () => { bv.chon = new Set(bv.hinh.filter((h) => !h.an && !h.khoa).map((h) => h.id)); lam(); },
 };
+const PHIM_DON: Record<string, () => void> = {
+  f4: () => vuaKhung(), f3: () => phong(0.5), f2: () => phong(2), '+': () => dan(dangChon(), 0), '?': bangPhim, f1: bangPhim,
+};
+let ccTruoc: TenCongCu = 'cn', daKeoTrang = false;
+addEventListener('pointerdown', () => { daKeoTrang = true; }, true);
 addEventListener('keydown', (e) => {
   if ($<HTMLDialogElement>('#hoi').open) return;
-  const lenh = e.ctrlKey || e.metaKey, phim = e.key.toLowerCase(), dich = e.target as Element;
+  const lenh = e.ctrlKey || e.metaKey, phim = phimCua(e), dich = e.target as Element;
   if (lenh && phim === 's') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void luu(e.shiftKey); return; }
   if (lenh && phim === 'o') { e.preventDefault(); void moTep(); return; }
-  if (!oVe || dich.matches?.('input, select')) return;
+  if (!oVe || dich.matches?.('input, select, textarea')) return;
   if (tam.hinh) return e.preventDefault(); // đang kéo dở thì không nhận lệnh khác
-  if (!lenh && !dich.matches?.('button, summary') && congCu[ve.congCu].phim?.(phim, e)) return e.preventDefault();
+  const tren = !!dich.matches?.('button, summary');
+  if (!lenh && !tren && congCu[ve.congCu].phim?.(phim, e)) return e.preventDefault();
   const nhich: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (lenh && phim === 'z') (e.shiftKey ? lamLai : hoanTac)();
   else if (lenh) { if (e.altKey || e.shiftKey || !PHIM_CTRL[phim]) return; PHIM_CTRL[phim](); }
-  else if (e.altKey) return;
-  else if (phim === 'delete' || phim === 'backspace') xoa();
+  else if (e.altKey) { if (phim !== 'z') return; $('#bat').click(); }
+  else if (phim === 'delete' || phim === 'backspace') { if (!xoaGiong()) xoa(); }
   else if (phim === 'escape') { bv.chon.clear(); datCongCu('chon'); }
-  else if (phim === 'f4') vuaKhung();
-  else if (PHIM[phim]) datCongCu(PHIM[phim]);
-  else if (phim === ' ' && !dich.matches?.('button, summary')) datPhimCach(true);
+  else if (e.shiftKey && phim === 'f2') vuaChon();
+  else if (PHIM_DON[phim]) PHIM_DON[phim]();
+  else if (PHIM_CAN[phim] && !e.shiftKey) { if (bv.chon.size) canHang(PHIM_CAN[phim]); }
+  else if (PHIM[phim] && !e.shiftKey) datCongCu(PHIM[phim]);
+  else if (phim === ' ' && !tren) { if (!e.repeat) daKeoTrang = false; datPhimCach(true); }
   else if (nhich[phim]) { const [x, y] = nhich[phim], s = e.shiftKey ? 1 : 0.1; if (bv.chon.size) suaChon((h) => ({ ...h, dang: doi(h.dang, x * s, y * s) })); }
   else return;
   e.preventDefault();
 });
-addEventListener('keyup', (e) => { if (e.key === ' ' && oVe) datPhimCach(false); });
+addEventListener('keyup', (e) => {
+  if (e.key !== ' ' || !oVe) return;
+  datPhimCach(false);
+  // Chạm phím cách (không kéo trang): đổi qua lại giữa Chọn và công cụ vừa dùng, như Corel.
+  if (!daKeoTrang && !(e.target as Element).matches?.('input, select, textarea, button, summary')) { daKeoTrang = true; datCongCu(ve.congCu === 'chon' ? ccTruoc : 'chon'); }
+});
 addEventListener('blur', () => { if (oVe) datPhimCach(false); });
 addEventListener('beforeunload', (e) => { if (daSua()) e.preventDefault(); });
 addEventListener('click', (e) => { const m = document.querySelector<HTMLDetailsElement>('.menu[open]'); if (m && !m.contains(e.target as Node)) m.open = false; });

@@ -8,7 +8,7 @@ Chọn một mẫu bao đang làm, có viền bo góc, lỗ khâu và lỗ camer
 
 1. Vẽ viền: công cụ Chữ nhật, nhập Rộng, Cao, Bo góc.
 2. Chọn viền, bấm **Rải lỗ**. Ba ô để trống: nhập số xưởng đang dùng. Xem số lỗ và bước thực tế rồi bấm **Áp dụng**.
-3. Chọn viền, bấm **Song song** để ra đường lót.
+3. Chọn viền, bấm **Contour** để ra đường lót.
 4. Lỗ camera: vẽ hình tròn và chữ nhật, giữ Shift chọn cả hai, bấm **Ghép**.
 5. **Cắt trừ**: chọn hình dùng để cắt trước, giữ Shift chọn hình bị cắt sau cùng. Hình dùng để cắt vẫn còn; không cần thì xóa, nếu không laser cắt hai lần cùng một chỗ.
 6. Vẽ một đường cong bằng **Bút vẽ**, chỉnh bằng **Chỉnh điểm nút**.

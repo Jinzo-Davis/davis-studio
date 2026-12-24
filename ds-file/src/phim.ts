@@ -1,0 +1,17 @@
+// Phím tắt theo Corel, cho cả Windows và Mac.
+import { hoiForm, thoat } from './chung';
+
+const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+export const CTRL = mac ? '⌘' : 'Ctrl', ALT = mac ? 'Option' : 'Alt';
+/** Lấy theo vị trí phím: Unikey hoặc phím Option của Mac không làm sai chữ. */
+export const phimCua = (e: KeyboardEvent) => (/^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.key.toLowerCase());
+
+const F = mac ? 'fn+' : '';
+const BANG: [string, [string, string][]][] = [
+  ['Công cụ', [['V', 'Chọn'], [`${F}F10 hoặc A`, 'Chỉnh điểm nút'], [`${F}F5 hoặc S`, 'Bút vẽ'], [`${F}F6 hoặc M`, 'Chữ nhật'], [`${F}F7 hoặc O`, 'Hình tròn'], ['Y', 'Đa giác'], ['D', 'Đo khoảng cách'], ['Phím cách', 'Đổi qua lại giữa Chọn và công cụ vừa dùng']]],
+  ['Sắp xếp', [[`${CTRL}+G`, 'Nhóm'], [`${CTRL}+U`, 'Bỏ nhóm, tách dãy lỗ'], [`${CTRL}+K`, 'Tách rời từng đường, từng lỗ'], [`${CTRL}+L`, 'Gộp thành một hình'], [`${CTRL}+Q`, 'Chuyển thành đường cong'], [`${CTRL}+F9`, 'Contour ra ngoài hoặc vào trong'], [`${CTRL}+D`, 'Nhân bản lệch 5 mm'], ['+', 'Nhân bản tại chỗ']]],
+  ['Căn hàng (hình chọn sau cùng làm mốc)', [['L, R, T, B', 'Mép trái, phải, trên, dưới'], ['C', 'Thẳng tâm theo chiều dọc'], ['E', 'Thẳng tâm theo chiều ngang']]],
+  ['Sửa', [[`${CTRL}+Z`, 'Hoàn tác'], [`${CTRL}+Shift+Z`, 'Làm lại'], [`${CTRL}+C, X, V`, 'Chép, cắt, dán'], [`${CTRL}+A`, 'Chọn tất cả'], [mac ? 'Delete' : 'Delete, Backspace', 'Xóa'], ['Mũi tên, thêm Shift', 'Dời 0,1 mm, dời 1 mm'], [`${CTRL}+bấm`, 'Chọn một hình trong nhóm'], ['Shift+bấm', 'Chọn thêm']]],
+  ['Xem và file', [[`${F}F4`, 'Vừa màn hình'], [`Shift+${F}F2`, 'Phóng vào hình đang chọn'], [`${F}F2, ${F}F3`, 'Phóng to, thu nhỏ'], [`${ALT}+Z`, 'Bật, tắt bắt điểm'], [`${CTRL}+O, ${CTRL}+I`, 'Mở, nhập file'], [`${CTRL}+S`, 'Lưu'], [`${CTRL}+Shift+S`, 'Lưu bản mới'], [`${CTRL}+E`, 'Xuất cho RDWorks']]],
+];
+export const bangPhim = () => void hoiForm('Phím tắt', `<div class="phim">${BANG.map(([t, ds]) => `<section><h3>${t}</h3><dl>${ds.map(([k, v]) => `<dt>${thoat(k)}</dt><dd>${v}</dd>`).join('')}</dl></section>`).join('')}</div><p class="mo nho">Đường gióng: kéo từ thước ra. Bấm đúp để nhập số, kéo trả về thước để xóa.</p>`, ['Đóng']);

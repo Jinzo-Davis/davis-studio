@@ -120,3 +120,11 @@ dialog .hang select { width: 220px; }
 dialog label:not(.hang) { min-height: 32px; }
 .nho-o { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 @media (max-width: 1400px) { .lenh .nut { gap: 4px; padding: 0 7px; } .lenh .nut svg { width: 16px; height: 16px; } .thanh.lenh { gap: 6px; } }
+kbd { float: right; padding: 1px 7px; border: 1px solid var(--vien); border-radius: 5px; background: var(--nhat); font: inherit; font-size: 13px; }
+dialog:has(.phim) { width: min(900px, 94vw); max-width: none; }
+.phim { columns: 2; column-gap: 32px; max-height: 66vh; overflow: auto; }
+.phim section { break-inside: avoid; margin-bottom: 16px; }
+.phim h3 { margin: 0 0 6px; font-size: 15px; }
+.phim dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+.phim dt { font-weight: 600; }
+.phim dd { margin: 0; }

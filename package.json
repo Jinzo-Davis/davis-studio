@@ -14,6 +14,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
+    "harfbuzzjs": "^1.6.4",
     "paper": "^0.17.0"
   }
 }

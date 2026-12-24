@@ -1,7 +1,7 @@
 // Vùng vẽ: thước, lưới, phóng to, bắt điểm. Từng công cụ nằm trong cong-cu/.
 import { cach2, ganNhat, khungCua, khungDang, netGay, nho, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
-import { bv, duongHo } from './ban-ve';
-import { $, soVn, veHinh } from './chung';
+import { bv, duongHo, lam, sua } from './ban-ve';
+import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
 
 export interface CongCu {
   /** Nhấn chuột. Trả false nếu không bắt đầu kéo. */
@@ -31,6 +31,9 @@ let phimCach = false, dau: { p: Diem; ten: string } | null = null;
 const el = () => $<HTMLElement>('#khung');
 export const px = (p: Diem): Diem => ({ x: p.x * nhin.k + nhin.gx, y: p.y * nhin.k + nhin.gy });
 export const mm = (q: Diem): Diem => ({ x: (q.x - nhin.gx) / nhin.k, y: (q.y - nhin.gy) / nhin.k });
+/** Đường gióng đang kéo hoặc đang chọn; `i` là -1 khi vừa kéo ra từ thước. */
+interface KeoGiong { truc: 'd' | 'n'; i: number; v: number | null }
+let keoGiong: KeoGiong | null = null, giongChon: { truc: 'd' | 'n'; i: number } | null = null;
 export const tron1 = (n: number) => Math.round(n * 10) / 10;
 
 export function vuaKhung(khung: Khung | null = khungCua(bv.hinh.filter((h) => !h.an))) {
@@ -83,6 +86,11 @@ export function batDiem(p: Diem, bo: (h: Hinh) => boolean = () => false, them: D
     for (const q of netGay(h.dang)) thu(ganNhat(p, q.diem).diem, 'Trên nét');
   }
   if (dau) return (dau as { p: Diem }).p;
+  if (!keoGiong) {
+    const v = (k: 'd' | 'n', t: number) => bv.giong[k].reduce<number | null>((a, g) => (Math.abs(g - t) < gan && (a === null || Math.abs(g - t) < Math.abs(a - t)) ? g : a), null);
+    const x = v('d', p.x), y = v('n', p.y);
+    if (x !== null || y !== null) { const q = { x: x ?? tuDo.x, y: y ?? tuDo.y }; dau = { p: q, ten: 'Đường gióng' }; return q; }
+  }
   if (ve.luoi) thu({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 }, 'Lưới');
   return dau ? (dau as { p: Diem }).p : tuDo;
 }
@@ -95,6 +103,12 @@ export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boole
   let gan = 8 / nhin.k, ra = tuDo;
   const thu = (q: Diem, ten: string) => { for (const m of moc) { const d = Math.max(Math.abs(m.x + dx - q.x), Math.abs(m.y + dy - q.y)); if (d < gan) { gan = d; dau = { p: q, ten }; ra = { x: q.x - m.x, y: q.y - m.y }; } } };
   for (const h of bv.hinh) if (hien(h) && !bo(h)) for (const q of diemBat(h.dang)) thu(q.p, q.ten);
+  if (dau) return ra;
+  // Đường gióng: mép hoặc giữa khung, ngang và dọc tính riêng.
+  for (const [k, g, d, o, w] of [['x', 'd', dx, b.x, b.w], ['y', 'n', dy, b.y, b.h]] as const) {
+    let gan = 6 / nhin.k;
+    for (const t of bv.giong[g]) for (const u of [0, 0.5, 1]) { const m = o + w * u, l = Math.abs(m + d - t); if (l < gan) { gan = l; ra = { ...ra, [k]: t - m }; dau = { p: { x: b.x + ra.x + (k === 'x' ? b.w * u : b.w / 2), y: b.y + ra.y + (k === 'y' ? b.h * u : b.h / 2) }, ten: 'Đường gióng' }; } }
+  }
   return ra;
 }
 export const boBat = () => { dau = null; };
@@ -146,16 +160,45 @@ export function veKhung() {
   const xem = tam.xem ? veHinh({ id: '', ten: '', mau: 'do', dang: { loai: 'duong', duong: tam.xem } }, '#1a5fd0') : '';
   let bat = '';
   if (dau) { const q = px(dau.p); bat = `<path d="M${q.x - 6} ${q.y - 6}l12 12m0 -12l-12 12" stroke="#c2410c" stroke-width="1.8"/><text x="${q.x + 11}" y="${q.y - 9}" font-size="12" fill="#a93a0a" stroke="#fff" stroke-width="3" paint-order="stroke">${dau.ten}</text>`; }
+  const g = (truc: 'd' | 'n') => bv.giong[truc].map((v, i) => (keoGiong?.truc === truc && keoGiong.i === i ? keoGiong.v : v)).concat(keoGiong?.truc === truc && keoGiong.i < 0 ? [keoGiong.v] : [])
+    .map((v, i) => { if (v === null) return ''; const t = v * k + (truc === 'd' ? gx : gy), c = giongChon?.truc === truc && giongChon.i === i; return `<path d="${truc === 'd' ? `M${t} 0V${H}` : `M0 ${t}H${W}`}" stroke="${c ? '#c2410c' : '#0e8a9a'}" stroke-dasharray="7 4" stroke-width="${c ? 2 : 1.2}"/>`; }).join('');
+  const giong = g('d') + g('n'), kg = keoGiong?.v != null ? (keoGiong.truc === 'd' ? nhanMm(keoGiong.v * k + gx, THUOC + 22, `X ${soVn(keoGiong.v)} mm`, '#0b6d7a') : nhanMm(THUOC + 60, keoGiong.v * k + gy - 8, `Y ${soVn(keoGiong.v)} mm`, '#0b6d7a')) : '';
   e.style.cursor = phimCach ? 'grab' : congCu[ve.congCu].contro ?? 'crosshair';
   e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình"><path d="${luoi}" stroke="#e3e6e8"/>`
-    + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}`
+    + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${giong}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
     + `<path d="M0 0H${W}V${THUOC}H${THUOC}V${H}H0z" fill="#f1f3f4"/><path d="M0 ${THUOC}H${W}M${THUOC} 0V${H}${vach}" stroke="#7b838a" fill="none"/><g font-size="11" fill="#4d545a">${so}</g></svg>`;
+}
+
+const ganGiong = (p: Diem): { truc: 'd' | 'n'; i: number } | null => {
+  let ra: { truc: 'd' | 'n'; i: number } | null = null, d = 5 / nhin.k;
+  for (const truc of ['d', 'n'] as const) bv.giong[truc].forEach((v, i) => { const l = Math.abs(v - (truc === 'd' ? p.x : p.y)); if (l < d) { d = l; ra = { truc, i }; } });
+  return ra;
+};
+const datGiong = (truc: 'd' | 'n', i: number, v: number | null) => {
+  const ds = [...bv.giong[truc]];
+  if (i < 0) { if (v !== null) ds.push(v); } else if (v === null) ds.splice(i, 1); else ds[i] = v;
+  giongChon = v === null ? null : { truc, i: i < 0 ? ds.length - 1 : i };
+  sua(bv.hinh, { ...bv.giong, [truc]: ds });
+};
+/** Xóa đường gióng đang chọn. Trả false nếu không có đường nào đang chọn. */
+export function xoaGiong(): boolean {
+  const g = giongChon;
+  if (!g || bv.chon.size || bv.giong[g.truc][g.i] === undefined) return false;
+  datGiong(g.truc, g.i, null);
+  return true;
+}
+async function hoiGiong(g: { truc: 'd' | 'n'; i: number }) {
+  const ten = g.truc === 'd' ? 'dọc' : 'ngang';
+  const c = await hoiForm(`Đường gióng ${ten}`, `<label class="o">${g.truc === 'd' ? 'X' : 'Y'} (mm)<input type="text" inputmode="decimal" id="vgiong" value="${soVn(bv.giong[g.truc][g.i])}"></label>`, ['Đặt', 'Xóa đường này', 'Xóa tất cả']);
+  if (c === 0) { const v = docSo($<HTMLInputElement>('#vgiong').value); if (Math.abs(v) <= 5000) datGiong(g.truc, g.i, v); else bao('Số nhập chưa đúng.'); }
+  if (c === 1) datGiong(g.truc, g.i, null);
+  if (c === 2) { giongChon = null; sua(bv.hinh, { d: [], n: [] }); }
 }
 
 export function ganKhung() {
   const e = el();
   const cho = (ev: MouseEvent) => { const r = e.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
-  let keo: CongCu | 'trang' | null = null, cu = { x: 0, y: 0 };
+  let keo: CongCu | 'trang' | 'giong' | null = null, cu = { x: 0, y: 0 };
   // Gộp các lần di chuột trong một khung hình cho mượt.
   let cho1: (() => void) | null = null, hen = 0;
   const gop = (f: () => void) => { cho1 = f; hen ||= requestAnimationFrame(xa); };
@@ -173,6 +216,17 @@ export function ganKhung() {
     if (ev.button === 1 || phimCach) { ev.preventDefault(); keo = 'trang'; cu = { x: q.x - nhin.gx, y: q.y - nhin.gy }; return; }
     dup = ev.timeStamp - bamCu.t < 400 && gan(q);
     bamCu = { t: dup ? -1e9 : ev.timeStamp, ...q };
+    const thuoc = q.x < THUOC || q.y < THUOC, g = thuoc || ve.congCu !== 'chon' || (ev.target as Element).hasAttribute('data-num') || trung(mm(q)) ? null : ganGiong(mm(q));
+    giongChon = g;
+    if (thuoc && q.x < THUOC && q.y < THUOC) return;
+    if (thuoc || g) {
+      if (g && dup) { dup = false; return void hoiGiong(g); }
+      keo = 'giong';
+      keoGiong = g ? { ...g, v: bv.giong[g.truc][g.i] } : { truc: q.x < THUOC ? 'd' : 'n', i: -1, v: null };
+      if (g) bv.chon.clear();
+      veKhung();
+      return;
+    }
     keo = congCu[ve.congCu];
     keo.xuong(mm(q), ev, ev.target as Element);
   };
@@ -180,12 +234,17 @@ export function ganKhung() {
     const q = cho(ev);
     gop(() => {
       if (keo === 'trang') { nhin.gx = q.x - cu.x; nhin.gy = q.y - cu.y; veKhung(); }
-      else if (keo) keo.keo?.(mm(q), ev);
+      else if (keo === 'giong') {
+        const g = keoGiong!, s = g.truc === 'd' ? 'x' : 'y';
+        if (g.i >= 0 && gan(q)) return;
+        g.v = q[s] < THUOC ? null : batDiem(mm(q))[s];
+        veKhung();
+      } else if (keo) keo.keo?.(mm(q), ev);
       else congCu[ve.congCu].di?.(mm(q), ev);
     });
   };
-  e.onpointerup = (ev) => { xa(); const t = keo; keo = null; dau = null; if (!t || t === 'trang') return; t.tha?.(ev); const q = cho(ev); if (dup && gan(q)) t.dup?.(mm(q)); };
-  e.onpointercancel = () => { cho1 = null; const t = keo; keo = null; dau = null; tam.hinh = null; if (t && t !== 'trang') t.bo?.(); veKhung(); };
+  e.onpointerup = (ev) => { xa(); const t = keo; keo = null; dau = null; if (t === 'giong') { const g = keoGiong!; keoGiong = null; if (g.i < 0 ? g.v !== null : g.v !== bv.giong[g.truc][g.i]) datGiong(g.truc, g.i, g.v); else lam(); return; } if (!t || t === 'trang') return; t.tha?.(ev); const q = cho(ev); if (dup && gan(q)) t.dup?.(mm(q)); };
+  e.onpointercancel = () => { cho1 = null; const t = keo; keo = null; dau = null; keoGiong = null; tam.hinh = null; if (t && t !== 'trang' && t !== 'giong') t.bo?.(); veKhung(); };
   e.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const q = cho(ev), dv = ev.deltaMode ? 33 : 1;
