@@ -3,7 +3,7 @@
 //   npx firebase emulators:exec --only firestore --project demo-ds "node quy-tac.mjs <đường dẫn firestore.rules>"
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { Bytes, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({ projectId: 'demo-ds', firestore: { rules: readFileSync(process.argv[2], 'utf8'), host: '127.0.0.1', port: 8080 } });
 await env.clearFirestore();
@@ -144,6 +144,26 @@ for (const [t, d, u] of [['khách', la, 'x'], ['tự đăng ký', tu, 'tu'], ['b
   await chan(`${t} đọc bản vẽ`, getDoc(doc(d, 'dsDon/A1002/noiDung/demo')));
   await chan(`${t} tạo đơn`, tao(d, 'A1009', don(u)));
 }
+// Phần khách gửi từ Studio: chỉ máy chủ ghi
+await env.withSecurityRulesDisabled(async (c) => {
+  const d = c.firestore();
+  await updateDoc(doc(d, 'dsDon/A1002'), { tt: 'dachot', web: { viec: 'chot' } });
+  await setDoc(doc(d, 'dsDon/A1002/noiDung/khach'), { j: '{}' });
+  await setDoc(doc(d, 'dsDon/A1002/lichSu/x'), { viec: 'chot' });
+  await setDoc(doc(d, 'dsChan/x'), { n: 1 });
+});
+await duoc('người phụ trách đọc yêu cầu khách', getDoc(doc(nv2, 'dsDon/A1002/noiDung/khach')));
+await duoc('người phụ trách đọc lịch sử', getDocs(collection(nv2, 'dsDon/A1002/lichSu')));
+await chan('người khác đọc lịch sử', getDocs(collection(nv, 'dsDon/A1002/lichSu')));
+await chan('giả xác nhận của khách', doi(nv2, 'A1002', 'nv2', { web: { viec: 'chot', luc: 1 } }));
+await chan('giả yêu cầu của khách', nd(nv2, 'A1002', 'khach'));
+await chan('sửa lịch sử', setDoc(doc(ql, 'dsDon/A1002/lichSu/x'), { viec: 'sua' }));
+await chan('nhân viên xóa lịch sử', deleteDoc(doc(nv2, 'dsDon/A1002/lichSu/x')));
+await chan('đọc bảng chống dò mã', getDoc(doc(ql, 'dsChan/x')));
+await chan('xóa bảng chống dò mã', deleteDoc(doc(qt, 'dsChan/x')));
+await chan('tạo đơn kèm phần khách', tao(nv, 'A1010', don('nv', { web: { viec: 'chot' } })));
+await duoc('đổi trạng thái khi có phần khách', doi(nv2, 'A1002', 'nv2', { tt: 'dacat', thang: '2026-12' }));
+await duoc('gỡ phần khách khi đã xử lý', doi(nv2, 'A1002', 'nv2', { tt: 'cansua', thang: '', web: deleteField() }));
 await duoc('admin xóa đơn', deleteDoc(doc(ql, 'dsDon/A1002')));
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();

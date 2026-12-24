@@ -17,7 +17,7 @@ import { ganMenuToi, menuToi, vao } from './dang-nhap';
 import { manNhanVien } from './man-nhan-vien';
 import { anhKhach } from './man-anh';
 import { luuDemo, manDemo } from './man-demo';
-import { manDon, taoDon } from './man-don';
+import { demLai, manDon, nhanDon, taoDon } from './man-don';
 import { manMo } from './man-mo';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
@@ -70,7 +70,7 @@ function manVe() {
   oVe = true;
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
-<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="tab" title="Mở thêm một tab để làm file khác">Tab mới</button><button id="don">Chờ chốt demo</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="danh">Ảnh gửi khách</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
+<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="tab" title="Mở thêm một tab để làm file khác">Tab mới</button><button id="don">${nhanDon()}</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="danh">Ảnh gửi khách</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
 <div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}<b class="nho">Giãn đều</b>${GIAN.map(([r, m, t, k]) => `<button data-gian="${r},${m}">${t}<kbd>Shift+${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
 <div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}</nav>
@@ -239,5 +239,6 @@ if (import.meta.env.PROD) void nhoApp().catch(() => {});
 await vao();
 khiDoi(capNhat);
 manVe();
+void demLai();
 await moNhap();
 vuaKhung();

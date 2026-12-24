@@ -1,8 +1,10 @@
 // Firebase: đăng nhập, danh sách nhân viên, kho font chung. Dùng chung dự án với Studio.
+import { docMauDa, type MauDa } from '../../loi/mau-da';
+import type { SuaKhach } from '../../loi/sua-khach';
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
-import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getCount, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
+import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
 /** Email quản trị, giống firebase/firestore.rules. Quyền thật do quy tắc trên máy chủ quyết định. */
@@ -113,10 +115,12 @@ export const xoaDemo = (id: string) => chay(async () => { const w = writeBatch(d
 export type TrangThai = 'thietke' | 'dagui' | 'cansua' | 'dachot' | 'dacat';
 export type PhanDon = 'demo' | 'cat';
 export interface TinDon { khach: string; sdt: string; mauDa: string; ghiChu: string }
-export interface Don extends TinDon { ma: string; giao: string; tenGiao: string; tenTao: string; taoLuc: number; tt: TrangThai; thang: string; coCat: boolean; anh: Uint8Array<ArrayBuffer>; tenSua: string; luc: number }
+export interface Don extends TinDon { ma: string; giao: string; tenGiao: string; tenTao: string; taoLuc: number; tt: TrangThai; thang: string; coCat: boolean; anh: Uint8Array<ArrayBuffer>; tenSua: string; luc: number; /** Việc khách vừa làm trên Studio, chưa được xử lý. */ web?: KhachLam }
+export interface KhachLam { viec: 'sua' | 'chot'; luc: number; coSua: boolean; ghiChu: string; coAnh: boolean }
+const thanhKhach = (d: Record<string, unknown>): KhachLam => ({ viec: d.viec === 'chot' ? 'chot' : 'sua', luc: (d.luc as Timestamp).toMillis(), coSua: d.coSua === true, ghiChu: String(d.ghiChu ?? ''), coAnh: d.coAnh === true });
 const thanhDon = (ma: string, d: Record<string, unknown>): Don => {
   const s = (k: string) => String(d[k] ?? ''), t = (k: string) => (d[k] as Timestamp).toMillis();
-  return { ma, khach: s('khach'), sdt: s('sdt'), mauDa: s('mauDa'), ghiChu: s('ghiChu'), giao: s('giao'), tenGiao: s('tenGiao'), tenTao: s('tenTao'), taoLuc: t('taoLuc'), tt: d.tt as TrangThai, thang: s('thang'), coCat: d.coCat === true, anh: new Uint8Array((d.anh as Bytes).toUint8Array()), tenSua: s('tenSua'), luc: t('luc') };
+  return { ma, khach: s('khach'), sdt: s('sdt'), mauDa: s('mauDa'), ghiChu: s('ghiChu'), giao: s('giao'), tenGiao: s('tenGiao'), tenTao: s('tenTao'), taoLuc: t('taoLuc'), tt: d.tt as TrangThai, thang: s('thang'), coCat: d.coCat === true, anh: new Uint8Array((d.anh as Bytes).toUint8Array()), tenSua: s('tenSua'), luc: t('luc'), ...(d.web ? { web: thanhKhach(d.web as Record<string, unknown>) } : {}) };
 };
 const CHO: TrangThai[] = ['thietke', 'dagui', 'cansua', 'dachot'];
 const vet = (n: Nguoi) => ({ sua: n.uid, tenSua: n.ten, luc: serverTimestamp() });
@@ -143,17 +147,26 @@ export const taoDon = (id: string, t: TinDon, anh: Uint8Array, svg: string, n: N
 /** Lưu bản vẽ của đơn. Ảnh nhỏ chỉ đổi theo bản demo. */
 export const ghiBanVe = (id: string, phan: PhanDon, svg: string, anh: Uint8Array | null, n: Nguoi) => chay(async () => {
   const b = await nenLai(svg), w = writeBatch(db);
-  w.update(doc(db, 'dsDon', id), { ...(anh ? { anh: Bytes.fromUint8Array(anh) } : {}), ...(phan === 'cat' ? { coCat: true } : {}), ...vet(n) });
+  w.update(doc(db, 'dsDon', id), { ...(anh ? { anh: Bytes.fromUint8Array(anh) } : {}), ...(phan === 'cat' ? { coCat: true } : {}), ...(phan === 'demo' ? { web: deleteField() } : {}), ...vet(n) });
   w.set(doc(db, 'dsDon', id, 'noiDung', phan), { b });
   await w.commit();
 });
 export const suaTinDon = (id: string, t: TinDon, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { ...t, ...vet(n) }));
 const thangNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-export const datTrangThai = (id: string, tt: TrangThai, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { tt, thang: tt === 'dacat' ? thangNay() : '', ...vet(n) }));
+export const datTrangThai = (id: string, tt: TrangThai, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { tt, thang: tt === 'dacat' ? thangNay() : '', ...(tt === 'dagui' || tt === 'thietke' ? { web: deleteField() } : {}), ...vet(n) }));
 export const chuyenDon = (ids: string[], cho: { uid: string; ten: string }, n: Nguoi) => chay(async () => {
   for (let i = 0; i < ids.length; i += 400) { const w = writeBatch(db); for (const id of ids.slice(i, i + 400)) w.update(doc(db, 'dsDon', id), { giao: cho.uid, tenGiao: cho.ten, ...vet(n) }); await w.commit(); }
 });
-export const xoaDon = (id: string) => chay(async () => { const w = writeBatch(db); for (const p of ['demo', 'cat']) w.delete(doc(db, 'dsDon', id, 'noiDung', p)); w.delete(doc(db, 'dsDon', id)); await w.commit(); });
+/** Phần khách đã chỉnh trên Studio, và ảnh khách gửi kèm. */
+export const docSuaKhach = (id: string) => chay(async () => JSON.parse(String((await getDoc(doc(db, 'dsDon', id, 'noiDung', 'khach'))).get('j') ?? '{"doi":[],"them":[]}')) as SuaKhach);
+export const docAnhKhach = (id: string) => chay(async () => { const b = (await getDoc(doc(db, 'dsDon', id, 'noiDung', 'anhKhach'))).get('b') as Bytes | undefined; return b ? new Uint8Array(b.toUint8Array()) : null; });
+export const lichSuDon = (id: string) => chay(async () => (await getDocs(collection(db, 'dsDon', id, 'lichSu'))).docs.map((d) => thanhKhach({ ...d.data(), coSua: d.get('j') !== '{"doi":[],"them":[]}' })).sort((a, b) => b.luc - a.luc));
+/** Số đơn khách đã chốt hoặc cần sửa. Đếm trên máy chủ nên chỉ tốn một, hai lượt đọc. */
+export const demCanLam = (n: Nguoi) => chay(async () => (await getCount(query(collection(db, 'dsDon'), where('tt', 'in', ['cansua', 'dachot']), ...(n.quanLy ? [] : [where('giao', '==', n.uid)])))).data().count);
+let mauDa: Promise<MauDa[]> | null = null;
+/** Bảng màu da anh đã đưa lên Studio. */
+export const dsMauDa = () => (mauDa ??= chay(async () => docMauDa((await getDoc(doc(db, 'davisStudio', 'catalog'))).get('leathers'))).catch((e) => { mauDa = null; throw e; }));
+export const xoaDon = (id: string) => chay(async () => { const ls = await getDocs(collection(db, 'dsDon', id, 'lichSu')), w = writeBatch(db); ls.docs.forEach((d) => w.delete(d.ref)); for (const p of ['demo', 'cat', 'khach', 'anhKhach']) w.delete(doc(db, 'dsDon', id, 'noiDung', p)); w.delete(doc(db, 'dsDon', id)); await w.commit(); });
 
 // ---- Kho font chung
 export async function maFont(b: ArrayBuffer): Promise<string> {

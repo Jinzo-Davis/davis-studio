@@ -1,6 +1,9 @@
 // Chờ chốt demo: đơn khách đang thiết kế, theo dõi tới khi khách chốt và gửi file cắt.
 import { khongDau, type Hinh } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg } from '../../loi/svg';
+import { timMauDa } from '../../loi/mau-da';
+import { apSua, KHOA_THEM } from '../../loi/sua-khach';
+import { dung } from './cong-cu/chu';
 import { bv, daLuuDon, daSua, luu, moCuaDon, noiDon } from './ban-ve';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
@@ -17,19 +20,34 @@ const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Khu đơn
 const tenBan = (d: { ma: string; khach: string }, phan: mc.PhanDon) => `${d.ma} ${d.khach}`.trim() + (phan === 'cat' ? ' - file cat' : '');
 const ngay = (l: number) => { const d = new Date(l), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }); };
 const anhCua = async (ds: Hinh[]) => new Uint8Array(await (await anhNho(ds, kieuDemo())).arrayBuffer());
+/** Bản demo kèm phần khách đã chỉnh trên Studio (nếu có). */
+async function docDemo(d: mc.Don): Promise<{ hinh: Hinh[]; chu: string }> {
+  const [chu, sua] = await Promise.all([mc.taiDon(d.ma, 'demo'), d.web?.coSua ? mc.docSuaKhach(d.ma) : null]), goc = docSvg(chu);
+  if (!sua) return { hinh: goc, chu };
+  // Chữ khách thêm được cấp mã mới, để lần sau khách thêm nữa không bị trùng mã.
+  const hinh = (await apSua(goc, sua, async (t) => { try { return await dung(t); } catch (e) { throw Object.assign(new Error(`Chưa dựng được chữ khách sửa ("${t.nd}"): ${(e as Error).message}`), { name: 'DS' }); } })).map((h) => (h.id.startsWith(KHOA_THEM) ? { ...h, id: crypto.randomUUID() } : h));
+  return { hinh, chu: ghiSvg(hinh, docGiong(chu)) };
+}
+async function xemYeuCau(d: mc.Don) {
+  const [ls, anh] = await Promise.all([mc.lichSuDon(d.ma), d.web?.coAnh ? mc.docAnhKhach(d.ma) : null]), url = anh ? URL.createObjectURL(new Blob([anh])) : '';
+  const luc = (l: number) => new Date(l).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+  await hoiForm(`Khách làm trên Studio, đơn ${thoat(d.ma)}`, `${url ? `<div class="anh-khach-gui"><img src="${url}" alt="Ảnh khách gửi kèm"><a class="nut" href="${url}" download="${d.ma}-khach-gui.jpg">Lưu ảnh khách gửi</a></div>` : ''}${ls.map((x) => `<div class="lan-khach"><b>${x.viec === 'chot' ? 'Xác nhận demo' : 'Yêu cầu sửa'}, ${luc(x.luc)}</b><p>${thoat(x.ghiChu) || (x.coSua ? '' : 'Giữ nguyên bản Davis gửi.')}</p>${x.coSua ? '<p class="mo nho">Khách có chỉnh trực tiếp trên demo. Bấm "Mở demo" để thấy bản đã chỉnh.</p>' : ''}${x.coAnh ? '<p class="mo nho">Có gửi kèm ảnh.</p>' : ''}</div>`).join('') || '<p class="mo">Khách chưa gửi gì trên Studio.</p>'}`, ['Đóng']);
+  if (url) URL.revokeObjectURL(url);
+}
 const coHinh = (ds: Hinh[]) => ds.some((h) => !h.an);
 
 /** Hộp nhập thông tin đơn. Trả null nếu hủy. */
 async function hoiTin(tieuDe: string, nut: string, cu: Partial<mc.TinDon> & { ma?: string }, suaMa: boolean, xong: (ma: string, t: mc.TinDon) => Promise<string | void>): Promise<boolean> {
   let ma = cu.ma ?? '', t: mc.TinDon = { khach: cu.khach ?? '', sdt: cu.sdt ?? '', mauDa: cu.mauDa ?? '', ghiChu: cu.ghiChu ?? '' }, nhac = '';
+  const mau = await mc.dsMauDa().catch(() => []);
   for (;;) {
     const c = await hoiForm(tieuDe, `<div class="o2">${suaMa ? `<label class="o">Mã đơn<input type="text" id="ddma" maxlength="40" autocomplete="off" value="${thoat(ma)}"></label>` : `<div class="o">Mã đơn<b>${thoat(ma)}</b></div>`}<label class="o">Số điện thoại khách<input type="tel" id="ddsdt" maxlength="20" autocomplete="off" value="${thoat(t.sdt)}"></label></div>
-<label class="o">Tên khách<input type="text" id="ddkh" maxlength="100" autocomplete="off" value="${thoat(t.khach)}"></label><label class="o">Màu da<input type="text" id="ddda" maxlength="60" autocomplete="off" value="${thoat(t.mauDa)}"></label>
+<label class="o">Tên khách<input type="text" id="ddkh" maxlength="100" autocomplete="off" value="${thoat(t.khach)}"></label><label class="o">Màu da<input type="text" id="ddda" maxlength="60" autocomplete="off" list="dsda" value="${thoat(t.mauDa)}"></label><datalist id="dsda">${mau.map((m) => `<option value="${thoat(m.ten)}">`).join('')}</datalist>
 <label class="o">Ghi chú, yêu cầu của khách<textarea id="ddgc" rows="3" maxlength="500">${thoat(t.ghiChu)}</textarea></label>${nhac ? `<p class="canh" role="alert">${thoat(nhac)}</p>` : ''}`, [nut, 'Hủy']);
     if (c !== 0) return false;
     const v = (s: string) => $<HTMLInputElement>(s).value.trim();
     if (suaMa) ma = chuanMa(v('#ddma'));
-    t = { khach: v('#ddkh'), sdt: chuanSdt(v('#ddsdt')), mauDa: v('#ddda'), ghiChu: v('#ddgc') };
+    t = { khach: v('#ddkh'), sdt: chuanSdt(v('#ddsdt')), mauDa: timMauDa(mau, v('#ddda'))?.ten ?? v('#ddda'), ghiChu: v('#ddgc') };
     if (ma.length < 2) { nhac = 'Nhập mã đơn, gồm chữ, số và dấu gạch ngang.'; continue; }
     if (t.sdt.length < 9 || t.sdt.length > 15) { nhac = 'Số điện thoại chưa đúng. Khách sẽ dùng số này để xem demo.'; continue; }
     try { const l = await xong(ma, t); if (!l) return true; nhac = l; } catch (e) { nhac = nhacQuyen((e as Error).message); }
@@ -58,6 +76,9 @@ noiDon.luu = async () => {
       await hoi('Chưa lưu được', nay ? `Đơn ${d.ma} đã chuyển cho người khác. Bấm "Lưu bản mới" nếu muốn giữ một bản trên máy.` : `Đơn ${d.ma} đã bị xóa. Bấm "Lưu bản mới" để giữ một bản trên máy.`, ['Đóng']);
       return false;
     }
+    if (d.phan === 'demo' && nay.web?.coSua && nay.luc !== d.luc) {
+      if ((await hoi('Khách vừa chỉnh demo này', `Bản đang mở chưa có phần khách chỉnh trên Studio lúc ${ngay(nay.web.luc)}. Nên vào "Chờ chốt demo", mở lại demo rồi sửa tiếp.`, ['Hủy, tôi sẽ mở lại', 'Vẫn lưu, bỏ phần khách chỉnh'])) !== 1) return false;
+    }
     if (d.phan === 'demo' && (nay.tt === 'dachot' || nay.tt === 'dacat')) {
       if ((await hoi('Khách đã chốt demo này', 'Bản demo đang khóa để giữ đúng nội dung khách đã chốt. Muốn sửa thì chuyển đơn về "Khách cần sửa" và gửi khách xem lại.', ['Chuyển về Khách cần sửa và lưu', 'Hủy'])) !== 0) return false;
       await mc.datTrangThai(d.ma, 'cansua', toi!);
@@ -70,11 +91,18 @@ noiDon.luu = async () => {
   } catch (e) { await hoi('Chưa lưu được', `${nhacQuyen((e as Error).message)} Bản vẽ vẫn còn nguyên trên màn hình.`, ['Đóng']); return false; }
 };
 
+/** Khách đã chỉnh mà chưa ai mở ra lưu thì chưa được gửi lại, vì phần khách chỉnh sẽ mất. */
+async function sanGui(ma: string): Promise<boolean> {
+  const n = await mc.docDon(ma);
+  if (!n || n === 'khac' || !n.web?.coSua) return true;
+  await hoi('Phần khách chỉnh chưa được lưu', `Khách đã chỉnh demo đơn ${ma} trên Studio. Bấm "Mở demo", kiểm tra rồi bấm Lưu, sau đó mới đánh dấu đã gửi khách.`, ['Đã hiểu']);
+  return false;
+}
 /** Sau khi gửi ảnh cho khách hoặc xuất file cắt: đổi trạng thái đơn đang mở. */
 export async function danhDau(tt: mc.TrangThai): Promise<boolean> {
   const d = bv.don;
   if (!d || (daSua() && !(await luu()))) return false;
-  try { await mc.datTrangThai(d.ma, tt, toi!); const s = await mc.docDon(d.ma); if (s && s !== 'khac') bv.don = { ...bv.don!, luc: s.luc }; bao(`Đơn ${d.ma}: ${TT[tt]}.`); return true; } catch (e) { bao((e as Error).message); return false; }
+  try { if ((tt === 'dagui' || tt === 'thietke') && !(await sanGui(d.ma))) return false; await mc.datTrangThai(d.ma, tt, toi!); const s = await mc.docDon(d.ma); if (s && s !== 'khac') bv.don = { ...bv.don!, luc: s.luc }; bao(`Đơn ${d.ma}: ${TT[tt]}.`); return true; } catch (e) { bao((e as Error).message); return false; }
 }
 export async function sauXuat() {
   const d = bv.don;
@@ -85,6 +113,22 @@ export async function sauXuat() {
   if (n.tt !== 'dachot') return void hoi('Khách chưa chốt demo', `Đơn ${d.ma} đang ở "${TT[n.tt]}". Chờ khách chốt rồi hãy đưa file này cho xưởng cắt.`, ['Đã hiểu']);
   if ((await hoi('Đã gửi file cắt cho xưởng?', `Đơn ${d.ma} sẽ rời khu chờ chốt. Vẫn tìm lại được ở mục "Đã gửi file cắt".`, ['Đã gửi', 'Chưa'])) === 0) await danhDau('dacat');
 }
+
+// Nhắc khi khách vừa chốt hoặc yêu cầu sửa: đếm lại mỗi 2 phút lúc đang mở app.
+let canLam = -1, dangDem = false;
+export const nhanDon = () => `Chờ chốt demo${canLam > 0 ? ` <b class="so" title="Đơn khách đã chốt hoặc cần sửa">${canLam}</b>` : ''}`;
+export async function demLai() {
+  if (!toi || dangDem || document.hidden || !navigator.onLine) return;
+  dangDem = true;
+  try {
+    const n = await mc.demCanLam(toi), cu = canLam;
+    canLam = n;
+    const b = document.querySelector('#don');
+    if (b) b.innerHTML = nhanDon();
+    if (cu >= 0 && n > cu) bao(`${n - cu} đơn khách vừa chốt hoặc yêu cầu sửa. Mở "Chờ chốt demo" để xem.`);
+  } catch { /* chưa dán quy tắc hoặc mất mạng: lần sau đếm lại */ } finally { dangDem = false; }
+}
+setInterval(() => void demLai(), 120_000);
 
 export async function manDon(veLai: () => void) {
   const thangNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -110,18 +154,20 @@ export async function manDon(veLai: () => void) {
     anh = hien.map((d) => URL.createObjectURL(new Blob([d.anh])));
     nd.innerHTML = hien.length ? `<table class="nv don-bang"><thead><tr>${ql ? '<th><input type="checkbox" id="het" aria-label="Chọn tất cả đơn đang hiện"></th>' : ''}<th>Demo</th><th>Đơn</th><th>Màu da, ghi chú</th>${ql ? '<th>Người thiết kế</th>' : ''}<th>Trạng thái</th><th></th></tr></thead><tbody>${hien.map((d, i) => `<tr data-ma="${d.ma}">${ql ? `<td><input type="checkbox" data-chon aria-label="Chọn đơn ${d.ma}"></td>` : ''}
 <td><button class="anh-don" data-mo="demo" aria-label="Mở demo ${d.ma}"><img src="${anh[i]}" alt=""></button></td><td><b>${d.ma}</b><br>${thoat(d.khach || 'Không ghi tên')}<br><span class="mo">${thoat(d.sdt)}</span></td><td>${thoat(d.mauDa)}<br><span class="mo nho">${thoat(d.ghiChu)}</span></td>${ql ? `<td>${thoat(d.tenGiao)}</td>` : ''}
-<td><select data-doi class="tt-${d.tt}" aria-label="Trạng thái đơn ${d.ma}">${Object.entries(TT).map(([k, t]) => `<option value="${k}"${k === d.tt ? ' selected' : ''}>${t}</option>`).join('')}</select><br><span class="mo nho">${ngay(d.luc)}, ${thoat(d.tenSua)}</span></td>
-<td><button class="nut" data-mo="demo">Mở demo</button> <button class="nut" data-mo="cat">${d.coCat ? 'Mở file cắt' : 'Làm file cắt'}</button> <button class="nut" data-tin>Thông tin</button>${ql ? ' <button class="nut" data-xoa>Xóa</button>' : ''}</td></tr>`).join('')}</tbody></table>`
+<td><select data-doi class="tt-${d.tt}" aria-label="Trạng thái đơn ${d.ma}">${Object.entries(TT).map(([k, t]) => `<option value="${k}"${k === d.tt ? ' selected' : ''}>${t}</option>`).join('')}</select><br><span class="mo nho">${ngay(d.luc)}, ${thoat(d.tenSua)}</span>${d.web ? `<br><b class="khach-lam">${d.web.viec === 'chot' ? 'Khách tự chốt' : 'Khách gửi yêu cầu'} ${ngay(d.web.luc)}</b>` : ''}</td>
+<td><button class="nut" data-mo="demo">Mở demo</button> <button class="nut" data-mo="cat">${d.coCat ? 'Mở file cắt' : 'Làm file cắt'}</button> ${d.web ? '<button class="nut chinh" data-khach>Xem khách gửi</button> ' : ''}<button class="nut" data-tin>Thông tin</button>${ql ? ' <button class="nut" data-xoa>Xóa</button>' : ''}</td></tr>`).join('')}</tbody></table>`
       : `<div class="trong"><p>${q.length ? 'Không có đơn nào khớp.' : loc === 'dacat' ? 'Tháng này chưa có đơn nào.' : ds.length ? 'Không có đơn nào ở mục này.' : 'Chưa có đơn nào đang chờ. Mở một mẫu demo, sửa theo yêu cầu của khách, rồi bấm "Tạo đơn từ bản đang vẽ".'}</p></div>`;
     const demChon = () => { if (!ql) return; $('#chuyen').hidden = !chon.size; $('#sochon').textContent = `${chon.size} đơn đang chọn,`; $<HTMLInputElement>('#het') && ($<HTMLInputElement>('#het').checked = chon.size === hien.length); };
     nd.querySelectorAll<HTMLElement>('tr[data-ma]').forEach((r) => {
       const d = hien.find((x) => x.ma === r.dataset.ma)!, c = r.querySelector<HTMLInputElement>('[data-chon]');
       if (c) { c.checked = chon.has(d.ma); c.onchange = () => { if (c.checked) chon.add(d.ma); else chon.delete(d.ma); demChon(); }; }
       r.querySelectorAll<HTMLElement>('[data-mo]').forEach((b) => { b.onclick = () => lam(() => mo(d, b.dataset.mo as mc.PhanDon)); });
+      r.querySelector<HTMLElement>('[data-khach]')?.addEventListener('click', () => void lam(() => xemYeuCau(d)));
       r.querySelector<HTMLElement>('[data-tin]')!.onclick = () => lam(async () => { if (await hoiTin('Thông tin đơn', 'Lưu', d, false, async (ma, t) => { await mc.suaTinDon(ma, t, toi!); })) await tai(); });
       r.querySelector<HTMLSelectElement>('[data-doi]')!.onchange = (e) => lam(async () => {
         const tt = (e.target as HTMLSelectElement).value as mc.TrangThai;
         if (tt === 'dacat' && !d.coCat && (await hoi('Đơn chưa có file cắt', `Đơn ${d.ma} chưa lưu file cắt trong app. Vẫn chuyển sang "Đã gửi file cắt"?`, ['Vẫn chuyển', 'Không'])) !== 0) return ve();
+        if ((tt === 'dagui' || tt === 'thietke') && !(await sanGui(d.ma))) return ve();
         await mc.datTrangThai(d.ma, tt, toi!); await tai();
       });
       const x = r.querySelector<HTMLElement>('[data-xoa]');
@@ -139,13 +185,13 @@ export async function manDon(veLai: () => void) {
   async function mo(d: mc.Don, phan: mc.PhanDon) {
     const don = { ma: d.ma, phan, luc: d.luc };
     if (phan === 'demo' || d.coCat) {
-      if (await moCuaDon(tenBan(d, phan), await mc.taiDon(d.ma, phan), don)) { veLai(); if (phan === 'demo' && (d.tt === 'dachot' || d.tt === 'dacat')) bao('Khách đã chốt bản này. Muốn sửa thì chuyển đơn về "Khách cần sửa".'); }
+      if (await moCuaDon(tenBan(d, phan), phan === 'demo' ? (await docDemo(d)).chu : await mc.taiDon(d.ma, phan), don, phan === 'cat' || !d.web?.coSua)) { veLai(); if (phan === 'demo' && (d.tt === 'dachot' || d.tt === 'dacat')) bao('Khách đã chốt bản này. Muốn sửa thì chuyển đơn về "Khách cần sửa".'); else if (phan === 'demo' && d.web?.coSua) bao('Đang hiện bản khách đã chỉnh. Kiểm tra rồi bấm Lưu.'); }
       return;
     }
     const dangCo = coHinh(bv.hinh) && !bv.don;
     const c = await hoi('Đơn này chưa có file cắt', `File cắt là bản trải phẳng, khác hình demo. ${d.tt === 'dachot' ? '' : 'Khách chưa chốt demo, phần khắc còn có thể đổi. '}Bắt đầu từ phần khắc trong demo thì mở bản mới có sẵn tên, số, logo đúng cỡ; sau đó chép miếng cắt từ file mẫu vào.`, ['Bắt đầu từ phần khắc trong demo', ...(dangCo ? ['Dùng bản đang vẽ làm file cắt'] : []), 'Hủy']);
     if (c === 0) {
-      const svg = await mc.taiDon(d.ma, 'demo'), khac = docSvg(svg).filter((h) => !h.an && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu)).map((h) => ({ ...h, khoa: undefined, dien: undefined }));
+      const khac = (await docDemo(d)).hinh.filter((h) => !h.an && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu)).map((h) => ({ ...h, khoa: undefined, dien: undefined }));
       if (!khac.length) return loi('Bản demo chưa có phần khắc nào (chữ, hoặc hình màu xanh lá).');
       if (await moCuaDon(tenBan(d, 'cat'), ghiSvg(khac, docGiong('<svg/>')), don, false)) { veLai(); bao(`Có ${khac.length} hình khắc từ demo. Mở file mẫu ở tab mới, chép miếng cắt rồi dán vào đây.`); }
     } else if (dangCo && c === 1) {
@@ -162,7 +208,7 @@ export async function manDon(veLai: () => void) {
     try {
       const [moi, nv1] = await Promise.all([mc.dsDon(toi!, th), toi!.quanLy && !nv.length ? mc.dsNhanVien(toi!) : nv]);
       if (l !== luot || !nd.isConnected) return;
-      ds = moi; nv = nv1; loi('');
+      ds = moi; nv = nv1; loi(''); void demLai();
       if (nguoi && $<HTMLSelectElement>('#cho').options.length === 0) {
         nguoi.insertAdjacentHTML('beforeend', nv.map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}${n.mo ? '' : ' (đã khóa)'}</option>`).join(''));
         $('#cho').innerHTML = nv.filter((n) => n.mo).map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}</option>`).join('');

@@ -1,4 +1,4 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Davis Studio — Tự thiết kế khắc laser</title><meta name="description" content="Tìm hiểu khắc laser lên da, xem nét khắc thật trên từng màu da và tự thiết kế mẫu khắc cho sản phẩm Davis."><meta property="og:title" content="Davis Studio — Tự thiết kế khắc laser"><meta property="og:description" content="Xem nét khắc trên từng màu da và tự thiết kế mẫu khắc của riêng bạn."><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#141618"><meta property="og:type" content="website"><meta property="og:url" content="https://davis-studio.vercel.app/"><meta property="og:image" content="https://davis-studio.vercel.app/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><script src="firebase-config.js"></script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:wght@600&display=swap"><style id="app-css">:root{
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Davis Studio — Khắc laser lên da</title><meta name="description" content="Tìm hiểu khắc laser lên da, xem nét khắc thật trên từng màu da và duyệt demo đơn hàng Davis của bạn."><meta property="og:title" content="Davis Studio — Khắc laser lên da"><meta property="og:description" content="Xem nét khắc thật trên từng màu da và duyệt demo đơn hàng của bạn."><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#141618"><meta property="og:type" content="website"><meta property="og:url" content="https://davis-studio.vercel.app/"><meta property="og:image" content="https://davis-studio.vercel.app/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><script src="firebase-config.js"></script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:wght@600&display=swap"><style id="app-css">:root{
   color-scheme:dark;
   --bg:#141618;--panel:#1b1e21;--panel-2:#23272b;--panel-3:#2b3035;
   --line:#2e3338;--line-2:#3d444a;
@@ -229,6 +229,12 @@ body:not([data-view="design"]) .d-only{display:none!important}
 .hero .acts{margin-top:26px}
 .hero-media{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--mat);aspect-ratio:4/3;box-shadow:0 24px 60px rgba(0,0,0,.35)}
 .hero-media img,.hero-media canvas,.hero-media iframe{width:100%;height:100%;display:block;object-fit:cover;border:0}
+.hero-media.vid{aspect-ratio:16/9}
+.note-img{display:block;width:100%;padding:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--panel-2);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.note-img:hover{border-color:var(--line-2)}
+.note-img img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.sim1{width:min(420px,100%);height:auto;border-radius:10px}
+.nav button[hidden]{display:none}
 .blk{padding:40px 0;border-top:1px solid var(--line)}
 .blk-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap}
 .blk-h p{color:var(--muted);max-width:62ch;margin-top:8px}
@@ -396,11 +402,12 @@ body:not([data-view="design"]) .d-only{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><div id="root"></div><template id="shell-src"><header class="top">
-  <div class="brand"><img class="logo" src="logo-davis.png" alt="Davis" width="71" height="34"><span id="brandSub">Thiết kế khắc laser theo ý bạn</span></div>
+  <div class="brand"><img class="logo" src="logo-davis.png" alt="Davis" width="71" height="34"><span id="brandSub">Khắc laser theo ý bạn</span></div>
   <nav class="nav" id="nav" aria-label="Các mục">
     <button data-view="intro">Khắc laser là gì</button>
     <button data-view="gallery">Bộ sưu tập</button>
-    <button data-view="design">Tự thiết kế</button>
+    <button data-view="demo">Xem demo</button>
+    <button data-view="design" hidden>Tự thiết kế</button>
   </nav>
   <div class="sp"></div>
   <button class="ibtn d-only" id="btnUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled></button>
@@ -410,6 +417,7 @@ body:not([data-view="design"]) .d-only{display:none!important}
 </header>
 <main class="page" id="vIntro" hidden></main>
 <main class="page" id="vGallery" hidden></main>
+<main class="page" id="vDemo" hidden></main>
 <main class="work" id="vDesign">
   <section class="picker" id="picker" aria-label="Chọn mẫu và màu da"></section>
   <section class="stagewrap">
@@ -682,7 +690,7 @@ function defaultIntro(){
   return{
    title:'Khắc laser lên da — dấu ấn riêng, bền theo năm tháng',
    lead:'Tia laser làm sẫm một lớp rất mỏng trên bề mặt da theo đúng nét thiết kế, để lại vết khắc sắc nét và vĩnh viễn. Không dùng mực, không bong tróc — tên, chữ ký hay logo của bạn trở thành một phần của chính sản phẩm.',
-   img:'',video:'',
+   img:'',video:'',colorImg:'',
    highlights:[
     {t:'Bền vĩnh viễn',d:'Nét khắc nằm trong chính bề mặt da nên không phai, không bong như in hay dán. Da càng dùng lâu càng lên màu, nét khắc càng có chiều sâu.'},
     {t:'Sắc nét đến từng chi tiết',d:'Chữ nhỏ, chữ ký tay, logo nhiều nét hay hoạ tiết đều khắc được, đúng vị trí và kích thước bạn chọn.'},
@@ -691,20 +699,20 @@ function defaultIntro(){
    ],
    steps:[
     {t:'Chọn sản phẩm và màu da',d:'Xem Bộ sưu tập để biết nét khắc lên từng màu da trông thế nào, rồi chọn mẫu bạn thích.'},
-    {t:'Tự thiết kế',d:'Thêm chữ, chọn font, tải logo hoặc chọn hoạ tiết có sẵn, kéo thả tới vị trí bạn muốn — xem trước ngay trên sản phẩm.'},
-    {t:'Gửi thiết kế cho Davis',d:'Xuất ảnh thiết kế kèm phiếu thông tin, gửi qua Zalo hoặc Messenger chỉ với một chạm.'},
-    {t:'Davis duyệt và khắc',d:'Davis kiểm tra, căn chỉnh kỹ thuật và xác nhận lại với bạn trước khi khắc và hoàn thiện sản phẩm.'}
+    {t:'Gửi ý tưởng cho Davis',d:'Cho Davis biết tên, chữ ký, logo hoặc hình bạn muốn khắc khi đặt hàng. Ảnh hoặc logo càng rõ thì nét khắc càng đẹp.'},
+    {t:'Xem và chỉnh demo',d:'Davis dựng demo theo yêu cầu. Bạn vào mục Xem demo, nhập số điện thoại và mã đơn để xem, chỉnh nếu cần rồi xác nhận.'},
+    {t:'Davis khắc và hoàn thiện',d:'Chỉ khi bạn đã xác nhận demo, Davis mới khắc, may hoàn thiện và gửi sản phẩm cho bạn.'}
    ],
    galTitle:'Nét khắc trên từng màu da',
    galLead:'Ảnh thật các sản phẩm Davis đã khắc laser. Chọn một màu da để xem album ảnh khắc trên màu đó.',
    colorTitle:'Mỗi màu da cho một nét khắc khác nhau',
-   colorNote:'Laser làm sẫm bề mặt da, nên da sáng màu (be, nâu bò, cognac) cho nét khắc nâu đậm, tương phản rõ. Da tối màu (đen, xanh navy, đỏ đô) cho nét khắc trầm, kín đáo và sang trọng hơn.\nHình bên cạnh là mô phỏng — màu nét khắc thực tế còn tuỳ loại da. Xem ảnh thật ở mục Bộ sưu tập.',
+   colorNote:'Laser làm sẫm bề mặt da, nên da sáng màu (be, nâu bò, cognac) cho nét khắc nâu đậm, tương phản rõ. Da tối màu (đen, xanh navy, đỏ đô) cho nét khắc trầm, kín đáo và sang trọng hơn.\nMàu nét khắc thực tế còn tuỳ loại da. Xem ảnh thật từng màu ở mục Bộ sưu tập.',
    faq:[
     {q:'Khắc laser có bị phai hay bong không?',a:'Không. Nét khắc là phần bề mặt da đã được laser làm sẫm màu, nên không phai và không bong như in hay dán decal.'},
     {q:'Khắc có làm hỏng da không?',a:'Laser chỉ tác động lên lớp bề mặt rất mỏng theo đúng nét thiết kế, không làm thủng hay ảnh hưởng tới công năng của sản phẩm.'},
     {q:'Tôi có thể khắc logo hoặc ảnh riêng không?',a:'Được. Logo nét rõ, nền trắng hoặc trong suốt cho kết quả đẹp nhất. Ảnh chụp sẽ được chuyển thành nét khắc, Davis sẽ gửi bản duyệt trước khi khắc.'},
-    {q:'Thiết kế trên app có giống sản phẩm thật không?',a:'Ảnh trên app là bản mô phỏng để bạn hình dung bố cục. Davis sẽ căn chỉnh kỹ thuật và xác nhận lại với bạn trước khi khắc thật.'},
-    {q:'Sau khi gửi thiết kế thì bao lâu nhận được hàng?',a:'Davis sẽ báo thời gian hoàn thiện và giao hàng cụ thể khi xác nhận thiết kế với bạn.'}
+    {q:'Demo có giống sản phẩm thật không?',a:'Demo thể hiện đúng nội dung, vị trí và tỉ lệ phần khắc trên sản phẩm. Màu da và màu nét khắc thật có thể chênh một chút so với màn hình.'},
+    {q:'Xác nhận demo rồi có đổi được không?',a:'Sau khi bạn xác nhận, Davis bắt đầu cắt và khắc nên không đổi được nữa. Bạn nhớ kiểm tra kĩ tên, số và vị trí trước khi bấm xác nhận.'}
    ]
   };
 }
@@ -1334,26 +1342,30 @@ function bindInspector(){
   });
 }
 
-/* ===== Ba khu vực: Giới thiệu · Bộ sưu tập · Tự thiết kế ===== */
+/* ===== Các khu vực: Giới thiệu · Bộ sưu tập · Xem demo (· Tự thiết kế) ===== */
+/* Tự thiết kế đang tạm ẩn với khách. Đổi thành true để mở lại; trang quản trị vẫn dùng để thử mẫu. */
+const TU_THIET_KE=false;
+const coTuThietKe=()=>TU_THIET_KE||MODE==='admin';
 let VIEW='intro';
-const VIEW_HASH={intro:'gioi-thieu',gallery:'bo-suu-tap',design:'thiet-ke'};
+const VIEW_HASH={intro:'gioi-thieu',gallery:'bo-suu-tap',demo:'xem-demo',design:'thiet-ke'};
 const GAL={leather:'all',product:'all'};
 function viewFromHash(){
   const h=(location.hash||'').slice(1);
-  for(const k in VIEW_HASH)if(VIEW_HASH[k]===h)return k;
-  return h==='admin'?'design':'intro';
+  for(const k in VIEW_HASH)if(VIEW_HASH[k]===h&&(k!=='design'||coTuThietKe()))return k;
+  return h==='admin'&&coTuThietKe()?'design':'intro';
 }
 function showView(v,noHash){
-  if(!VIEW_HASH[v])v='intro';
+  if(!VIEW_HASH[v]||(v==='design'&&!coTuThietKe()))v='intro';
   VIEW=v;document.body.dataset.view=v;
-  $('#vIntro').hidden=v!=='intro';$('#vGallery').hidden=v!=='gallery';$('#vDesign').hidden=v!=='design';
+  $('#vIntro').hidden=v!=='intro';$('#vGallery').hidden=v!=='gallery';$('#vDemo').hidden=v!=='demo';$('#vDesign').hidden=v!=='design';
+  $('#nav [data-view=design]').hidden=!coTuThietKe();
   $$('#nav [data-view]').forEach(b=>{const on=b.dataset.view===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   renderPages();
   if(v==='design'){fit();requestRender();}
   if(!noHash){try{history.replaceState(null,'','#'+VIEW_HASH[v]);}catch(e){}}
   try{window.scrollTo(0,0);}catch(e){}
 }
-function renderPages(){if(VIEW==='intro')renderIntro();else if(VIEW==='gallery')renderGallery();}
+function renderPages(){if(VIEW==='intro')renderIntro();else if(VIEW==='gallery')renderGallery();else if(VIEW==='demo')renderDemo();}
 function goDesign(lid,pid){
   if(pid&&pid!==S.pid&&visibleProducts().some(p=>p.id===pid))setProduct(pid);
   const p=prod();
@@ -1408,24 +1420,48 @@ function ytEmbed(u){
   return'';
 }
 
+/* --- Trang "Xem demo": phần xem, sửa, xác nhận nằm ở /xem-demo/xem.js, chỉ tải khi khách mở mục này --- */
+let demoMod=null;
+async function renderDemo(){
+  const box=$('#vDemo');if(!box||box.dataset.mo)return;
+  box.dataset.mo='1';box.innerHTML='<div class="pg-in"><p class="muted" style="padding:44px 0">Đang tải…</p></div>';
+  try{
+    demoMod=demoMod||await import('/xem-demo/xem.js');
+    demoMod.moXemDemo(box,{leathers:S.data.leathers,contact:S.data.contact});
+  }catch(e){
+    delete box.dataset.mo;
+    box.innerHTML='<div class="pg-in"><div class="empty" style="margin-top:44px"><p>Chưa tải được trang xem demo. Kiểm tra mạng rồi thử lại.</p><button class="btn pri" id="demoLai">Thử lại</button></div></div>';
+    $('#demoLai').addEventListener('click',()=>renderDemo());
+  }
+}
+/* Nút nhắn Davis: chỉ hiện khi quản trị đã điền Zalo hoặc Messenger ở mục Liên hệ. */
+function nutNhan(chu){
+  const c=S.data.contact||{};let u=String(c.zalo||'').trim();
+  if(u&&!/^https?:/i.test(u))u='https://zalo.me/'+u.replace(/\D/g,'');
+  if(!u){u=String(c.messenger||'').trim();if(u&&!/^https?:/i.test(u))u='https://m.me/'+encodeURIComponent(u.replace(/^@/,''));}
+  return u?'<a class="btn pri" href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(chu)+'</a>':'';
+}
+
 /* --- Trang "Khắc laser là gì" --- */
 function renderIntro(){
   const I=S.data.intro,box=$('#vIntro');if(!box)return;
   const yt=ytEmbed(I.video),hl=heroLeather();
+  // Chưa chọn ảnh riêng thì lấy ảnh đầu tiên của Bộ sưu tập.
+  const anhMau=I.colorImg||((S.data.gallery||[])[0]||{}).img||'';
   const media=yt?'<iframe src="'+esc(yt)+'" title="Video khắc laser" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>'
     :I.img?'<img src="'+esc(I.img)+'" alt="Sản phẩm da khắc laser">'
     :hl?'<canvas data-sim="'+esc(hl.id)+'" width="960" height="720" aria-label="Mô phỏng nét khắc laser"></canvas>':'';
   const items=(a,f)=>a.filter(x=>(x.t||x.q||'').trim()).map(f).join('');
   box.innerHTML='<div class="pg-in">'+
    '<section class="hero"><div><span class="eyebrow">Khắc laser · '+esc(S.data.brand||'Davis')+'</span><h1>'+esc(I.title)+'</h1><p class="lead">'+esc(I.lead)+'</p>'+
-     '<div class="acts"><button class="btn pri" data-go="design">'+icon('text',16)+'Bắt đầu thiết kế</button><button class="btn" data-go="gallery">Xem bộ sưu tập</button></div></div>'+
-     '<div class="hero-media">'+media+'</div></section>'+
+     '<div class="acts"><button class="btn pri" data-go="gallery">Xem bộ sưu tập</button><button class="btn" data-go="demo">Xem demo đơn của bạn</button></div></div>'+
+     '<div class="hero-media'+(yt?' vid':'')+'">'+media+'</div></section>'+
    (I.highlights.length?'<section class="blk"><div class="blk-h"><h2>Vì sao chọn khắc laser</h2></div><div class="feat">'+items(I.highlights,x=>'<div><b>'+esc(x.t)+'</b><p>'+esc(x.d)+'</p></div>')+'</div></section>':'')+
    (I.steps.length?'<section class="blk"><div class="blk-h"><h2>Đặt khắc như thế nào</h2></div><ol class="steps">'+items(I.steps,x=>'<li><b>'+esc(x.t)+'</b><p>'+esc(x.d)+'</p></li>')+'</ol></section>':'')+
    '<section class="blk note"><div class="txt"><h2>'+esc(I.colorTitle)+'</h2><p>'+esc(I.colorNote)+'</p><button class="btn" data-go="gallery">Xem ảnh thật theo màu da'+icon('arrow',16)+'</button></div>'+
-     '<div class="sim s4">'+simPicks(4).map(l=>simCard(l)).join('')+'</div></section>'+
+     (anhMau?'<button class="note-img" data-go="gallery" aria-label="Xem bộ sưu tập"><img src="'+esc(anhMau)+'" alt="Sản phẩm da Davis đã khắc laser" loading="lazy"></button>':'<div class="sim s4">'+simPicks(4).map(l=>simCard(l)).join('')+'</div>')+'</section>'+
    (I.faq.length?'<section class="blk"><div class="blk-h"><h2>Câu hỏi thường gặp</h2></div><div class="faq">'+items(I.faq,x=>'<details><summary>'+esc(x.q)+'</summary><p>'+esc(x.a)+'</p></details>')+'</div></section>':'')+
-   '<div class="cta-band"><div><h3>Sẵn sàng tạo thiết kế của riêng bạn?</h3><p class="muted">Thiết kế ngay trên trình duyệt, xem trước trên sản phẩm và gửi cho Davis chỉ với một chạm.</p></div><button class="btn pri" data-go="design">Bắt đầu thiết kế'+icon('arrow',16)+'</button></div>'+
+   '<div class="cta-band"><div><h3>Xem những sản phẩm Davis đã khắc</h3><p class="muted">Tên, chữ ký, logo, hình vẽ trên từng màu da thật. Xem để chọn kiểu khắc và màu da hợp với bạn.</p></div><button class="btn pri" data-go="gallery">Xem bộ sưu tập'+icon('arrow',16)+'</button></div>'+
    '</div>';
   hydrateSims(box);
 }
@@ -1448,7 +1484,7 @@ function renderGallery(){
     '<div class="ltiles" role="group" aria-label="Chọn màu da"><button class="ltile'+(GAL.leather==='all'?' on':'')+'" data-gl="all" aria-pressed="'+(GAL.leather==='all')+'"><i class="all"></i><b>Tất cả</b><small>'+items.length+' ảnh</small></button>'+
     L.map(l=>{const n=cnt(l.id);return '<button class="ltile'+(GAL.leather===l.id?' on':'')+(n?'':' empty0')+'" data-gl="'+esc(l.id)+'" aria-pressed="'+(GAL.leather===l.id)+'"><i style="'+esc(swatchBg(l))+'"></i><b>'+esc(l.name)+'</b><small>'+n+' ảnh</small></button>';}).join('')+'</div>'+
     '<div class="alb-h" id="albH"><h2>'+(cl?'<i style="'+esc(swatchBg(cl))+'"></i>Da '+esc(cl.name):'Tất cả ảnh')+'</h2><span class="muted">'+shown.length+' ảnh</span><span class="sp"></span>'+
-    (cl?'<button class="btn pri sm" data-design-leather="'+esc(cl.id)+'">'+icon('text',16)+'Thiết kế trên da này</button>':'')+'</div>'+
+    (cl&&coTuThietKe()?'<button class="btn pri sm" data-design-leather="'+esc(cl.id)+'">'+icon('text',16)+'Thiết kế trên da này</button>':'')+'</div>'+
     (prods.length>1?'<div class="chips" role="group" aria-label="Lọc theo sản phẩm"><button class="chip noi'+(GAL.product==='all'?' on':'')+'" data-gp="all">Mọi sản phẩm</button>'+
       prods.map(p=>'<button class="chip noi'+(GAL.product===p.id?' on':'')+'" data-gp="'+esc(p.id)+'">'+esc(p.code)+' · '+esc(p.name)+'</button>').join('')+'</div>':'');
   if(shown.length){
@@ -1459,11 +1495,11 @@ function renderGallery(){
         ((g.caption||meta)?'<div class="gm">'+(g.caption?'<b>'+esc(g.caption)+'</b>':'')+meta+'</div>':'')+'</button>';
     }).join('')+'</div>';
   }else{
-    h+='<div class="empty">'+(items.length&&cl?'<p>Chưa có ảnh thật cho da <b>'+esc(cl.name)+'</b>. Bạn vẫn có thể thử thiết kế ngay trên màu này.</p><button class="btn pri" data-design-leather="'+esc(cl.id)+'">Thiết kế trên da '+esc(cl.name)+'</button>'
+    h+='<div class="empty">'+(items.length&&cl?'<p>Chưa có ảnh thật cho da <b>'+esc(cl.name)+'</b>. Hình dưới là mô phỏng nét khắc trên màu này.</p><canvas class="sim1" data-sim="'+esc(cl.id)+'" width="600" height="360" aria-label="Mô phỏng nét khắc trên da '+esc(cl.name)+'"></canvas><button class="btn" data-gl="all">Xem tất cả ảnh</button>'
       :items.length?'<p>Chưa có ảnh phù hợp với bộ lọc này.</p><button class="btn" data-gl="all">Xem tất cả</button>'
       :'<p>Ảnh thật đang được cập nhật.</p>')+'</div>';
   }
-  h+='<div class="cta-band"><div><h3>Đã chọn được màu da ưng ý?</h3><p class="muted">Chuyển sang mục Tự thiết kế để đặt chữ, logo lên sản phẩm và xem trước ngay.</p></div><button class="btn pri" data-design-leather="'+esc(cl?cl.id:'')+'">Bắt đầu thiết kế'+icon('arrow',16)+'</button></div></div>';
+  h+='<div class="cta-band"><div><h3>Bạn đang đặt khắc tại Davis?</h3><p class="muted">Vào mục Xem demo để xem, chỉnh và xác nhận bản demo của đơn hàng.</p></div><div class="acts" style="margin:0">'+nutNhan('Nhắn Davis đặt khắc')+'<button class="btn'+(nutNhan('x')?'':' pri')+'" data-go="demo">Xem demo'+icon('arrow',16)+'</button></div></div></div>';
   box.innerHTML=h;
   hydrateSims(box);
 }
@@ -1481,8 +1517,8 @@ function openLightbox(id){
     $('#lbSide',bg).innerHTML=(g.caption?'<p class="cap">'+esc(g.caption)+'</p>':'')+
       '<div class="meta">'+(l?'<span><i class="dot" style="'+esc(swatchBg(l))+';width:18px;height:18px"></i>Màu da: <b style="color:var(--text)">'+esc(l.name)+'</b></span>':'')+
       (p?'<span>Sản phẩm: <b style="color:var(--text)">'+esc(p.code)+' · '+esc(p.name)+'</b></span>':'')+'</div>'+
-      '<button class="btn pri" data-lbgo>'+icon('text',16)+(l?'Thiết kế trên da '+esc(l.name):'Thiết kế mẫu tương tự')+'</button>'+
-      '<p class="tip">Bạn sẽ được chuyển sang mục Tự thiết kế'+(l?' với đúng màu da này':'')+(p&&visibleProducts().some(x=>x.id===p.id)?' và mẫu '+esc(p.name):'')+'.</p>';
+      (!coTuThietKe()?nutNhan('Nhắn Davis khắc mẫu tương tự'):'<button class="btn pri" data-lbgo>'+icon('text',16)+(l?'Thiết kế trên da '+esc(l.name):'Thiết kế mẫu tương tự')+'</button>'+
+      '<p class="tip">Bạn sẽ được chuyển sang mục Tự thiết kế'+(l?' với đúng màu da này':'')+(p&&visibleProducts().some(x=>x.id===p.id)?' và mẫu '+esc(p.name):'')+'.</p>');
   };
   const step=d=>{i=(i+d+list.length)%list.length;show();};
   if(multi){$('#lbP',bg).addEventListener('click',()=>step(-1));$('#lbN',bg).addEventListener('click',()=>step(1));}
@@ -1924,8 +1960,8 @@ function admIntro(){
   return '<div class="card"><h4>Phần mở đầu</h4><div class="grid2">'+
     '<label class="fld w1"><span>Tiêu đề lớn</span><input type="text" data-ai="title" value="'+esc(I.title)+'"></label>'+
     '<label class="fld w1"><span>Đoạn giới thiệu</span><textarea data-ai="lead" rows="3">'+esc(I.lead)+'</textarea></label>'+
-    '<label class="fld w1"><span>Link video YouTube (không bắt buộc)</span><input type="url" data-ai="video" value="'+esc(I.video)+'" placeholder="https://www.youtube.com/watch?v=…"></label>'+
-    '<div class="fld"><span>Ảnh bìa (không bắt buộc)</span><div class="row">'+(I.img?'<img class="hero-thumb" src="'+esc(I.img)+'" alt="">':'')+
+    '<label class="fld w1"><span>Link video YouTube (hiện ở khung lớn đầu trang)</span><input type="url" data-ai="video" value="'+esc(I.video)+'" placeholder="https://www.youtube.com/watch?v=…"></label>'+
+    '<div class="fld"><span>Ảnh bìa (dùng khi chưa có video)</span><div class="row">'+(I.img?'<img class="hero-thumb" src="'+esc(I.img)+'" alt="">':'')+
       '<label class="btn sm" style="cursor:pointer"><input type="file" accept="image/*" hidden data-introimg>'+icon('image',14)+(I.img?'Đổi ảnh…':'Chọn ảnh…')+'</label>'+
       (I.img?'<button class="btn sm dng" data-adm="delIntroImg">Bỏ ảnh</button>':'')+'</div></div></div>'+
     '<p class="tip">Khung bên phải phần mở đầu ưu tiên: video YouTube → ảnh bìa → hình mô phỏng tự tạo từ màu da. Một video ngắn quay cảnh máy đang khắc thường giúp khách hiểu nhanh nhất.</p></div>'+
@@ -1933,7 +1969,10 @@ function admIntro(){
    list('steps','Các bước đặt khắc','t','d','Tên bước','Mô tả bước','Thêm bước')+
    '<div class="card"><h4>Phần màu da</h4><label class="fld"><span>Tiêu đề</span><input type="text" data-ai="colorTitle" value="'+esc(I.colorTitle)+'"></label>'+
     '<label class="fld"><span>Nội dung (xuống dòng để tách đoạn)</span><textarea data-ai="colorNote" rows="4">'+esc(I.colorNote)+'</textarea></label>'+
-    '<p class="tip">Bên cạnh phần này, trang tự hiện mô phỏng nét khắc trên 4 màu da từ sáng tới tối trong bảng màu của bạn.</p></div>'+
+    '<div class="fld"><span>Ảnh sản phẩm đã khắc, hiện bên cạnh</span><div class="row">'+(I.colorImg?'<img class="hero-thumb" src="'+esc(I.colorImg)+'" alt="">':'')+
+      '<label class="btn sm" style="cursor:pointer"><input type="file" accept="image/*" hidden data-introimg="colorImg">'+icon('image',14)+(I.colorImg?'Đổi ảnh…':'Chọn ảnh…')+'</label>'+
+      (I.colorImg?'<button class="btn sm dng" data-adm="delColorImg">Bỏ ảnh</button>':'')+'</div></div>'+
+    '<p class="tip">Nên dùng ảnh ngang tỉ lệ 4:3. Chưa chọn ảnh thì trang lấy ảnh đầu tiên của Bộ sưu tập.</p></div>'+
    list('faq','Câu hỏi thường gặp','q','a','Câu hỏi','Trả lời','Thêm câu hỏi')+
    '<div class="acts"><button class="btn" data-adm="resetIntro">Khôi phục nội dung mẫu ban đầu</button></div>';
 }
@@ -2034,7 +2073,7 @@ async function admChange(e){
   if(t.dataset.introimg!==undefined&&t.files&&t.files[0]){
     const f=t.files[0];t.value='';
     let im;try{im=await loadFileImage(f);}catch(e){toast('Không đọc được ảnh này.');return;}
-    W.intro.img=encodeImg(downscale(im,1600),false);markDirty();renderAdmBody();return;
+    W.intro[t.dataset.introimg||'img']=encodeImg(downscale(im,1600),false);markDirty();renderAdmBody();return;
   }
   if(t.dataset.addmotif!==undefined&&t.files&&t.files.length){
     const files=Array.from(t.files);t.value='';
@@ -2091,7 +2130,8 @@ function admClick(e){
   if(a==='addIntroItem'){const k=b.dataset.k;W.intro[k].push(k==='faq'?{q:'',a:''}:{t:'',d:''});markDirty();renderAdmBody();return;}
   if(a==='delIntroItem'){W.intro[b.dataset.k].splice(i,1);markDirty();renderAdmBody();return;}
   if(a==='delIntroImg'){if(FB.active&&W.intro.img&&W.intro.img.indexOf('data:')!==0)AD.toDelete.push('intro/hero');W.intro.img='';markDirty();renderAdmBody();return;}
-  if(a==='resetIntro'){const keep=W.intro.img;W.intro=defaultIntro();W.intro.img=keep;markDirty();renderAdmBody();toast('Đã khôi phục nội dung mẫu (ảnh bìa giữ nguyên).');return;}
+  if(a==='delColorImg'){if(FB.active&&W.intro.colorImg&&W.intro.colorImg.indexOf('data:')!==0)AD.toDelete.push('intro/mau-da');W.intro.colorImg='';markDirty();renderAdmBody();return;}
+  if(a==='resetIntro'){const keep=W.intro;W.intro=defaultIntro();W.intro.img=keep.img;W.intro.colorImg=keep.colorImg;W.intro.video=keep.video;markDirty();renderAdmBody();toast('Đã khôi phục nội dung mẫu (ảnh và video giữ nguyên).');return;}
   if(a==='delMotif'){
     if(FB.active){const m=W.motifs[i];if(m)AD.toDelete.push('motifs/'+m.id);}
     W.motifs.splice(i,1);markDirty();renderAdmBody();return;}
@@ -2140,6 +2180,7 @@ async function saveToServer(){
       if(g.img&&g.img.indexOf('data:')===0){g.img=await fbUploadDataUrl(g.img,'gallery/'+g.id);upl.add('gallery/'+g.id);}
     }
     if(W.intro&&W.intro.img&&W.intro.img.indexOf('data:')===0){W.intro.img=await fbUploadDataUrl(W.intro.img,'intro/hero');upl.add('intro/hero');}
+    if(W.intro&&W.intro.colorImg&&W.intro.colorImg.indexOf('data:')===0){W.intro.colorImg=await fbUploadDataUrl(W.intro.colorImg,'intro/mau-da');upl.add('intro/mau-da');}
     W.products.forEach(p=>p.sides.forEach(s=>upl.add('products/'+p.id+'/'+s.id)));
     (W.motifs||[]).forEach(m=>upl.add('motifs/'+m.id));
     for(const path of AD.toDelete||[]){if(!upl.has(path))await fbDeletePath(path);}
@@ -2223,6 +2264,21 @@ async function idbSet(k,v){try{const db=await idb();return await new Promise(res
 function saveLocal(){S.data.savedAt=Date.now();idbSet('data',clone(S.data));}
 
 /* ===== Chuẩn hoá dữ liệu ===== */
+/* Câu mẫu cũ nói về mục Tự thiết kế: đã lưu trên máy chủ thì đổi sang câu mới. Câu anh tự viết giữ nguyên. */
+const CAU_CU=[
+  ['Tự thiết kế','Gửi ý tưởng cho Davis'],
+  ['Thêm chữ, chọn font, tải logo hoặc chọn hoạ tiết có sẵn, kéo thả tới vị trí bạn muốn — xem trước ngay trên sản phẩm.','Cho Davis biết tên, chữ ký, logo hoặc hình bạn muốn khắc khi đặt hàng. Ảnh hoặc logo càng rõ thì nét khắc càng đẹp.'],
+  ['Gửi thiết kế cho Davis','Xem và chỉnh demo'],
+  ['Xuất ảnh thiết kế kèm phiếu thông tin, gửi qua Zalo hoặc Messenger chỉ với một chạm.','Davis dựng demo theo yêu cầu. Bạn vào mục Xem demo, nhập số điện thoại và mã đơn để xem, chỉnh nếu cần rồi xác nhận.'],
+  ['Davis duyệt và khắc','Davis khắc và hoàn thiện'],
+  ['Davis kiểm tra, căn chỉnh kỹ thuật và xác nhận lại với bạn trước khi khắc và hoàn thiện sản phẩm.','Chỉ khi bạn đã xác nhận demo, Davis mới khắc, may hoàn thiện và gửi sản phẩm cho bạn.'],
+  ['\nHình bên cạnh là mô phỏng — màu nét khắc thực tế còn tuỳ loại da. Xem ảnh thật ở mục Bộ sưu tập.','\nMàu nét khắc thực tế còn tuỳ loại da. Xem ảnh thật từng màu ở mục Bộ sưu tập.'],
+  ['Thiết kế trên app có giống sản phẩm thật không?','Demo có giống sản phẩm thật không?'],
+  ['Ảnh trên app là bản mô phỏng để bạn hình dung bố cục. Davis sẽ căn chỉnh kỹ thuật và xác nhận lại với bạn trước khi khắc thật.','Demo thể hiện đúng nội dung, vị trí và tỉ lệ phần khắc trên sản phẩm. Màu da và màu nét khắc thật có thể chênh một chút so với màn hình.'],
+  ['Sau khi gửi thiết kế thì bao lâu nhận được hàng?','Xác nhận demo rồi có đổi được không?'],
+  ['Davis sẽ báo thời gian hoàn thiện và giao hàng cụ thể khi xác nhận thiết kế với bạn.','Sau khi bạn xác nhận, Davis bắt đầu cắt và khắc nên không đổi được nữa. Bạn nhớ kiểm tra kĩ tên, số và vị trí trước khi bấm xác nhận.']
+];
+const doiCau=x=>{const h=CAU_CU.find(c=>c[0]===x);return h?h[1]:x;};
 function normalizeData(d){
   d.contact=Object.assign({zalo:'',messenger:'',web:'davis.vn'},d.contact||{});
   d.brand=d.brand||'Davis';d.msg=d.msg||'';d.adminPass=d.adminPass||'';
@@ -2234,8 +2290,10 @@ function normalizeData(d){
   if(!d.intro||typeof d.intro!=='object')d.intro=di;
   else{
     ['title','lead','colorTitle','colorNote','galTitle','galLead'].forEach(k=>{if(typeof d.intro[k]!=='string')d.intro[k]=di[k];});
-    ['img','video'].forEach(k=>{if(typeof d.intro[k]!=='string')d.intro[k]='';});
+    ['img','video','colorImg'].forEach(k=>{if(typeof d.intro[k]!=='string')d.intro[k]='';});
     ['highlights','steps','faq'].forEach(k=>{if(!Array.isArray(d.intro[k]))d.intro[k]=di[k];});
+    d.intro.colorNote=CAU_CU.reduce((x,c)=>c[0].startsWith('\n')?x.replace(c[0],c[1]):x,d.intro.colorNote);
+    ['steps','faq'].forEach(k=>d.intro[k].forEach(x=>{for(const f of['t','d','q','a'])if(typeof x[f]==='string')x[f]=doiCau(x[f]);}));
   }
   d.gallery=(Array.isArray(d.gallery)?d.gallery:[]).filter(g=>g&&g.img);
   d.gallery.forEach(g=>{if(!g.id)g.id='g'+uid();g.caption=g.caption||'';g.product=g.product||'';g.leather=g.leather||'';});

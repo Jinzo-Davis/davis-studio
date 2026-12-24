@@ -78,7 +78,7 @@ service cloud.firestore {
     match /dsDon/{ma} {
       function cua(d) { return laQuanLy() || (laNhanVien() && d.giao == request.auth.uid); }
       function hopLe(d) {
-        return d.keys().hasOnly(['khach', 'sdt', 'mauDa', 'ghiChu', 'giao', 'tenGiao', 'tao', 'tenTao', 'taoLuc', 'tt', 'thang', 'coCat', 'anh', 'sua', 'tenSua', 'luc'])
+        return d.keys().hasOnly(['khach', 'sdt', 'mauDa', 'ghiChu', 'giao', 'tenGiao', 'tao', 'tenTao', 'taoLuc', 'tt', 'thang', 'coCat', 'anh', 'sua', 'tenSua', 'luc', 'web'])
           && d.khach is string && d.khach.size() <= 100
           && d.sdt is string && d.sdt.matches('[0-9]{9,15}')
           && d.mauDa is string && d.mauDa.size() <= 60
@@ -98,10 +98,12 @@ service cloud.firestore {
       allow create: if ma.matches('[A-Z0-9][A-Z0-9-]{1,39}') && hopLe(request.resource.data)
         && cua(request.resource.data)
         && request.resource.data.tao == request.auth.uid && request.resource.data.taoLuc == request.time
-        && request.resource.data.tt == 'thietke';
+        && request.resource.data.tt == 'thietke' && !('web' in request.resource.data);
       // Chỉ admin đổi được người phụ trách.
       allow update: if cua(resource.data) && hopLe(request.resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tao', 'tenTao', 'taoLuc'])
+        // `web` là việc khách làm trên Studio, chỉ máy chủ ghi. Người của xưởng chỉ được gỡ đi khi đã xử lý.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['web']) || !('web' in request.resource.data))
         && (laQuanLy() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['giao', 'tenGiao']));
       allow delete: if laQuanLy();
       match /noiDung/{phan} {
@@ -113,6 +115,11 @@ service cloud.firestore {
           && (phan == 'cat' || !(donSau().tt in ['dachot', 'dacat']))
           && request.resource.data.keys().hasOnly(['b'])
           && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
+        allow delete: if laQuanLy();
+      }
+      // Lịch sử khách gửi yêu cầu và xác nhận: chỉ máy chủ ghi, không ai sửa được.
+      match /lichSu/{id} {
+        allow read: if cua(get(/databases/$(database)/documents/dsDon/$(ma)).data);
         allow delete: if laQuanLy();
       }
     }

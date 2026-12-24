@@ -8,8 +8,9 @@
     "noUnusedLocals": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["loi", "ds-file/src"],
+  "include": ["loi", "ds-file/src", "xem-demo/xem.ts"],
   "exclude": ["loi/thu"]
 }

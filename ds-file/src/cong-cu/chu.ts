@@ -21,7 +21,8 @@ const laChu = (h: Hinh): h is Hinh & { dang: DangChu } => h.dang.loai === 'chu';
 export const tenHien = (h: Hinh) => (laChu(h) && /^Chữ \d+$/.test(h.ten) ? h.dang.nd.trim().split('\n')[0].slice(0, 40) || h.ten : h.ten);
 export const chiChu = (ds: Hinh[]) => ds.length > 0 && ds.every(laChu);
 
-async function dung(d: DangChu): Promise<DangChu> {
+/** Tính lại nét chữ bằng đúng font trong kho. */
+export async function dung(d: DangChu): Promise<DangChu> {
   const p = fontDaCo(d.font.id) ?? (await layFont(d.font.id, d.font.ten)), { dungChu } = await import('../../../loi/chu');
   return ghep(d, dungChu(p, d));
 }

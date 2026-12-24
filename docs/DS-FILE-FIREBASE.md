@@ -2,7 +2,7 @@
 
 Khoảng 5 phút. Phần Studio giữ nguyên.
 
-**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo và quyền Admin cần quy tắc mới.
+**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo, quyền Admin và phần khách xem demo cần quy tắc mới. Muốn khách vào xem được thì làm thêm mục 6.
 
 ## 1. Dán quy tắc bảo mật mới
 
@@ -33,3 +33,23 @@ Nếu app báo email đã có tài khoản: người đó đăng nhập DS File 
 Chọn một dòng chữ, bấm **Font → Thêm font**, kéo thả các file `.ttf`, `.otf`. Nhìn dòng chữ mẫu: dấu tiếng Việt bị sai thì đổi ô bảng mã.
 
 Font `.Vn…` nên đưa cả bản đuôi **H** (ví dụ `.VnTime` và `.VnTimeH`), vì chữ hoa có dấu nằm ở bản đuôi H.
+
+## 6. Mở mục Xem demo cho khách (làm một lần, khoảng 10 phút)
+
+Khách không đọc thẳng Firebase. Trang Studio hỏi máy chủ, máy chủ kiểm số điện thoại và mã đơn rồi mới trả bản demo. Máy chủ cần một chìa khóa riêng.
+
+**Tạo chìa khóa**
+
+1. Vào https://console.cloud.google.com/iam-admin/serviceaccounts?project=davis-studio
+2. Bấm **Create service account**. Tên: `xem-demo`. Bấm **Create and continue**.
+3. Ô **Role** chọn **Cloud Datastore User** (chỉ đọc, ghi dữ liệu; không đụng được tài khoản hay ảnh). Bấm **Done**.
+4. Bấm vào dòng `xem-demo@…` → tab **Keys** → **Add key → Create new key → JSON → Create**. Một file `.json` tải về máy.
+
+**Dán vào Vercel**
+
+1. Vào https://vercel.com, mở dự án **davis-studio** → **Settings → Environment Variables**.
+2. **Key**: `FIREBASE_KHOA`. **Value**: mở file `.json` bằng Notepad, chép toàn bộ, dán vào. Bật **Sensitive**. Chọn **Production** và **Preview**.
+3. Bấm **Save**. Sang **Deployments**, bấm dấu ba chấm ở bản mới nhất → **Redeploy**.
+4. Xóa file `.json` khỏi máy và khỏi thùng rác.
+
+Không gửi file này qua chat, Zalo, email và không đưa lên GitHub. Nghi bị lộ thì vào lại tab **Keys**, xóa khóa cũ rồi tạo khóa mới.

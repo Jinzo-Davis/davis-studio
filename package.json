@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config ds-file/vite.config.ts",
-    "build": "tsc -p . && vite build --config ds-file/vite.config.ts && node cong-cu/chep-studio.mjs",
+    "build": "tsc -p . && vite build --config ds-file/vite.config.ts && vite build --config xem-demo/vite.config.ts && node cong-cu/chep-studio.mjs",
     "test": "vitest run"
   },
   "devDependencies": {
@@ -14,6 +14,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "firebase": "^13.5.1",
     "harfbuzzjs": "^1.6.4",
     "paper": "^0.17.0"

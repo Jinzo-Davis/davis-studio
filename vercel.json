@@ -3,6 +3,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
+  "regions": ["sin1"],
+  "functions": { "api/demo.js": { "maxDuration": 20 } },
   "headers": [
     {
       "source": "/(.*)",
@@ -19,6 +21,10 @@
     {
       "source": "/ds-file/sw.js",
       "headers": [{ "key": "Service-Worker-Allowed", "value": "/ds-file" }]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     }
   ]
 }
