@@ -174,12 +174,16 @@ export async function manDon(veLai: () => void) {
       r.querySelectorAll<HTMLElement>('[data-mo]').forEach((b) => { b.onclick = () => lam(() => mo(d, b.dataset.mo as mc.PhanDon)); });
       r.querySelector<HTMLElement>('[data-khach]')?.addEventListener('click', () => void lam(() => xemYeuCau(d)));
       r.querySelector<HTMLElement>('[data-tin]')!.onclick = () => lam(async () => { if (await hoiTin('Thông tin đơn', 'Lưu', d, false, async (ma, t) => { await mc.suaTinDon(ma, t, toi!); })) await tai(); });
-      r.querySelector<HTMLSelectElement>('[data-doi]')!.onchange = (e) => lam(async () => {
+      r.querySelector<HTMLSelectElement>('[data-doi]')!.onchange = async (e) => {
         const tt = (e.target as HTMLSelectElement).value as mc.TrangThai;
+        // Việc trước chưa xong thì chờ, không được lặng lẽ bỏ qua lần đổi này.
+        while (ban) await new Promise((x) => setTimeout(x, 40));
+        await lam(async () => {
         if (tt === 'dacat' && !d.coCat && (await hoi('Đơn chưa có file cắt', `Đơn ${d.ma} chưa lưu file cắt trong app. Vẫn chuyển sang "Đã gửi file cắt"?`, ['Vẫn chuyển', 'Không'])) !== 0) return ve();
         if ((tt === 'dagui' || tt === 'thietke') && !(await sanGui(d.ma))) return ve();
         await mc.datTrangThai(d.ma, tt, toi!); await tai();
-      });
+        });
+      };
       const x = r.querySelector<HTMLElement>('[data-xoa]');
       if (x) x.onclick = () => lam(async () => { if ((await hoi('Xóa đơn?', `Đơn ${d.ma} ${d.khach} cùng bản demo và file cắt sẽ mất hẳn, không lấy lại được.`, ['Xóa đơn', 'Giữ lại'])) === 0) { await mc.xoaDon(d.ma); await tai(); } });
     });
