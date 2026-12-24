@@ -24,7 +24,7 @@ export const MAU_IDS = Object.keys(MAU) as MauQuyUoc[];
 
 /** Dải màu ngoài quy ước: mã, tên, CMYK phần trăm, số màu AutoCAD cho .dxf. Không có màu nào trùng CMYK với bốn màu quy ước. */
 const DAI: [string, string, [number, number, number, number], number][] = [
-  ['#56585a', 'Xám đậm', [0, 0, 0, 80], 251], ['#96989a', 'Xám', [0, 0, 0, 50], 8], ['#c5c6c8', 'Xám nhạt', [0, 0, 0, 30], 9],
+  ['#ffffff', 'Trắng', [0, 0, 0, 0], 255], ['#56585a', 'Xám đậm', [0, 0, 0, 80], 251], ['#96989a', 'Xám', [0, 0, 0, 50], 8], ['#c5c6c8', 'Xám nhạt', [0, 0, 0, 30], 9],
   ['#1f1b4e', 'Xanh navy', [100, 100, 0, 50], 176], ['#393185', 'Xanh dương', [100, 100, 0, 0], 5], ['#0071bc', 'Xanh biển', [100, 50, 0, 0], 150], ['#00a0e3', 'Xanh da trời', [100, 0, 0, 0], 4], ['#94d8f6', 'Xanh da trời nhạt', [40, 0, 0, 0], 141],
   ['#00a99d', 'Xanh ngọc', [100, 0, 50, 0], 130], ['#00572a', 'Xanh lá đậm', [100, 0, 100, 50], 96], ['#6b7a2c', 'Xanh rêu', [30, 0, 80, 50], 56], ['#a5c500', 'Xanh chuối', [40, 0, 100, 0], 60],
   ['#ffed00', 'Vàng', [0, 0, 100, 0], 2], ['#fff6a5', 'Vàng nhạt', [0, 0, 50, 0], 51], ['#fbba00', 'Vàng cam', [0, 30, 100, 0], 40], ['#ef7f1a', 'Cam', [0, 60, 100, 0], 30],

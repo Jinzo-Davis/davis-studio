@@ -154,3 +154,12 @@ test('dải màu: CMYK, lớp và số màu không trùng nhau; ghi, đọc, xu�
   const lop = [...xuatDxf(ds).matchAll(/POLYLINE\r\n8\r\n(\S+)\r\n62\r\n(\d+)/g)];
   expect(new Set(lop.map((q) => q[1])).size).toBe(ds.length); expect(new Set(lop.map((q) => q[2])).size).toBe(ds.length);
 });
+
+test('màu tô: lưu và mở lại đủ, không làm đổi file xuất cho máy', () => {
+  const d: Dang = { loai: 'cn', x: 0, y: 0, w: 5, h: 5, r: 0 }, tron = h('do', d), to: Hinh = { ...tron, to: '#ef7f1a' };
+  const svg = ghiSvg([to]);
+  expect(svg).toContain('data-ds-file="3"'); expect(svg).toContain('fill="#ef7f1a"');
+  expect(docSvg(svg)).toEqual([to]);
+  expect(ghiSvg([tron])).toContain('data-ds-file="2"');
+  expect(xuatAi8([to], 'x')).toBe(xuatAi8([tron], 'x')); expect(xuatDxf([to])).toBe(xuatDxf([tron]));
+});

@@ -53,7 +53,7 @@ export type Dang =
   | DangLo
   | DangChu;
 
-export interface Hinh { id: string; ten: string; mau: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean; /** Nhãn chỗ điền nhanh trong mẫu demo, như "Tên khách". */ dien?: string }
+export interface Hinh { id: string; ten: string; mau: MauId; /** Màu tô, chỉ để xem và làm ảnh demo. Máy luôn chạy theo `mau`. */ to?: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean; /** Nhãn chỗ điền nhanh trong mẫu demo, như "Tên khách". */ dien?: string }
 
 export const PT_MM = 25.4 / 72;
 const KAPPA = 0.5522847498307936;

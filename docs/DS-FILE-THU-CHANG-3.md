@@ -26,7 +26,9 @@ Trên MacBook, chuyển thành đường cong là **Control+Q**, vì ⌘+Q sẽ 
 3. **Bo góc:** vẽ chữ nhật, bấm F10 (Shape), kéo một góc. Cả 4 góc phải bo đều.
 4. **Nhân bản nhanh:** giữ chuột trái kéo hình, nhấp chuột phải rồi thả. Trên trackpad thì bấm phím **+** khi đang kéo.
 5. **Cắt, phối hình:** chọn hai hình trở lên, dùng các nút ở cột bên phải. Thử **Bỏ phần khuất**, **Trên trừ dưới**, **Dưới trừ trên** và so với Corel.
-6. **Dải màu:** 4 màu quy ước ở trên, dải màu thêm ở dưới. Xuất một file có 5 đến 6 màu lạ, mở bằng RDWorks xem mỗi màu có ra một lớp riêng không. Phần này em chưa kiểm được trên RDWorks thật.
+6. **Kéo khối:** quét chọn nhiều lỗ, đưa chuột vào chỗ trống trong khung nét đứt rồi kéo. Đưa lại gần đường vẽ, tâm lỗ phải tự bắt vào giữa nét.
+7. **Tô màu:** chọn hình, bấm chuột trái vào dải màu là tô cả khối, chuột phải là đổi màu viền. Màu tô chỉ để xem và làm ảnh demo, không vào file cắt.
+8. **Viền ngoài quy ước:** xuất một file có 5 đến 6 màu lạ, mở bằng RDWorks xem mỗi màu có ra một lớp riêng không. Phần này em chưa kiểm được trên RDWorks thật.
 
 ## D. Tài khoản
 

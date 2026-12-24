@@ -24,3 +24,13 @@ test('chỗ điền được lưu trong file', () => {
   expect(laCho(docSvg(t)[0])).toBe(true);
   expect(docSvg(t)[0].dien).toBe('Logo "khách"');
 });
+
+test('ảnh demo dùng màu tô; miếng da có tô vẫn hở lỗ', () => {
+  const k = { da: '#8a5530', khac: '#000000', nen: '#ffffff', toKin: true }, h = (o: Partial<Hinh>): Hinh => ({ id: 'a', ten: 'a', mau: 'do', dang: { loai: 'cn', x: 0, y: 0, w: 50, h: 100, r: 0 }, ...o });
+  const lo = h({ id: 'b', dang: { loai: 'tron', x: 10, y: 10, w: 15, h: 15 } }), s = svgDemo([h({ to: '#0071bc' }), lo], k).svg;
+  const vt = s.indexOf('#0071bc');
+  expect(vt).toBeGreaterThan(s.indexOf('#8a5530')); expect(s.lastIndexOf('fill="#ffffff"')).toBeGreaterThan(vt);
+  const s2 = svgDemo([h({}), { ...lo, to: '#ffed00' }], k).svg;
+  expect(s2.indexOf('#ffed00')).toBeGreaterThan(s2.lastIndexOf('fill="#ffffff"'));
+  expect(svgDemo([h({}), h({ id: 'c', mau: 'xanh', to: '#ef7f1a', dang: lo.dang })], { ...k, toKin: false }).svg).toContain('fill="#ef7f1a"');
+});

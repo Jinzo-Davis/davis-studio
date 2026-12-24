@@ -1,4 +1,5 @@
 // Ảnh demo gửi khách: tô màu da, hình khắc, lỗ. Trả về SVG, app đổi thành PNG.
+import { mauCua } from './mau';
 import { chiaNho, chuoiD, dienTich, khungCua, khungDuong, thanhDuong, trongDaGiac, type Diem, type DuongCon, type Hinh, type Khung } from './hinh-hoc';
 
 export interface KieuAnh { da: string; khac: string; nen: string; /** Tô kín hình khắc kín (chữ luôn tô kín). */ toKin: boolean }
@@ -32,16 +33,21 @@ export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000): { svg: string;
   const ds = tat.filter((h) => !h.an && !laCho(h) && !(h.dang.loai === 'chu' && h.dang.ghiChu)), k = khungCua(ds);
   if (!k) throw new Error('Không có hình nào để làm ảnh.');
   const le = Math.max(k.w, k.h) * 0.06, W = k.w + 2 * le, H = k.h + 2 * le, ti = canh / Math.max(W, H), n = Math.max(W, H) / 1000;
-  const cat = ds.filter((h) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu').flatMap((h) => thanhDuong(h.dang));
-  const kin = cat.filter((p) => p.kin), vai = phanVai(kin), theo = (v: Vai) => chuoiD(kin.filter((_, i) => vai[i] === v));
+  const chuCat = ds.filter((h) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu').flatMap((h) => thanhDuong(h.dang).map((p) => ({ p, h }))), cat = chuCat.map((c) => c.p);
+  const chuKin = chuCat.filter((c) => c.p.kin), kin = chuKin.map((c) => c.p), vai = phanVai(kin), theo = (v: Vai) => chuoiD(kin.filter((_, i) => vai[i] === v));
   const lo = chuoiD(ds.filter((h) => h.dang.loai === 'lo').flatMap((h) => thanhDuong(h.dang))), toi = sangToi(kieu.da, doSang(kieu.da) < 0.25 ? 0.3 : -0.35);
+  // Hình tô màu riêng: miếng da vẽ trước lỗ thủng để lỗ vẫn hở; tô cho chính lỗ thì vẽ sau.
+  const rieng = (sau: boolean) => ds.filter((h) => h.to).map((h) => {
+    const cua = chuKin.flatMap((c, i) => (c.h === h ? [{ p: c.p, v: vai[i] }] : [])), laLo = cua.length > 0 && cua.every((c) => c.v === 'lo' || c.v === 'cham');
+    return cua.length && laLo === sau ? `<path d="${chuoiD(cua.map((c) => c.p))}" fill="${mauCua(h.to!).hex}" fill-rule="evenodd" stroke="${toi}" stroke-width="${1.2 * n}"/>` : '';
+  }).join('');
   const khac = ds.filter((h) => h.mau === 'xanh' || h.dang.loai === 'chu').map((h) => {
-    const d = thanhDuong(h.dang), dac = h.dang.loai === 'chu' || kieu.toKin, a = chuoiD(d.filter((p) => p.kin && dac)), b = chuoiD(d.filter((p) => !p.kin || !dac));
-    return (a && `<path d="${a}" fill="${kieu.khac}" fill-rule="evenodd"/>`) + (b && `<path d="${b}" fill="none" stroke="${kieu.khac}" stroke-width="${1.6 * n}"/>`);
+    const d = thanhDuong(h.dang), dac = h.dang.loai === 'chu' || kieu.toKin || !!h.to, mk = h.to ? mauCua(h.to).hex : kieu.khac, a = chuoiD(d.filter((p) => p.kin && dac)), b = chuoiD(d.filter((p) => !p.kin || !dac));
+    return (a && `<path d="${a}" fill="${mk}" fill-rule="evenodd"/>`) + (b && `<path d="${b}" fill="none" stroke="${mk}" stroke-width="${1.6 * n}"/>`);
   }).join('');
   const p = (d: string, t: string) => (d ? `<path d="${d}" ${t}/>` : '');
   const w = Math.round(W * ti), h = Math.round(H * ti);
   return { w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${k.x - le} ${k.y - le} ${W} ${H}"><rect x="${k.x - le}" y="${k.y - le}" width="${W}" height="${H}" fill="${kieu.nen}"/>`
-    + p(theo('mieng'), `fill="${kieu.da}" stroke="${toi}" stroke-width="${2 * n}"`) + p(theo('net'), `fill="none" stroke="${toi}" stroke-width="${1.2 * n}"`) + p(theo('lo'), `fill="${kieu.nen}" stroke="${toi}" stroke-width="${2 * n}"`)
-    + p(theo('cham') + lo, `fill="${toi}"`) + p(chuoiD(cat.filter((q) => !q.kin)), `fill="none" stroke="${toi}" stroke-width="${1.5 * n}"`) + khac + '</svg>' };
+    + p(theo('mieng'), `fill="${kieu.da}" stroke="${toi}" stroke-width="${2 * n}"`) + p(theo('net'), `fill="none" stroke="${toi}" stroke-width="${1.2 * n}"`) + rieng(false) + p(theo('lo'), `fill="${kieu.nen}" stroke="${toi}" stroke-width="${2 * n}"`)
+    + p(theo('cham') + lo, `fill="${toi}"`) + rieng(true) + p(chuoiD(cat.filter((q) => !q.kin)), `fill="none" stroke="${toi}" stroke-width="${1.5 * n}"`) + khac + '</svg>' };
 }

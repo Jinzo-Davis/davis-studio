@@ -145,7 +145,7 @@ export function tachRoi() {
     if (!co.has(h.id) || !tach(h)) return [h];
     const d = h.dang, ten = d.loai === 'lo' ? 'Lỗ' : h.ten;
     const dang: Hinh['dang'][] = d.loai === 'lo' ? tamLo(d).tam.map((c) => ({ loai: 'tron', x: c.x - d.dia / 2, y: c.y - d.dia / 2, w: d.dia, h: d.dia })) : thanhDuong(d).map((p) => ({ loai: 'duong', duong: [p] }));
-    return dang.map((g, i): Hinh => { const id = crypto.randomUUID(); moi.push(id); return { id, ten: `${ten} ${i + 1}`, mau: h.mau, dang: g, ...(h.nhom ? { nhom: h.nhom } : {}) }; });
+    return dang.map((g, i): Hinh => { const id = crypto.randomUUID(); moi.push(id); return { id, ten: `${ten} ${i + 1}`, mau: h.mau, ...(h.to ? { to: h.to } : {}), dang: g, ...(h.nhom ? { nhom: h.nhom } : {}) }; });
   });
   bv.chon = new Set();
   sua(ds);

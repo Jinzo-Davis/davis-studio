@@ -134,7 +134,7 @@ export function veCot() {
   if (bang && bang.id !== maChon()) dongBang();
   const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo');
   const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
-  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.nhom, h.khoa, h.an, h.dang.loai])]);
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.nhom, h.khoa, h.an, h.dang.loai])]);
   const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
   if (khoa === khoaCot && cot.childElementCount) {
     cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });
@@ -161,7 +161,7 @@ export function veCot() {
     : `<div class="o2">${b('mm', 'Khoảng cách')}<label class="o">Phía<select data-bp><option value="trong">Vào trong</option><option value="ngoai"${bang.phia === 'ngoai' ? ' selected' : ''}>Ra ngoài</option></select></label></div>`}
 <div id="kqb"></div><div class="o2"><button class="nut" id="huyb">Hủy</button><button class="nut chinh" id="apb">Áp dụng</button></div></section>`;
   else if (lo) html += `<section><h2>Lỗ khâu</h2><div class="o3">${o('dia', 'Đường kính')}${o('buoc', 'Bước lỗ')}${o('cach', 'Cách viền')}</div><div id="kql"></div></section>`;
-  html += `<section><h2>${ds.length ? 'Màu nét' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div>${daiMau(ds.length ? [...new Set(ds.map((h) => h.mau))] : [bv.mau], bi)}</section>`;
+  html += `<section><h2>${ds.length ? 'Màu viền, máy chạy theo màu này' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div>${daiMau(ds, bi)}</section>`;
   html += `<section><div class="hang"><h2>Đối tượng</h2><span class="mo nho">Giữ Shift để chọn nhiều</span></div>${danhSach()}</section>`;
   cot.innerHTML = html;
   cot.scrollTop = cuon;
@@ -175,11 +175,26 @@ export function veCot() {
   capNhatChu(ds);
 }
 
-/** Dải màu ngoài quy ước, để dưới bốn màu của xưởng. */
-function daiMau(dung: MauId[], bi: boolean): string {
-  const m = dung.length === 1 ? dung[0] : null, t = bi ? ' disabled' : '', ngoai = m && !laQuyUoc(m) ? mauCua(m) : null;
-  return `<div class="dai" role="group" aria-label="Dải màu">${DAI_MAU.map((d) => `<button data-mau="${d.id}" data-giu="m-${d.id}" style="background:${d.id}" title="${d.ten}" aria-label="${d.ten}" aria-pressed="${m === d.id}"${t}></button>`).join('')}<label title="Màu tự chọn"><input type="color" data-tuchon aria-label="Màu tự chọn" value="${ngoai?.hex ?? '#888888'}"${t}></label></div>
-<p class="mo nho">${ngoai ? `<b>${thoat(ngoai.ten)}</b>: ngoài quy ước, thợ phải tự đặt công suất và tốc độ trên RDWorks.` : 'Dải màu dùng khi cần thêm lớp riêng. Ô cuối cùng là màu tự chọn.'}</p>`;
+/** Dải màu như Corel: chuột trái tô cả khối, chuột phải đổi màu viền. */
+function daiMau(ds: Hinh[], bi: boolean): string {
+  const mot = <T>(v: T[]): T | null => (new Set(v).size === 1 ? v[0] : null), vien = ds.length ? mot(ds.map((h) => h.mau)) : bv.mau, to = mot(ds.map((h) => h.to)), t = bi ? ' disabled' : '';
+  const o = (id: MauId) => { const { ten, hex } = mauCua(id); return `<button data-dai="${id}" data-giu="t-${id}" style="background:${hex}" title="${ten}. Chuột trái: tô. Chuột phải: viền." aria-label="Tô màu ${ten}" aria-pressed="${to === id}"${vien === id ? ' class="vien"' : ''}${t}></button>`; };
+  const ngoai = vien && !laQuyUoc(vien) ? mauCua(vien) : null, coTo = ds.some((h) => h.to);
+  return `<h2 class="cach">Dải màu</h2><p class="mo nho">Chuột trái: tô cả khối. Chuột phải: đổi màu viền.</p>
+<div class="dai" role="group" aria-label="Dải màu"><button class="khong" data-dai="" data-giu="t-khong" title="Bỏ tô" aria-label="Bỏ tô"${t}></button>${[...MAU_IDS, ...DAI_MAU.map((d) => d.id)].map(o).join('')}<label title="Màu tự chọn"><input type="color" data-tuchon aria-label="Màu tự chọn" value="${mauCua(to ?? vien ?? 'do').hex}"${t}></label></div>
+${ds.length ? `<p class="nho">Tô: <b>${coTo ? (to ? mauCua(to).ten : 'nhiều màu') : 'không'}</b>. Viền: <b>${vien ? thoat(mauCua(vien).ten) : 'nhiều màu'}</b>.${coTo ? ' <span class="mo">Màu tô không đưa vào file cắt.</span>' : ''}</p>` : ''}${ngoai ? `<p class="mo nho">Viền ${thoat(ngoai.ten)} ngoài quy ước, thợ phải tự đặt công suất và tốc độ trên RDWorks.</p>` : ''}`;
+}
+/** `to`: tô cả khối; null là bỏ tô. */
+function toKhoi(m: MauId | null) {
+  const ds = dangChon();
+  if (!ds.length) return bao('Chọn hình trước, rồi bấm màu để tô.');
+  if (m && ds.every((h) => !thanhDuong(h.dang).some((p) => p.kin))) return bao('Đường hở không tô được. Nối kín trước rồi tô.');
+  suaChon((h) => ({ ...h, to: m ?? undefined }));
+}
+function datVien(m: MauId) {
+  if (m === '#ffffff') return bao('Viền trắng sẽ không thấy trên bản vẽ. Chọn màu khác.');
+  bv.mau = m;
+  if (bv.chon.size) suaChon((h) => ({ ...h, mau: m })); else lam();
 }
 function danhSach(): string {
   if (!bv.hinh.length) return '<p class="mo">Chưa có hình nào.</p>';
@@ -213,10 +228,20 @@ function gan(cot: HTMLElement) {
   moi('#xoa', xoa);
   moi('#huyb', () => { dongBang(); lam(); });
   moi('#apb', apDungBang);
-  const datMau = (m: MauId) => { bv.mau = m; if (bv.chon.size) suaChon((h) => ({ ...h, mau: m })); else lam(); };
-  moi('[data-mau]', (n) => datMau(n.dataset.mau as MauId));
+  moi('[data-mau]', (n) => datVien(n.dataset.mau as MauId));
+  cot.querySelectorAll<HTMLElement>('[data-mau]').forEach((n) => { n.oncontextmenu = (e) => { e.preventDefault(); n.click(); }; });
+  cot.querySelectorAll<HTMLButtonElement>('[data-dai]').forEach((n) => {
+    const m = (n.dataset.dai || null) as MauId | null;
+    n.onclick = () => toKhoi(m);
+    n.oncontextmenu = (e) => { e.preventDefault(); if (m) datVien(m); };
+  });
   const tu = cot.querySelector<HTMLInputElement>('[data-tuchon]');
-  if (tu) tu.onchange = () => datMau(chuanMau(tu.value));
+  let choVien = false;
+  if (tu) {
+    tu.onclick = (e) => { if (e.isTrusted) choVien = false; };
+    tu.oncontextmenu = (e) => { e.preventDefault(); choVien = true; try { tu.showPicker(); } catch { tu.click(); } };
+    tu.onchange = () => { const m = chuanMau(tu.value); if (choVien) datVien(m); else toKhoi(m); };
+  }
   moi('[data-gap]', (n) => { gapNhom.set(n.dataset.gap!, n.getAttribute('aria-expanded') !== 'true'); lam(); });
   moi('[data-khoa]', (n) => batCo(cua(n.dataset.khoa!), 'khoa'));
   moi('[data-an]', (n) => batCo(cua(n.dataset.an!), 'an'));

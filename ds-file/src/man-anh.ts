@@ -31,7 +31,7 @@ export async function anhKhach() {
   const trong = chuaDien().length;
   const xong = hoiForm('Ảnh gửi khách', `<div class="anh-khach"><div id="axem"></div><div class="ben"><b>Màu da</b><div class="da">${DA.map(([m, t]) => `<button type="button" data-da="${m}" style="background:${m}" title="${t}" aria-label="${t}"></button>`).join('')}</div>
 <label class="hang">Màu khác<input type="color" id="ada"></label><label class="hang">Màu nét khắc<input type="color" id="akhac"></label><label class="tich"><input type="checkbox" id="akin" checked><span>Tô kín hình khắc</span></label>
-${chon.length ? `<label class="tich"><input type="checkbox" id="achon"><span>Chỉ ${chon.length} hình đang chọn</span></label>` : ''}${trong ? `<p class="canh">Còn ${trong} chỗ điền hình chưa có hình.</p>` : ''}
+${chon.length ? `<label class="tich"><input type="checkbox" id="achon"><span>Chỉ ${chon.length} hình đang chọn</span></label>` : ''}${tat.some((h) => h.to) ? '<p class="mo nho">Hình đã tô màu thì giữ màu tô đó.</p>' : ''}${trong ? `<p class="canh">Còn ${trong} chỗ điền hình chưa có hình.</p>` : ''}
 <button type="button" class="nut chinh" id="achep">Chép ảnh</button><button type="button" class="nut" id="aluu">Lưu ảnh PNG</button><p class="mo nho" id="akq" role="status">Chép ảnh rồi dán thẳng vào Zalo, Messenger.</p></div></div>`, ['Đóng']);
   const d = $<HTMLDialogElement>('#hoi'), o = (s: string) => $<HTMLInputElement>(s), kq = (s: string) => { if (d.open) $('#akq').textContent = s; };
   const ds = () => (document.querySelector<HTMLInputElement>('#achon')?.checked ? chon : tat);
