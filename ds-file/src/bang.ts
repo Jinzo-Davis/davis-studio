@@ -1,0 +1,216 @@
+// Cột bên phải: thuộc tính, màu, song song, rải lỗ, danh sách đối tượng.
+import { doi, khungCua, tamLo, thanhDuong, type DangLo, type DuongCon, type Hinh } from '../../loi/hinh-hoc';
+import { MAU, MAU_IDS, type MauId } from '../../loi/mau';
+import { raiLo, songSong, vienDaDoi } from '../../loi/song-song';
+import { bv, cungNhom, dangChon, datKhung, lam, quayQuanhTam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
+import { $, bao, docSo, soVn, thoat } from './chung';
+import { tam, veKhung } from './khung-ve';
+
+/** Bảng đang mở khi bấm Song song hoặc Rải lỗ. Số để trống: xưởng tự nhập, app không đặt sẵn. */
+let bang: null | { loai: 'song' | 'lo'; id: string; mm: string; phia: 'ngoai' | 'trong'; dia: string; buoc: string; cach: string; loi: string } = null;
+const gapNhom = new Map<string, boolean>();
+let khoaCot = '';
+export const lamMoiCot = () => { khoaCot = ''; };
+
+const maChon = () => [...bv.chon].join();
+export function moBang(loai: 'song' | 'lo') {
+  const ds = dangChon().filter((h) => h.dang.loai !== 'lo');
+  if (!ds.length) return bao(loai === 'lo' ? 'Chọn viền cần rải lỗ trước.' : 'Chọn hình cần tạo đường song song trước.');
+  bang = { loai, id: maChon(), mm: '', phia: 'trong', dia: '', buoc: '', cach: '', loi: '' };
+  lamMoiCot();
+  lam();
+  $<HTMLInputElement>('.cot [data-b]')?.focus();
+}
+const dongBang = () => { bang = null; tam.xem = null; lamMoiCot(); };
+
+function tinhBang(): { h: Hinh; dang: Hinh['dang'] }[] | null {
+  if (!bang) return null;
+  bang.loi = '';
+  tam.xem = null;
+  const goc = dangChon().filter((h) => h.dang.loai !== 'lo'), so = (s: string) => docSo(s);
+  if (bang.loai === 'song') {
+    if (!bang.mm.trim()) return null;
+    const mm = so(bang.mm), phia = bang.phia;
+    if (!(mm > 0 && mm <= 500)) { bang.loi = 'Khoảng cách phải là số lớn hơn 0.'; return null; }
+    return chay(() => goc.map((h) => ({ h, dang: { loai: 'duong' as const, duong: songSong(thanhDuong(h.dang), phia === 'ngoai' ? mm : -mm) } })));
+  }
+  if (![bang.dia, bang.buoc, bang.cach].every((s) => s.trim())) return null;
+  const [dia, buoc, cach] = [bang.dia, bang.buoc, bang.cach].map(so), loi = kiemLo(dia, buoc, cach);
+  if (loi) { bang.loi = loi; return null; }
+  return chay(() => goc.map((h) => ({ h, dang: raiLo(thanhDuong(h.dang), dia, buoc, cach, h.id) })));
+}
+function chay<T extends { dang: Hinh['dang'] }[]>(f: () => T): T | null {
+  try { const kq = f(); tam.xem = kq.flatMap((k): DuongCon[] => thanhDuong(k.dang)); return kq; } catch (e) { bang!.loi = (e as Error).message; return null; }
+}
+const kiemLo = (dia: number, buoc: number, cach: number) =>
+  !(dia >= 0.05 && dia <= 50) ? 'Đường kính phải từ 0,05 đến 50 mm.' : !(buoc > 0 && buoc <= 500) ? 'Bước lỗ phải lớn hơn 0.'
+    : buoc < dia ? 'Bước lỗ nhỏ hơn đường kính: các lỗ sẽ dính nhau.' : !(Math.abs(cach) <= 500) ? 'Cách viền chưa đúng.' : '';
+function demLo(ds: DangLo[]): string {
+  const t = ds.map(tamLo), n = t.reduce((a, q) => a + q.tam.length, 0), b = t.flatMap((q) => q.buoc);
+  const [a, z] = [Math.min(...b), Math.max(...b)].map((q) => soVn(q));
+  return `<strong>${n} lỗ</strong><span>bước thực tế <b>${a === z ? a : `${a}–${z}`} mm</b></span>`;
+}
+function apDungBang() {
+  const kq = tinhBang();
+  if (!bang || !kq) { if (bang && !bang.loi) bang.loi = 'Nhập đủ các ô trước.'; veBang(); return; }
+  const lo = bang.loai === 'lo', moi: Hinh[] = [];
+  for (const { h, dang } of kq) {
+    const ten = tenMoi(lo ? 'Lỗ khâu' : 'Song song'), so = parseInt(ten.match(/\d+$/)![0]) + moi.length;
+    moi.push({ id: crypto.randomUUID(), ten: ten.replace(/\d+$/, String(so)), mau: lo ? 'den' : h.mau, dang, ...(h.nhom ? { nhom: h.nhom } : {}) });
+  }
+  dongBang();
+  bv.chon = new Set(moi.map((h) => h.id));
+  // Xếp ngay trên hình gốc để danh sách theo nhóm vẫn liền nhau.
+  sua(bv.hinh.flatMap((h) => { const i = kq.findIndex((k) => k.h.id === h.id); return i < 0 ? [h] : [h, moi[i]]; }));
+}
+function veBang() {
+  const e = document.querySelector('#kqb');
+  if (!bang || !e) return;
+  const kq = tinhBang();
+  e.innerHTML = bang.loi ? `<p class="canh">${thoat(bang.loi)}</p>` : kq && bang.loai === 'lo' ? `<p class="dem">${demLo(kq.map((k) => k.dang as DangLo))}</p>` : '';
+  veKhung();
+}
+
+/** Sửa thông số của dãy lỗ đang chọn. */
+function suaLo(o: string, v: number): string {
+  const ds = dangChon().filter((h) => h.dang.loai === 'lo');
+  const loi = ds.map((h) => { const d = { ...(h.dang as DangLo), [o]: v }; return kiemLo(d.dia, d.buoc, d.cach); }).find(Boolean);
+  if (loi) return loi;
+  try {
+    const moi = new Map(ds.map((h) => { const d = { ...(h.dang as DangLo), [o]: v }; return [h.id, o === 'cach' ? raiLo(d.goc, d.dia, d.buoc, d.cach, d.nguon) : d]; }));
+    if (suaDuoc()) suaChon((h) => (moi.has(h.id) ? { ...h, dang: moi.get(h.id)! } : h));
+    return '';
+  } catch (e) { return (e as Error).message; }
+}
+function raiLai() {
+  if (!suaDuoc()) return;
+  try {
+    const moi = new Map<string, Hinh['dang']>();
+    for (const h of dangChon()) { const v = vienDaDoi(h, bv.hinh); if (v) { const d = h.dang as DangLo; moi.set(h.id, raiLo(thanhDuong(v.dang), d.dia, d.buoc, d.cach, d.nguon)); } }
+    suaChon((h) => (moi.has(h.id) ? { ...h, dang: moi.get(h.id)! } : h));
+  } catch (e) { bao((e as Error).message); }
+}
+
+function apDung(i: HTMLInputElement) {
+  if (i.value === i.dataset.cu) return i.removeAttribute('aria-invalid');
+  const sai = (s: string) => { i.setAttribute('aria-invalid', 'true'); bao(s); };
+  const o = i.dataset.o!, b = khungCua(dangChon());
+  if (o === 'ten') {
+    const ten = i.value.trim(), ds = dangChon();
+    if (!ten) return sai('Tên không được để trống.');
+    const nhom = ds.length > 1 ? ds[0].nhom : undefined;
+    if (nhom && bv.hinh.some((h) => h.nhom === ten)) return sai('Đã có nhóm tên này.');
+    sua(bv.hinh.map((h) => (!bv.chon.has(h.id) ? h : nhom ? { ...h, nhom: ten } : { ...h, ten })));
+    return;
+  }
+  const v = docSo(i.value), kich = o === 'w' || o === 'h';
+  if (!Number.isFinite(v) || Math.abs(v) > 5000 || (kich && v < 0.1) || (o === 'r' && v < 0)) return sai(kich ? 'Kích thước phải là số từ 0,1 đến 5000 mm.' : 'Số nhập chưa đúng.');
+  if (o === 'xoay') { const g = (v * Math.PI) / 180, l = (n: number) => (Math.abs(n) < 1e-15 ? 0 : n), c = l(Math.cos(g)), s = l(Math.sin(g)); quayQuanhTam(c, s, -s, c); i.value = i.dataset.cu = '0'; return; }
+  if (o === 'dia' || o === 'buoc' || o === 'cach') { const l = suaLo(o, v); if (l) sai(l); return; }
+  if (!b) return;
+  if (o === 'r') return suaChon((h) => (h.dang.loai === 'cn' ? { ...h, dang: { ...h.dang, r: v } } : h));
+  if (o === 'x' || o === 'y') return suaChon((h) => ({ ...h, dang: doi(h.dang, o === 'x' ? v - b.x : 0, o === 'y' ? v - b.y : 0) }));
+  datKhung({ ...b, [o]: v });
+}
+
+const chungGiaTri = (ds: Hinh[], k: 'dia' | 'buoc' | 'cach') => { const s = new Set(ds.map((h) => (h.dang as DangLo)[k])); return s.size === 1 ? soVn([...s][0]) : ''; };
+function giaTri(ds: Hinh[]): Record<string, string> {
+  const b = khungCua(ds), mot = ds.length === 1 ? ds[0].dang : null, lo = ds.length && ds.every((h) => h.dang.loai === 'lo');
+  return {
+    ...(b ? { x: soVn(b.x), y: soVn(b.y), w: soVn(b.w), h: soVn(b.h) } : {}), xoay: '0', r: mot?.loai === 'cn' ? soVn(mot.r) : '',
+    ...(lo ? { dia: chungGiaTri(ds, 'dia'), buoc: chungGiaTri(ds, 'buoc'), cach: chungGiaTri(ds, 'cach') } : {}),
+  };
+}
+
+// Chỉ dựng lại cột khi đổi hình/chọn/màu; đổi số thì sửa tại chỗ để không mất ô đang gõ.
+export function veCot() {
+  const cot = $('.cot'), ds = dangChon();
+  if (bang && bang.id !== maChon()) dongBang();
+  const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo');
+  const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], bv.hinh.map((h) => [h.id, h.ten, h.mau, h.nhom, h.khoa, h.an, h.dang.loai])]);
+  const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
+  if (khoa === khoaCot && cot.childElementCount) {
+    cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });
+    veLo();
+    veBang();
+    return;
+  }
+  khoaCot = khoa;
+  const giu = (document.activeElement as HTMLElement | null)?.dataset?.giu, cuon = cot.scrollTop, bi = ds.some((h) => h.khoa);
+  const o = (id: string, nhan: string, tat = false) => `<label class="o">${nhan}<input type="text" inputmode="decimal" autocomplete="off" data-o="${id}" data-giu="o-${id}" value="${g[id] ?? ''}"${tat || bi ? ' disabled' : ''}></label>`;
+  const b = (id: 'mm' | 'dia' | 'buoc' | 'cach', nhan: string) => `<label class="o">${nhan}<input type="text" inputmode="decimal" autocomplete="off" data-b="${id}" value="${thoat(bang![id])}" placeholder="mm"></label>`;
+  let html = `<section><div class="hang"><h2>${mot ? 'Đang chọn' : nhom ? `Nhóm ${ds.length} hình` : ds.length ? `${ds.length} hình` : 'Chưa chọn hình'}</h2>${ds.length ? `<button class="nut" id="xoa"${bi ? ' disabled' : ''}>Xóa</button>` : ''}</div>`;
+  if (mot || nhom) html += `<label class="o">Tên<input type="text" data-o="ten" data-giu="o-ten" autocomplete="off" maxlength="60" value="${thoat(nhom ?? mot!.ten)}"></label>`;
+  html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('w', 'Rộng', lo)}${o('h', 'Cao', lo)}</div><div class="o4">${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}${o('xoay', 'Xoay (°)')}</div>${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
+    : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';
+  html += '</section>';
+  if (bang) html += `<section class="noi"><h2>${bang.loai === 'lo' ? 'Rải lỗ khâu' : 'Đường song song'}</h2>${bang.loai === 'lo'
+    ? `<div class="o3">${b('dia', 'Đường kính')}${b('buoc', 'Bước lỗ')}${b('cach', 'Cách viền')}</div><p class="mo nho">Cách viền tính vào phía trong. Số âm là ra ngoài, 0 là ngay trên nét.</p>`
+    : `<div class="o2">${b('mm', 'Khoảng cách')}<label class="o">Phía<select data-bp><option value="trong">Vào trong</option><option value="ngoai"${bang.phia === 'ngoai' ? ' selected' : ''}>Ra ngoài</option></select></label></div>`}
+<div id="kqb"></div><div class="o2"><button class="nut" id="huyb">Hủy</button><button class="nut chinh" id="apb">Áp dụng</button></div></section>`;
+  else if (lo) html += `<section><h2>Lỗ khâu</h2><div class="o3">${o('dia', 'Đường kính')}${o('buoc', 'Bước lỗ')}${o('cach', 'Cách viền')}</div><div id="kql"></div></section>`;
+  html += `<section><h2>${ds.length ? 'Màu nét' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div></section>`;
+  html += `<section><div class="hang"><h2>Đối tượng</h2><span class="mo nho">Giữ Shift để chọn nhiều</span></div>${danhSach()}</section>`;
+  cot.innerHTML = html;
+  cot.scrollTop = cuon;
+  if (giu) cot.querySelector<HTMLElement>(`[data-giu="${giu}"]`)?.focus({ preventScroll: true });
+  if (lo) veLo();
+  veBang();
+  gan(cot);
+}
+
+function danhSach(): string {
+  if (!bv.hinh.length) return '<p class="mo">Chưa có hình nào.</p>';
+  const dong = (ma: string, ten: string, ds: Hinh[], g: boolean, con: boolean) => {
+    const L = ds.every((h) => h.khoa), A = ds.every((h) => h.an), mo = g && moNhom(ma, ds);
+    return `<li class="${con ? 'con' : ''}${A ? ' an' : ''}">${g ? `<button class="gap" data-gap="${thoat(ma)}" aria-expanded="${mo}" aria-label="${mo ? 'Thu gọn' : 'Mở'} ${thoat(ten)}">${mo ? '▾' : '▸'}</button>` : ''}<button class="ten1" data-dong="${thoat(ma)}" data-giu="d-${thoat(ma)}" aria-pressed="${ds.every((h) => bv.chon.has(h.id))}">${g ? '' : `<i style="background:${MAU[ds[0].mau].hex}"></i>`}<span>${thoat(ten)}${g ? ` (${ds.length})` : ''}</span></button><button class="phu${L ? ' bat' : ''}" data-khoa="${thoat(ma)}" data-giu="k-${thoat(ma)}" aria-label="${L ? 'Mở khóa' : 'Khóa'} ${thoat(ten)}">${L ? 'Đã khóa' : 'Khóa'}</button><button class="phu" data-an="${thoat(ma)}" data-giu="a-${thoat(ma)}" aria-label="${A ? 'Hiện' : 'Ẩn'} ${thoat(ten)}">${A ? 'Hiện' : 'Ẩn'}</button></li>`;
+  };
+  const ra: string[] = [], da = new Set<string>();
+  for (const h of [...bv.hinh].reverse()) {
+    if (!h.nhom) { ra.push(dong(`h:${h.id}`, h.ten, [h], false, false)); continue; }
+    if (da.has(h.nhom)) continue;
+    da.add(h.nhom);
+    const ds = cungNhom(h).reverse(), ma = `n:${h.nhom}`;
+    ra.push(dong(ma, h.nhom, ds, true, false));
+    if (moNhom(ma, ds)) ra.push(...ds.map((q) => dong(`h:${q.id}`, q.ten, [q], false, true)));
+  }
+  return `<ul class="ds">${ra.join('')}</ul>`;
+}
+/** Nhóm nhiều hình (như lỗ nhập từ file cũ) thì thu gọn sẵn. */
+const moNhom = (ma: string, ds: Hinh[]) => gapNhom.get(ma) ?? ds.length <= 12;
+const cua = (ma: string) => bv.hinh.filter((h) => (ma[0] === 'n' ? h.nhom === ma.slice(2) : h.id === ma.slice(2)));
+export function batCo(ds: Hinh[], co: 'khoa' | 'an') {
+  if (!ds.length) return;
+  const id = new Set(ds.map((h) => h.id)), v = ds.every((h) => h[co]) ? undefined : true;
+  if (co === 'an' && v) id.forEach((i) => bv.chon.delete(i));
+  sua(bv.hinh.map((h) => (id.has(h.id) ? { ...h, [co]: v } : h)));
+}
+
+function gan(cot: HTMLElement) {
+  const moi = (s: string, f: (e: HTMLElement, ev: MouseEvent) => void) => cot.querySelectorAll<HTMLElement>(s).forEach((n) => { n.onclick = (ev) => f(n, ev); });
+  moi('#xoa', xoa);
+  moi('#huyb', () => { dongBang(); lam(); });
+  moi('#apb', apDungBang);
+  moi('[data-mau]', (n) => { const m = n.dataset.mau as MauId; bv.mau = m; if (bv.chon.size) suaChon((h) => ({ ...h, mau: m })); else lam(); });
+  moi('[data-gap]', (n) => { gapNhom.set(n.dataset.gap!, n.getAttribute('aria-expanded') !== 'true'); lam(); });
+  moi('[data-khoa]', (n) => batCo(cua(n.dataset.khoa!), 'khoa'));
+  moi('[data-an]', (n) => batCo(cua(n.dataset.an!), 'an'));
+  moi('[data-dong]', (n, e) => {
+    const ds = cua(n.dataset.dong!);
+    if (e.shiftKey) { const co = ds.every((h) => bv.chon.has(h.id)); ds.forEach((h) => { bv.chon.delete(h.id); if (!co) bv.chon.add(h.id); }); } else bv.chon = new Set(ds.map((h) => h.id));
+    lam();
+  });
+  cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => {
+    i.dataset.cu = i.value;
+    i.onfocus = () => i.select();
+    i.onkeydown = (e) => { if (e.key === 'Enter') { apDung(i); i.select(); } if (e.key === 'Escape') { i.value = i.dataset.cu!; i.removeAttribute('aria-invalid'); } };
+    i.onchange = () => apDung(i);
+  });
+  cot.querySelectorAll<HTMLInputElement>('[data-b]').forEach((i) => {
+    i.oninput = () => { if (bang) { bang[i.dataset.b as 'mm'] = i.value; veBang(); } };
+    i.onkeydown = (e) => { if (e.key === 'Enter') apDungBang(); if (e.key === 'Escape') { dongBang(); lam(); } };
+  });
+  const p = cot.querySelector<HTMLSelectElement>('[data-bp]');
+  if (p) p.onchange = () => { if (bang) { bang.phia = p.value as 'trong'; veBang(); } };
+}

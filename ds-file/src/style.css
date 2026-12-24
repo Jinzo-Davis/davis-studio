@@ -81,3 +81,42 @@ dialog .nut.chinh { min-height: 44px; }
 #bao { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 8px; background: var(--muc); color: #fff; z-index: 9; }
 #bao:empty { display: none; }
 @media (max-width: 900px) { .cot { width: 280px; } .muc { width: 180px; } .o4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.o3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nut svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lenh .nut { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.vach { width: 1px; align-self: stretch; background: var(--vien); }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu > div { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: 230px; padding: 6px; border: 1px solid var(--vien); border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgb(27 30 33 / .16); }
+.menu > div button { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.menu > div button:hover { background: var(--nhat); }
+#ngu { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#ngu .mo { flex: 1; min-width: 200px; margin: 0; }
+.ho { color: #a93a0a; font-weight: 600; }
+.ngang { display: flex; align-items: center; gap: 8px; }
+.ngang input { width: 64px; }
+.dem { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--nhat); }
+.dem strong { font-size: 20px; font-weight: 600; }
+.canh { padding: 10px 12px; border-radius: 8px; background: #fde8dc; color: #8a2f08; }
+#kqb:empty { display: none; }
+#kql { display: flex; flex-direction: column; gap: 8px; }
+.cot .noi { background: #fff; }
+select { width: 100%; height: 44px; padding: 0 8px; border: 1px solid #aeb4b9; border-radius: 8px; background: #fff; color: var(--muc); font: inherit; font-size: 15px; }
+.ds li { display: flex; align-items: center; border-radius: 8px; }
+.cot .ds li:has(.ten1[aria-pressed=true]) { background: var(--nhat); }
+.cot .ds button { width: auto; flex: none; padding: 0 6px; }
+.cot .ds .ten1 { flex: 1; min-width: 0; padding: 0 8px; }
+.ds .ten1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds .con .ten1 { padding-left: 34px; }
+.ds .an .ten1 { opacity: .5; }
+.ds .phu { font-size: 13px; color: var(--mo); }
+.ds .phu.bat { color: #a93a0a; font-weight: 600; }
+dialog p + p, dialog fieldset { margin-top: 12px; }
+dialog fieldset { border: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+dialog legend { font-weight: 600; padding: 0 0 8px; }
+dialog .hang { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+dialog .hang select { width: 220px; }
+dialog label:not(.hang) { min-height: 32px; }
+.nho-o { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+@media (max-width: 1400px) { .lenh .nut { gap: 4px; padding: 0 7px; } .lenh .nut svg { width: 16px; height: 16px; } .thanh.lenh { gap: 6px; } }

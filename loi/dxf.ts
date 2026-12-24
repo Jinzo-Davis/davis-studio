@@ -1,5 +1,5 @@
 // Xuất DXF R12 (dự phòng cho .ai). Đơn vị mm, mỗi màu một lớp, lỗ tròn thành CIRCLE.
-import { chiaNho, khungCua, thanhDuong, type Hinh } from './hinh-hoc';
+import { chiaNho, khungCua, tamLo, thanhDuong, type Hinh } from './hinh-hoc';
 import { MAU } from './mau';
 
 export function xuatDxf(ds: Hinh[]): string {
@@ -19,15 +19,16 @@ export function xuatDxf(ds: Hinh[]): string {
   g(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
   for (const h of ds) {
     const m = MAU[h.mau], d = h.dang;
-    if (d.loai === 'tron' && Math.abs(d.w - d.h) < 1e-6) {
-      g(0, 'CIRCLE', 8, m.lop, 62, m.aci, 10, X(d.x + d.w / 2), 20, Y(d.y + d.h / 2), 30, n(0), 40, n(d.w / 2));
-      continue;
+    const tron = (x: number, y: number, r: number) => g(0, 'CIRCLE', 8, m.lop, 62, m.aci, 10, X(x), 20, Y(y), 30, n(0), 40, n(r));
+    if (d.loai === 'tron' && Math.abs(d.w - d.h) < 1e-6) tron(d.x + d.w / 2, d.y + d.h / 2, d.w / 2);
+    else if (d.loai === 'lo') for (const c of tamLo(d).tam) tron(c.x, c.y, d.dia / 2);
+    else for (const p of thanhDuong(d)) {
+      const diem = chiaNho(p);
+      if (p.kin) diem.pop();
+      g(0, 'POLYLINE', 8, m.lop, 62, m.aci, 66, 1, 10, n(0), 20, n(0), 30, n(0), 70, p.kin ? 1 : 0);
+      for (const z of diem) g(0, 'VERTEX', 8, m.lop, 62, m.aci, 10, X(z.x), 20, Y(z.y), 30, n(0));
+      g(0, 'SEQEND', 8, m.lop);
     }
-    const p = thanhDuong(d), diem = chiaNho(p);
-    if (p.kin) diem.pop();
-    g(0, 'POLYLINE', 8, m.lop, 62, m.aci, 66, 1, 10, n(0), 20, n(0), 30, n(0), 70, p.kin ? 1 : 0);
-    for (const z of diem) g(0, 'VERTEX', 8, m.lop, 62, m.aci, 10, X(z.x), 20, Y(z.y), 30, n(0));
-    g(0, 'SEQEND', 8, m.lop);
   }
   g(0, 'ENDSEC', 0, 'EOF');
   return o.join('\r\n') + '\r\n';

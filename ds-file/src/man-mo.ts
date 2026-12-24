@@ -35,10 +35,11 @@ export async function manMo(noi: Noi) {
     else {
       const ds = the.filter((t) => t.ten.toLowerCase().includes(q));
       nd.innerHTML = (ds.length ? `<div class="luoi-the">${ds.map((t) => {
-        let anh = '<span class="mo nho">File .svg của phần mềm khác</span>';
+        const duoi = t.ten.slice(-3).toLowerCase();
+        let anh = `<span class="mo nho">File .${duoi} của phần mềm khác, bấm để nhập</span>`;
         try { anh = anhXem(docSvg(t.chu), t.ten); } catch { /* giữ dòng chữ ở trên */ }
-        return `<button class="the" data-t="${the.indexOf(t)}"><div class="hinh">${anh}</div><div class="chu"><b>${thoat(t.ten.replace(/\.svg$/i, ''))}</b><span class="mo nho">.svg, sửa ${new Date(t.luc).toLocaleDateString('vi-VN')}</span></div></button>`;
-      }).join('')}</div>` : `<p class="mo">${q ? 'Không có file nào khớp tên này.' : 'Thư mục này chưa có file .svg nào.'}</p>`)
+        return `<button class="the" data-t="${the.indexOf(t)}"><div class="hinh">${anh}</div><div class="chu"><b>${thoat(t.ten.replace(/\.(svg|dxf)$/i, ''))}</b><span class="mo nho">.${duoi}, sửa ${new Date(t.luc).toLocaleDateString('vi-VN')}</span></div></button>`;
+      }).join('')}</div>` : `<p class="mo">${q ? 'Không có file nào khớp tên này.' : 'Thư mục này chưa có file .svg hoặc .dxf nào.'}</p>`)
         + (thua ? `<br><p class="mo">Chỉ hiện ${TOI_DA} file đầu, còn ${thua} file. Vào thư mục con hoặc bấm "Chọn một file".</p>` : '')
         + (loi ? `<br><p class="mo">${loi} file không đọc được.</p>` : '');
       nd.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => { b.onclick = () => { const t = the[+b.dataset.t!]; void moThe(t); }; });
@@ -57,7 +58,7 @@ export async function manMo(noi: Noi) {
       for await (const h of d.values()) {
         if (h.name.startsWith('.') || h.name.startsWith('@') || h.name.startsWith('#')) continue; // thư mục hệ thống của Synology
         if (h.kind === 'directory') muc.push(h as FileSystemDirectoryHandle);
-        else if (/\.svg$/i.test(h.name)) tep.push(h as FileSystemFileHandle);
+        else if (/\.(svg|dxf)$/i.test(h.name)) tep.push(h as FileSystemFileHandle);
       }
       const ten = (a: FileSystemHandle, b: FileSystemHandle) => a.name.localeCompare(b.name, 'vi', { numeric: true });
       tep.sort(ten);

@@ -1,4 +1,4 @@
-import { chuoiD, khungCua, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
+import { chuoiD, khungCua, nho, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
 import { MAU } from '../../loi/mau';
 
 export const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -7,14 +7,15 @@ export const soVn = (n: number, le = 2) => (+n.toFixed(le) + 0).toLocaleString('
 /** Đọc số kiểu Việt Nam (phẩy) hoặc kiểu máy (chấm). Sai thì trả NaN. */
 export const docSo = (s: string) => (/^\s*-?\d*[.,]?\d+\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : NaN);
 
-export const veHinh = (h: Hinh) =>
-  `<path d="${chuoiD(thanhDuong(h.dang))}" fill="none" stroke="${MAU[h.mau].hex}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+const dHinh = nho((d: Hinh['dang']) => chuoiD(thanhDuong(d)));
+export const veHinh = (h: Hinh, mau = MAU[h.mau].hex) =>
+  `<path d="${dHinh(h.dang)}" fill="none" stroke="${mau}" stroke-width="${h.dang.loai === 'lo' ? 1 : 1.5}" vector-effect="non-scaling-stroke"/>`;
 
-export function anhXem(ds: Hinh[], nhan: string): string {
-  const k = khungCua(ds);
+export function anhXem(tat: Hinh[], nhan: string): string {
+  const ds = tat.filter((h) => !h.an), k = khungCua(ds);
   if (!k) return '<span class="mo">Bản vẽ trống</span>';
   const le = Math.max(k.w, k.h) * 0.03;
-  return `<svg role="img" aria-label="${thoat(nhan)}" viewBox="${k.x - le} ${k.y - le} ${k.w + 2 * le} ${k.h + 2 * le}">${ds.map(veHinh).join('')}</svg>`;
+  return `<svg role="img" aria-label="${thoat(nhan)}" viewBox="${k.x - le} ${k.y - le} ${k.w + 2 * le} ${k.h + 2 * le}">${ds.map((h) => veHinh(h)).join('')}</svg>`;
 }
 
 let hen = 0;
@@ -25,9 +26,11 @@ export function bao(chu: string) {
 }
 
 /** Hộp hỏi. Trả về vị trí nút đã bấm (nút đầu là nút chính), hoặc -1 nếu đóng. */
-export function hoi(tieuDe: string, noiDung: string, nut: string[]): Promise<number> {
+export const hoi = (tieuDe: string, noiDung: string, nut: string[]) => hoiForm(tieuDe, `<p>${thoat(noiDung)}</p>`, nut);
+/** Như `hoi` nhưng nội dung là HTML đã được thoát ký tự. */
+export function hoiForm(tieuDe: string, html: string, nut: string[]): Promise<number> {
   const d = $<HTMLDialogElement>('#hoi');
-  d.innerHTML = `<h2>${thoat(tieuDe)}</h2><p>${thoat(noiDung)}</p><form method="dialog" class="nhom">${
+  d.innerHTML = `<h2>${thoat(tieuDe)}</h2>${html}<form method="dialog" class="nhom">${
     nut.map((n, i) => `<button class="nut${i ? '' : ' chinh'}" value="${i}"${i ? '' : ' autofocus'}>${thoat(n)}</button>`).reverse().join('')}</form>`;
   d.returnValue = '';
   d.showModal();

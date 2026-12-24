@@ -24,13 +24,13 @@ export const daHuy = (e: unknown) => e instanceof DOMException && e.name === 'Ab
 
 export async function chonMo(): Promise<{ ten: string; chu: string; tep?: FileSystemFileHandle } | null> {
   if (window.showOpenFilePicker) {
-    const [tep] = await window.showOpenFilePicker({ types: loc('svg') });
+    const [tep] = await window.showOpenFilePicker({ types: [{ description: 'Bản vẽ .svg, .dxf', accept: { 'image/svg+xml': ['.svg'], 'application/dxf': ['.dxf'] } }] });
     return { ten: tep.name, chu: await (await tep.getFile()).text(), tep };
   }
   return new Promise((xong) => {
     const i = document.createElement('input');
     i.type = 'file';
-    i.accept = '.svg';
+    i.accept = '.svg,.dxf';
     i.onchange = async () => { const f = i.files?.[0]; xong(f ? { ten: f.name, chu: await f.text() } : null); };
     i.oncancel = () => xong(null);
     i.click();

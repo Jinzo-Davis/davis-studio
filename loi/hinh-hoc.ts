@@ -3,30 +3,50 @@ import type { MauId } from './mau';
 
 export interface Diem { x: number; y: number }
 export type Doan = { loai: 'L'; d: Diem } | { loai: 'C'; a: Diem; b: Diem; d: Diem };
+/** Đường kín thì đoạn cuối luôn kết thúc đúng ở `dau`. */
 export interface DuongCon { dau: Diem; doan: Doan[]; kin: boolean }
 export interface Khung { x: number; y: number; w: number; h: number }
+/** Ma trận như SVG: x' = a·x + c·y + e, y' = b·x + d·y + f. */
+export type MaTran = [number, number, number, number, number, number];
 
+export interface DangLo {
+  loai: 'lo';
+  /** Viền gốc lúc rải, và đường tâm lỗ (viền gốc dời vào `cach`). */
+  goc: DuongCon[];
+  tim: DuongCon[];
+  dia: number;
+  buoc: number;
+  cach: number;
+  /** id của hình viền gốc, để biết viền đã đổi hay chưa. */
+  nguon?: string;
+}
 export type Dang =
   | { loai: 'cn'; x: number; y: number; w: number; h: number; r: number }
-  | { loai: 'tron'; x: number; y: number; w: number; h: number };
+  | { loai: 'tron'; x: number; y: number; w: number; h: number }
+  | { loai: 'duong'; duong: DuongCon[] }
+  | DangLo;
 
-export interface Hinh { id: string; ten: string; mau: MauId; dang: Dang }
+export interface Hinh { id: string; ten: string; mau: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean }
 
 export const PT_MM = 25.4 / 72;
 const KAPPA = 0.5522847498307936;
+export const cach2 = (a: Diem, b: Diem) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+export const giua = (a: Diem, b: Diem, t: number): Diem => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/** Nhớ kết quả theo đối tượng: các đối tượng hình không bao giờ bị sửa tại chỗ. */
+export function nho<K extends object, V>(f: (k: K) => V): (k: K) => V {
+  const m = new WeakMap<K, V>();
+  return (k) => { let v = m.get(k); if (v === undefined) m.set(k, (v = f(k))); return v; };
+}
 
 export const boGoc = (d: { w: number; h: number; r: number }) => Math.max(0, Math.min(d.r, d.w / 2, d.h / 2));
 
-export function thanhDuong(d: Dang): DuongCon {
-  const { x, y, w, h } = d;
-  const [rx, ry] = d.loai === 'tron' ? [w / 2, h / 2] : [boGoc(d), boGoc(d)];
+function duongBo(x: number, y: number, w: number, h: number, rx: number, ry: number): DuongCon {
   const p = (px: number, py: number): Diem => ({ x: px, y: py });
   const dau = p(x + rx, y);
   const doan: Doan[] = [];
   let cur = dau;
-  const L = (q: Diem) => {
-    if (Math.hypot(q.x - cur.x, q.y - cur.y) > 1e-9) { doan.push({ loai: 'L', d: q }); cur = q; }
-  };
+  const L = (q: Diem) => { if (cach2(q, cur) > 1e-9) { doan.push({ loai: 'L', d: q }); cur = q; } };
   const C = (a: Diem, b: Diem, q: Diem) => { if (rx > 0) { doan.push({ loai: 'C', a, b, d: q }); cur = q; } };
   const kx = rx * (1 - KAPPA), ky = ry * (1 - KAPPA), X = x + w, Y = y + h;
   L(p(X - rx, y)); C(p(X - kx, y), p(X, y + ky), p(X, y + ry));
@@ -36,24 +56,76 @@ export function thanhDuong(d: Dang): DuongCon {
   return { dau, doan, kin: true };
 }
 
-export function khungCua(ds: Hinh[]): Khung | null {
-  if (!ds.length) return null;
-  const x = Math.min(...ds.map((h) => h.dang.x)), y = Math.min(...ds.map((h) => h.dang.y));
-  const X = Math.max(...ds.map((h) => h.dang.x + h.dang.w)), Y = Math.max(...ds.map((h) => h.dang.y + h.dang.h));
-  return { x, y, w: X - x, h: Y - y };
-}
+/** Rải tâm lỗ đều theo chiều dài: đường kín lỗ cuối khớp lỗ đầu, đường hở có lỗ ở hai đầu. */
+export const tamLo = nho((d: DangLo): { tam: Diem[]; buoc: number[] } => {
+  const tam: Diem[] = [], buoc: number[] = [];
+  for (const p of d.tim) {
+    const q = chiaNho(p, 0.05), s = [0];
+    for (let i = 1; i < q.length; i++) s.push(s[i - 1] + cach2(q[i - 1], q[i]));
+    const L = s[s.length - 1];
+    if (!(L > 0) || !(d.buoc > 0)) continue;
+    const n = Math.max(1, Math.round(L / d.buoc));
+    if (n > 20000) throw new Error('Quá nhiều lỗ: kiểm tra lại bước lỗ.');
+    buoc.push(L / n);
+    for (let i = 0, j = 1; i < (p.kin ? n : n + 1); i++) {
+      const v = Math.min(L, (L * i) / n);
+      while (j < s.length - 1 && s[j] < v) j++;
+      tam.push(giua(q[j - 1], q[j], s[j] > s[j - 1] ? (v - s[j - 1]) / (s[j] - s[j - 1]) : 0));
+    }
+  }
+  return { tam, buoc };
+});
 
-/** Đưa hình từ khung cũ sang khung mới. Góc bo giữ nguyên theo mm. */
-export function doiKhung(d: Dang, cu: Khung, moi: Khung): Dang {
-  const sx = moi.w / cu.w, sy = moi.h / cu.h;
-  return { ...d, x: moi.x + (d.x - cu.x) * sx, y: moi.y + (d.y - cu.y) * sy, w: d.w * sx, h: d.h * sy };
+export const thanhDuong = nho((d: Dang): DuongCon[] => {
+  switch (d.loai) {
+    case 'cn': { const r = boGoc(d); return [duongBo(d.x, d.y, d.w, d.h, r, r)]; }
+    case 'tron': return [duongBo(d.x, d.y, d.w, d.h, d.w / 2, d.h / 2)];
+    case 'duong': return d.duong;
+    case 'lo': return tamLo(d).tam.map((c) => duongBo(c.x - d.dia / 2, c.y - d.dia / 2, d.dia, d.dia, d.dia / 2, d.dia / 2));
+  }
+});
+
+export const tai = (c: Diem, s: Doan, t: number): Diem => {
+  if (s.loai === 'L') return giua(c, s.d, t);
+  const u = 1 - t, f = (k: 'x' | 'y') => u * u * u * c[k] + 3 * u * u * t * s.a[k] + 3 * u * t * t * s.b[k] + t * t * t * s.d[k];
+  return { x: f('x'), y: f('y') };
+};
+
+/** Khung bao thật của đường cong (không tính tay cong). */
+export function khungDuong(ds: DuongCon[]): Khung | null {
+  let x = Infinity, y = Infinity, X = -Infinity, Y = -Infinity;
+  const them = (p: Diem) => { x = Math.min(x, p.x); y = Math.min(y, p.y); X = Math.max(X, p.x); Y = Math.max(Y, p.y); };
+  for (const p of ds) {
+    let c = p.dau;
+    them(c);
+    for (const s of p.doan) {
+      if (s.loai === 'C') for (const k of ['x', 'y'] as const) {
+        const A = -c[k] + 3 * s.a[k] - 3 * s.b[k] + s.d[k], B = 2 * (c[k] - 2 * s.a[k] + s.b[k]), C = s.a[k] - c[k];
+        const D = B * B - 4 * A * C;
+        const ts = Math.abs(A) < 1e-12 ? [-C / B] : D >= 0 ? [(-B + Math.sqrt(D)) / (2 * A), (-B - Math.sqrt(D)) / (2 * A)] : [];
+        for (const t of ts) if (t > 0 && t < 1) them(tai(c, s, t));
+      }
+      them(s.d);
+      c = s.d;
+    }
+  }
+  return x === Infinity ? null : { x, y, w: X - x, h: Y - y };
 }
+export const khungDang = nho((d: Dang): Khung => {
+  if (d.loai === 'cn' || d.loai === 'tron') return { x: d.x, y: d.y, w: d.w, h: d.h };
+  return khungDuong(thanhDuong(d)) ?? { x: 0, y: 0, w: 0, h: 0 };
+});
+export function gopKhung(ks: Khung[]): Khung | null {
+  if (!ks.length) return null;
+  const x = Math.min(...ks.map((k) => k.x)), y = Math.min(...ks.map((k) => k.y));
+  return { x, y, w: Math.max(...ks.map((k) => k.x + k.w)) - x, h: Math.max(...ks.map((k) => k.y + k.h)) - y };
+}
+export const khungCua = (ds: Hinh[]) => gopKhung(ds.map((h) => khungDang(h.dang)));
 
 const so = (n: number) => String(+n.toFixed(4) + 0);
-
-export function chuoiD(p: DuongCon): string {
+export function chuoiD(ds: DuongCon[]): string {
   const q = (z: Diem) => `${so(z.x)} ${so(z.y)}`;
-  return `M${q(p.dau)}` + p.doan.map((s) => (s.loai === 'L' ? `L${q(s.d)}` : `C${q(s.a)} ${q(s.b)} ${q(s.d)}`)).join('') + (p.kin ? 'Z' : '');
+  return ds.map((p) => `M${q(p.dau)}` + p.doan.map((s) => (s.loai === 'L' ? `L${q(s.d)}` : `C${q(s.a)} ${q(s.b)} ${q(s.d)}`)).join('') + (p.kin ? 'Z' : '')).join('');
 }
 
 /** Chia đường cong thành các đoạn thẳng, mỗi đoạn không quá `buoc` mm. */
@@ -62,21 +134,83 @@ export function chiaNho(p: DuongCon, buoc = 0.2): Diem[] {
   let c = p.dau;
   for (const s of p.doan) {
     if (s.loai === 'C') {
-      const { a, b, d } = s, c0 = c;
       // Đa giác điều khiển luôn dài hơn hoặc bằng đường cong.
-      const dai = Math.hypot(a.x - c.x, a.y - c.y) + Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(d.x - b.x, d.y - b.y);
-      const n = Math.max(4, Math.ceil(dai / buoc));
-      for (let i = 1; i < n; i++) {
-        const t = i / n, u = 1 - t;
-        const f = (k: 'x' | 'y') => u * u * u * c0[k] + 3 * u * u * t * a[k] + 3 * u * t * t * b[k] + t * t * t * d[k];
-        ra.push({ x: f('x'), y: f('y') });
-      }
+      const n = Math.max(4, Math.ceil((cach2(c, s.a) + cach2(s.a, s.b) + cach2(s.b, s.d)) / buoc));
+      for (let i = 1; i < n; i++) ra.push(tai(c, s, i / n));
     }
     ra.push(s.d);
     c = s.d;
   }
   return ra;
 }
+export const netGay = nho((d: Dang) => (d.loai === 'lo' ? d.tim : thanhDuong(d)).map((p) => ({ kin: p.kin, diem: chiaNho(p, 0.5) })));
+
+export function dienTich(p: DuongCon): number {
+  const q = chiaNho(p, 0.05);
+  let s = 0;
+  for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; s += a.x * b.y - b.x * a.y; }
+  return s / 2;
+}
+export function trongDaGiac(p: Diem, q: Diem[]): boolean {
+  let c = false;
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i], b = q[(i + 1) % q.length];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+/** Điểm gần nhất trên đường gấp khúc. */
+export function ganNhat(p: Diem, q: Diem[]): { d: number; diem: Diem } {
+  let ra = { d: cach2(p, q[0]), diem: q[0] };
+  for (let i = 1; i < q.length; i++) {
+    const a = q[i - 1], b = q[i], l = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const z = giua(a, b, l ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l)) : 0), d = cach2(p, z);
+    if (d < ra.d) ra = { d, diem: z };
+  }
+  return ra;
+}
+
+export const daoChieu = (p: DuongCon): DuongCon => {
+  const dinh = [p.dau, ...p.doan.map((s) => s.d)];
+  return { dau: dinh[dinh.length - 1], kin: p.kin, doan: p.doan.map((s, i): Doan => (s.loai === 'L' ? { loai: 'L', d: dinh[i] } : { loai: 'C', a: s.b, b: s.a, d: dinh[i] })).reverse() };
+};
+/** Nối điểm cuối về điểm đầu. Khe dưới 0,01 mm thì nhập hai điểm làm một. */
+export function noiKin(p: DuongCon): DuongCon {
+  if (p.kin || !p.doan.length) return p;
+  const cuoi = p.doan[p.doan.length - 1];
+  const doan: Doan[] = cach2(cuoi.d, p.dau) < 0.01 ? [...p.doan.slice(0, -1), { ...cuoi, d: p.dau }] : [...p.doan, { loai: 'L', d: p.dau }];
+  return { dau: p.dau, doan, kin: true };
+}
+
+export const nhanDuong = (ds: DuongCon[], m: MaTran): DuongCon[] => {
+  const f = (p: Diem): Diem => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+  return ds.map((p) => ({ kin: p.kin, dau: f(p.dau), doan: p.doan.map((s): Doan => (s.loai === 'L' ? { loai: 'L', d: f(s.d) } : { loai: 'C', a: f(s.a), b: f(s.b), d: f(s.d) })) }));
+};
+/** Số đường cắt nằm chồng khít lên đường khác: laser sẽ chạy hai lần cùng một chỗ. */
+export function demTrung(ds: Hinh[]): number {
+  const co = new Set<string>();
+  let n = 0;
+  for (const h of ds) if (h.mau !== 'xanh') for (const p of thanhDuong(h.dang)) {
+    const k = khungDuong([p])!, a = [k.x, k.y, k.w, k.h, p.kin ? Math.abs(dienTich(p)) / Math.max(k.w + k.h, 1) : -1].map((v) => Math.round(v * 50)).join();
+    if (co.has(a)) n++; else co.add(a);
+  }
+  return n;
+}
+export const nhanMaTran = (m: MaTran, n: MaTran): MaTran => [
+  m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+  m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+
+/** Dời, xoay, lật (không co giãn). Chữ nhật và tròn giữ nguyên loại khi còn nằm ngang/dọc. */
+export function doiCho(d: Dang, m: MaTran): Dang {
+  if (d.loai === 'lo') return { ...d, goc: nhanDuong(d.goc, m), tim: nhanDuong(d.tim, m) };
+  if (d.loai === 'duong') return { loai: 'duong', duong: nhanDuong(d.duong, m) };
+  const thang = Math.abs(m[1]) + Math.abs(m[2]) < 1e-12, vuong = Math.abs(m[0]) + Math.abs(m[3]) < 1e-12;
+  const xoayTron = d.loai === 'tron' && Math.abs(d.w - d.h) < 1e-9;
+  if (!thang && !vuong && !xoayTron) return { loai: 'duong', duong: nhanDuong(thanhDuong(d), m) };
+  const cx = d.x + d.w / 2, cy = d.y + d.h / 2, [w, h] = vuong ? [d.h, d.w] : [d.w, d.h];
+  return { ...d, w, h, x: m[0] * cx + m[2] * cy + m[4] - w / 2, y: m[1] * cx + m[3] * cy + m[5] - h / 2 };
+}
+export const doi = (d: Dang, dx: number, dy: number) => doiCho(d, [1, 0, 0, 1, dx, dy]);
 
 /** Bỏ dấu tiếng Việt và ký tự lạ: dùng cho tên file xuất và tiêu đề trong .ai. */
 export const khongDau = (s: string) =>
