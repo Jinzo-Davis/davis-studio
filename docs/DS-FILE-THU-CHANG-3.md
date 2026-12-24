@@ -29,6 +29,7 @@ Trên MacBook, chuyển thành đường cong là **Control+Q**, vì ⌘+Q sẽ 
 6. **Kéo khối:** quét chọn nhiều lỗ, đưa chuột vào chỗ trống trong khung nét đứt rồi kéo. Đưa lại gần đường vẽ, tâm lỗ phải tự bắt vào giữa nét.
 7. **Tô màu:** chọn hình, bấm chuột trái vào dải màu là tô cả khối, chuột phải là đổi màu viền. Màu tô chỉ để xem và làm ảnh demo, không vào file cắt.
 8. **Viền ngoài quy ước:** xuất một file có 5 đến 6 màu lạ, mở bằng RDWorks xem mỗi màu có ra một lớp riêng không. Phần này em chưa kiểm được trên RDWorks thật.
+9. **Giãn đều:** chọn từ ba hình, bấm **Hàng ngang** hoặc **Hàng dọc** ở mục Giãn đều (Shift+E, Shift+C). Hình đầu và cuối phải đứng yên.
 
 ## D. Tài khoản
 

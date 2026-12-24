@@ -1,8 +1,9 @@
 import { doi } from '../../loi/hinh-hoc';
+import type { MocGian, Truc } from '../../loi/gian-deu';
 import { laCho } from '../../loi/anh-demo';
 import { FileNgoai } from '../../loi/svg';
 import { batCo, lamMoiCot, moBang, veCot } from './bang';
-import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, suaChon, taoMoi, xoa, type Can } from './ban-ve';
+import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, suaChon, taoMoi, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
@@ -51,12 +52,15 @@ const LENH: [string, string, string, () => void][] = [
   ['bonhom', 'Bỏ nhóm', 'M4 4h7v7H4zM13 13h7v7h-7z', boNhom],
   ['khoa', 'Khóa', 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3', () => batCo(dangChon(), 'khoa')],
   ['', '', '', () => {}],
-  ['can', 'Căn hàng', 'M4 3v18M8 6h12v4H8zM8 14h7v4H8z', () => {}],
+  ['can', 'Căn, giãn đều', 'M4 3v18M8 6h12v4H8zM8 14h7v4H8z', () => {}],
   ['latn', 'Lật ngang', 'M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z', () => quayQuanhTam(-1, 0, 0, 1)],
   ['latd', 'Lật dọc', 'M3 12h18M7 9L17 3v6zM7 15l10 6v-6z', () => quayQuanhTam(1, 0, 0, -1)],
   ['ban', 'Nhân bản', 'M8 8h12v12H8zM16 8V4H4v12h4', nhanBan],
 ];
 const CAN: [Can, string, string][] = [['trai', 'Mép trái', 'L'], ['giuaN', 'Thẳng tâm theo chiều dọc', 'C'], ['phai', 'Mép phải', 'R'], ['tren', 'Mép trên', 'T'], ['giuaD', 'Thẳng tâm theo chiều ngang', 'E'], ['duoi', 'Mép dưới', 'B']];
+const GIAN: [Truc, MocGian, string, string][] = [['n', 'tam', 'Hàng ngang, tâm cách đều', 'E'], ['d', 'tam', 'Hàng dọc, tâm cách đều', 'C'], ['n', 'khe', 'Hàng ngang, khe hở đều', 'P'], ['d', 'khe', 'Hàng dọc, khe hở đều', 'A']];
+/** Phím giãn đều của Corel: Shift kèm chữ. */
+const PHIM_GIAN: Record<string, [Truc, MocGian]> = { ...Object.fromEntries(GIAN.map(([t, m, , k]) => [k.toLowerCase(), [t, m]])), l: ['n', 'dau'], r: ['n', 'cuoi'], t: ['d', 'dau'], b: ['d', 'cuoi'] };
 const PHIM_LENH: Record<string, string> = { nhom: `${CTRL}+G`, bonhom: `${CTRL}+U`, ban: `${CTRL}+D`, song: `${CTRL}+F9` };
 const hinhVe = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -65,7 +69,7 @@ function manVe() {
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
 <button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><details class="menu tren"><summary>Demo</summary><div><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="danh">Ảnh gửi khách</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
-<div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
+<div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}<b class="nho">Giãn đều</b>${GIAN.map(([r, m, t, k]) => `<button data-gian="${r},${m}">${t}<kbd>Shift+${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
 <div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}</nav>
 <main id="khung"></main><aside class="cot" aria-label="Thuộc tính"></aside></div>`;
@@ -78,6 +82,7 @@ function manVe() {
   for (const [id, f] of Object.entries(bam)) $('#' + id).onclick = f;
   document.querySelectorAll<HTMLElement>('[data-lenh]').forEach((b) => { b.onclick = LENH.find((l) => l[0] === b.dataset.lenh)![3]; });
   document.querySelectorAll<HTMLElement>('[data-can]').forEach((b) => { b.onclick = () => { b.closest('details')!.open = false; canHang(b.dataset.can as Can); }; });
+  document.querySelectorAll<HTMLElement>('.lenh [data-gian]').forEach((b) => { b.onclick = () => { b.closest('details')!.open = false; const [r, m] = b.dataset.gian!.split(',') as [Truc, MocGian]; gian(r, m); }; });
   document.querySelectorAll<HTMLElement>('[data-cc]').forEach((b) => { b.onclick = () => datCongCu(b.dataset.cc as TenCongCu); });
   ganMenuToi(duocBo, () => { roi(); void manNhanVien(manVe); });
   ganKhung();
@@ -181,6 +186,7 @@ addEventListener('keydown', (e) => {
   else if (e.shiftKey && phim === 'f2') vuaChon();
   else if (e.shiftKey && (phim === 'pageup' || phim === 'pagedown')) doiTang(phim === 'pageup');
   else if (PHIM_DON[phim]) PHIM_DON[phim]();
+  else if (e.shiftKey && PHIM_GIAN[phim]) { if (bv.chon.size) gian(...PHIM_GIAN[phim]); }
   else if (PHIM_CAN[phim] && !e.shiftKey) { if (bv.chon.size) canHang(PHIM_CAN[phim]); }
   else if (PHIM[phim] && !e.shiftKey) datCongCu(PHIM[phim]);
   else if (phim === ' ' && !tren) { if (!e.repeat) daKeoTrang = false; datPhimCach(true); }

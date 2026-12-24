@@ -2,7 +2,7 @@
 import { doi, khungCua, tamLo, thanhDuong, type DangLo, type DuongCon, type Hinh } from '../../loi/hinh-hoc';
 import { chuanMau, DAI_MAU, laQuyUoc, MAU, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { raiLo, songSong, vienDaDoi } from '../../loi/song-song';
-import { bv, cungNhom, dangChon, datKhung, lam, quayQuanhTam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
+import { bv, cungNhom, dangChon, datKhung, gian, khoi, lam, quayQuanhTam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
 import { $, bao, docSo, soVn, thoat } from './chung';
 import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenHien } from './cong-cu/chu';
 import { ganPhoi, htmlPhoi } from './phoi-hinh';
@@ -155,7 +155,7 @@ export function veCot() {
   html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('w', 'Rộng', lo)}${o('h', 'Cao', lo)}</div><div class="o4">${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}${o('xoay', 'Xoay (°)')}</div>${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
     : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';
   if (mot) html += htmlDanhDau(mot, bi);
-  html += '</section>' + (ds.length ? '' : htmlDien()) + htmlPhoi(ds, bi) + htmlChu(ds, bi, o);
+  html += '</section>' + (ds.length ? '' : htmlDien()) + (khoi().length > 2 ? `<section><h2>Giãn đều</h2><div class="o2"><button class="nut" data-gian="n" data-giu="g-n" title="Shift+E"${bi ? ' disabled' : ''}>Hàng ngang</button><button class="nut" data-gian="d" data-giu="g-d" title="Shift+C"${bi ? ' disabled' : ''}>Hàng dọc</button></div><p class="mo nho">Hình đầu và hình cuối đứng yên.</p></section>` : '') + htmlPhoi(ds, bi) + htmlChu(ds, bi, o);
   if (bang) html += `<section class="noi"><h2>${bang.loai === 'lo' ? 'Rải lỗ khâu' : 'Contour (đường song song)'}</h2>${bang.loai === 'lo'
     ? `<div class="o3">${b('dia', 'Đường kính')}${b('buoc', 'Bước lỗ')}${b('cach', 'Cách viền')}</div><p class="mo nho">Cách viền tính vào phía trong. Số âm là ra ngoài, 0 là ngay trên nét.</p>`
     : `<div class="o2">${b('mm', 'Khoảng cách')}<label class="o">Phía<select data-bp><option value="trong">Vào trong</option><option value="ngoai"${bang.phia === 'ngoai' ? ' selected' : ''}>Ra ngoài</option></select></label></div>`}
@@ -226,6 +226,7 @@ export function batCo(ds: Hinh[], co: 'khoa' | 'an') {
 function gan(cot: HTMLElement) {
   const moi = (s: string, f: (e: HTMLElement, ev: MouseEvent) => void) => cot.querySelectorAll<HTMLElement>(s).forEach((n) => { n.onclick = (ev) => f(n, ev); });
   moi('#xoa', xoa);
+  moi('[data-gian]', (n) => gian(n.dataset.gian as 'n' | 'd', 'tam'));
   moi('#huyb', () => { dongBang(); lam(); });
   moi('#apb', apDungBang);
   moi('[data-mau]', (n) => datVien(n.dataset.mau as MauId));

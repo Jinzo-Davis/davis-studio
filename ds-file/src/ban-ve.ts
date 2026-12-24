@@ -1,10 +1,11 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
-import { doiCho, khongDau, khungCua, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
+import { doi, doiCho, khongDau, khungCua, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import { laCho } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
-import { bao, hoi } from './chung';
+import { bao, hoi, soVn } from './chung';
 import { chonLuu, daHuy, ghi, ghiThang, khoDoc, khoGhi, khoXoa, taiXuong, xinQuyen } from './tep';
 
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
@@ -186,6 +187,17 @@ export function canHang(c: Can) {
     k.forEach((h) => dich.set(h.id, [1, 0, 0, 1, x, y]));
   }
   suaChon((h) => ({ ...h, dang: doiCho(h.dang, dich.get(h.id)!) }));
+}
+/** Giãn đều các khối đang chọn, khối đầu và khối cuối đứng yên. */
+export function gian(truc: Truc, moc: MocGian) {
+  const ks = khoi();
+  if (ks.length < 3) return bao('Chọn từ ba hình hoặc ba nhóm trở lên. Hình đầu và hình cuối đứng yên, các hình giữa giãn đều.');
+  if (!suaDuoc()) return;
+  const b = ks.map((k) => khungCua(k)!), { dich, cach } = gianDeu(b, truc, moc), n = truc === 'n';
+  if (moc !== 'khe' && Math.abs(cach) < 1e-6) return bao(n ? 'Các hình đang xếp thành cột dọc. Bấm giãn đều hàng dọc.' : 'Các hình đang xếp thành hàng ngang. Bấm giãn đều hàng ngang.');
+  const doiCua = new Map(ks.flatMap((k, i) => k.map((h) => [h.id, dich[i]] as const)));
+  suaChon((h) => { const v = doiCua.get(h.id)!; return v ? { ...h, dang: doi(h.dang, n ? v : 0, n ? 0 : v) } : h; });
+  bao(`Đã giãn đều ${ks.length} hình, ${moc === 'khe' ? 'khe hở' : 'cách nhau'} ${soVn(cach)} mm.`);
 }
 let bangTam: Hinh[] = [];
 export function chep() { bangTam = bv.hinh.filter((h) => bv.chon.has(h.id)); if (bangTam.length) bao(`Đã chép ${bangTam.length} hình`); }
