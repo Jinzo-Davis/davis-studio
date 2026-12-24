@@ -1,14 +1,14 @@
 # Davis Studio — Hướng dẫn triển khai (GitHub + Firebase + Vercel)
 
 ## Các file trong repo
-Chỉ thư mục `studio/` được đưa lên web. Các thư mục khác (`docs/`, `firebase/`, `cong-cu/`) chỉ để lưu trong repo.
+Trang web gồm `studio/` (ở `/`) và app nội bộ DS File `ds-file/` (ở `/ds-file`). Các thư mục khác (`docs/`, `firebase/`, `cong-cu/`) chỉ để lưu trong repo.
 
 | File | Dùng để |
 |---|---|
 | `studio/index.html` | Trang cho khách (`/`) — không có nút quản trị |
 | `studio/admin.html` | Trang quản trị (`/admin`) — đăng nhập để sửa nội dung, ảnh, thông tin |
 | `studio/firebase-config.js` | Nơi dán cấu hình Firebase (file nhỏ, sửa ngay trên GitHub) |
-| `vercel.json` | Cho Vercel: chỉ đưa `studio/` lên web, link `/admin` gọn, không cho Google index trang admin |
+| `vercel.json` | Cho Vercel: đưa `studio/` và `ds-file/` lên web, link `/admin` gọn, không cho Google index trang admin |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Luật bảo mật: ai cũng xem được, chỉ email admin được sửa |
 | `firebase/cors.json` | Cho phép trang đọc ảnh từ Firebase Storage để phối vân da |
 
