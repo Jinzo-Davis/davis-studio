@@ -2,7 +2,7 @@ import { ghepHinh } from '../../loi/ghep';
 import { doi, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
 import { FileNgoai } from '../../loi/svg';
 import { batCo, lamMoiCot, moBang, veCot } from './bang';
-import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duongHo, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, suaDuoc, taoMoi, tenMoi, thu, xoa, type Can } from './ban-ve';
+import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, suaDuoc, taoMoi, tenMoi, thu, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
@@ -11,6 +11,8 @@ import './cong-cu/ve-hinh';
 import { boBat, congCu, datPhimCach, ganKhung, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
 import { ALT, bangPhim, CTRL, phimCua } from './phim';
 import { khungCua } from '../../loi/hinh-hoc';
+import { ganMenuToi, menuToi, vao } from './dang-nhap';
+import { manNhanVien } from './man-nhan-vien';
 import { manMo } from './man-mo';
 import { manXuat } from './man-xuat';
 import { nhapNgoai } from './nhap-ngoai';
@@ -74,7 +76,7 @@ function manVe() {
   oVe = true;
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
-<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button></header>
+<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
 <div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
 <div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}</nav>
@@ -88,6 +90,7 @@ function manVe() {
   document.querySelectorAll<HTMLElement>('[data-lenh]').forEach((b) => { b.onclick = LENH.find((l) => l[0] === b.dataset.lenh)![3]; });
   document.querySelectorAll<HTMLElement>('[data-can]').forEach((b) => { b.onclick = () => { b.closest('details')!.open = false; canHang(b.dataset.can as Can); }; });
   document.querySelectorAll<HTMLElement>('[data-cc]').forEach((b) => { b.onclick = () => datCongCu(b.dataset.cc as TenCongCu); });
+  ganMenuToi(duocBo, () => { roi(); void manNhanVien(manVe); });
   ganKhung();
   capNhat();
   vuaKhung();
@@ -203,8 +206,17 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => { if (oVe) datPhimCach(false); });
 addEventListener('beforeunload', (e) => { if (daSua()) e.preventDefault(); });
-addEventListener('click', (e) => { const m = document.querySelector<HTMLDetailsElement>('.menu[open]'); if (m && !m.contains(e.target as Node)) m.open = false; });
+addEventListener('click', (e) => { document.querySelectorAll<HTMLDetailsElement>('.menu[open]').forEach((m) => { if (!m.contains(e.target as Node)) m.open = false; }); });
 
+/** Nhớ đủ app trong máy để mở lại được khi mất mạng. Phần dàn chữ tải sẵn lúc rảnh. */
+async function nhoApp() {
+  const lanDau = !navigator.serviceWorker?.controller;
+  if (navigator.serviceWorker) { await navigator.serviceWorker.register('/ds-file/sw.js', { scope: '/ds-file' }); await navigator.serviceWorker.ready; }
+  await import('../../loi/chu');
+  if (lanDau) for (const u of ['/ds-file', ...performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(`${location.origin}/ds-file/assets/`))]) await fetch(u);
+}
+if (import.meta.env.PROD) void nhoApp().catch(() => {});
+await vao();
 khiDoi(capNhat);
 manVe();
 await moNhap();

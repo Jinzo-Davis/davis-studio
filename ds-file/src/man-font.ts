@@ -6,7 +6,7 @@ import { kieuGan, layFont, LOAI_FONT, moiFont, timFont, type FontMeta } from './
 
 const docGhim = (): string[] => { try { return JSON.parse(localStorage.getItem('ds-ghim') ?? '[]'); } catch { return []; } };
 /** Kho xưởng: chỉ có khi đã đăng nhập. */
-export const khoXuong: { them?: (veLai: () => void) => void; xoa?: (f: FontMeta) => Promise<void>; loi?: string } = {};
+export const khoXuong: { them?: () => void; xoa?: (f: FontMeta) => Promise<void>; loi?: string } = {};
 
 export async function veMau(id: string, ten: string, chu: string): Promise<string> {
   const [p, { dungChu }] = await Promise.all([layFont(id, ten), import('../../loi/chu')]);
@@ -24,7 +24,7 @@ export function mau(p: Awaited<ReturnType<typeof layFont>>, dungChu: typeof impo
 
 export async function chonFont(dangDung: string, nd: string): Promise<FontMeta | null> {
   const goc = timFont(dangDung), chu = nd || 'Nguyễn Văn Ánh';
-  let tim = '', loai = '', duDau = false, chon: FontMeta | null = null;
+  let tim = '', loai = '', duDau = false, chon: FontMeta | null = null, sau: (() => void) | null = null; // việc làm sau khi hộp này đã đóng hẳn
   const xong = hoiForm('Chọn font', `<div class="kho-font"><div class="hang loc"><input type="search" id="ftim" placeholder="Tìm tên font" aria-label="Tìm tên font" autocomplete="off"><select id="floai" aria-label="Lọc theo kiểu"><option value="">Tất cả kiểu</option>${Object.entries(LOAI_FONT).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
 <label class="tich"><input type="checkbox" id="fdau"><span>Đủ dấu tiếng Việt</span></label>${khoXuong.them ? '<button type="button" class="nut" id="fthem">Thêm font</button>' : ''}</div>${khoXuong.loi ? `<p class="canh">${thoat(khoXuong.loi)}</p>` : ''}<ul class="fds"></ul></div>`, ['Đóng']);
   const d = $<HTMLDialogElement>('#hoi'), ul = d.querySelector('ul')!;
@@ -54,16 +54,17 @@ export async function chonFont(dangDung: string, nd: string): Promise<FontMeta |
     const b = (ev.target as Element).closest('button');
     if (b?.dataset.id) { chon = timFont(b.dataset.id) ?? null; d.close('0'); }
     if (b?.dataset.ghim) { const g = docGhim(), h = b.dataset.ghim; localStorage.setItem('ds-ghim', JSON.stringify(g.includes(h) ? g.filter((x) => x !== h) : [...g, h])); veDs(); }
-    if (b?.dataset.xoa) { const f = timFont(b.dataset.xoa)!; d.close(); void hoiXoa(f); }
+    if (b?.dataset.xoa) { const f = timFont(b.dataset.xoa)!; sau = () => void hoiXoa(f); d.close(); }
   };
   $<HTMLInputElement>('#ftim').oninput = (e) => { tim = (e.target as HTMLInputElement).value.trim().toLowerCase(); veDs(); };
   $<HTMLSelectElement>('#floai').onchange = (e) => { loai = (e.target as HTMLSelectElement).value; veDs(); };
   $<HTMLInputElement>('#fdau').onchange = (e) => { duDau = (e.target as HTMLInputElement).checked; veDs(); };
-  document.getElementById('fthem')?.addEventListener('click', () => { d.close(); khoXuong.them!(() => {}); });
+  document.getElementById('fthem')?.addEventListener('click', () => { sau = khoXuong.them!; d.close(); });
   veDs();
   $('#ftim').focus();
   await xong;
   xem.disconnect();
+  (sau as (() => void) | null)?.();
   return chon;
 }
 async function hoiXoa(f: FontMeta) {

@@ -37,4 +37,4 @@ Ghi lại: thao tác nào chậm hoặc khó hơn Corel.
 
 ## Chưa có
 
-Chữ và font (chặng 3), đăng nhập (chặng 3), mở thẳng file `.cdr` (chặng 4).
+Mở thẳng file `.cdr` (chặng 4). Phím tắt mới xem trong app, nút **Phím tắt**.

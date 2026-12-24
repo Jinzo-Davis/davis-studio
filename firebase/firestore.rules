@@ -11,6 +11,43 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    // ===== DS File (app nội bộ của xưởng) =====
+    // Quyền của nhân viên dựa vào danh sách do admin lập, theo mã tài khoản (uid).
+    // Người tự đăng ký tài khoản mà không có trong danh sách thì không đọc được gì.
+    function laNhanVien() {
+      return isAdmin() || (request.auth != null
+        && exists(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid))
+        && get(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid)).data.mo == true);
+    }
+    match /dsNhanVien/{uid} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow list, write: if isAdmin();
+    }
+    // Kho font chung: nhân viên đọc và thêm, chỉ admin sửa và xoá
+    match /dsFont/{id} {
+      allow read: if laNhanVien();
+      allow create: if laNhanVien()
+        && id.matches('[0-9a-f]{40}')
+        && request.resource.data.keys().hasOnly(['ho', 'dam', 'nghieng', 'bang', 'duDau', 'phan', 'cua', 'tenCua', 'luc'])
+        && request.resource.data.cua == request.auth.uid
+        && request.resource.data.ho is string && request.resource.data.ho.size() > 0 && request.resource.data.ho.size() <= 100
+        && request.resource.data.tenCua is string && request.resource.data.tenCua.size() <= 200
+        && request.resource.data.dam is bool && request.resource.data.nghieng is bool && request.resource.data.duDau is bool
+        && request.resource.data.bang in ['unicode', 'vni', 'tcvn3']
+        && request.resource.data.phan is int && request.resource.data.phan >= 1 && request.resource.data.phan <= 12
+        && request.resource.data.luc == request.time;
+      allow update, delete: if isAdmin();
+      // Nội dung file font, cắt thành từng phần dưới 1 MB. Font đã vào kho rồi thì không ghi đè được.
+      match /phan/{so} {
+        allow read: if laNhanVien();
+        allow create, update: if laNhanVien()
+          && !exists(/databases/$(database)/documents/dsFont/$(id))
+          && id.matches('[0-9a-f]{40}') && so.matches('[0-9]{2}') && int(so) < 12
+          && request.resource.data.keys().hasOnly(['b'])
+          && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
+        allow delete: if isAdmin();
+      }
+    }
     // Mọi thứ khác: khoá
     match /{document=**} {
       allow read, write: if false;

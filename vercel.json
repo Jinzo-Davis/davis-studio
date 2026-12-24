@@ -15,6 +15,10 @@
     {
       "source": "/ds-file(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/ds-file/sw.js",
+      "headers": [{ "key": "Service-Worker-Allowed", "value": "/ds-file" }]
     }
   ]
 }
