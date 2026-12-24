@@ -6,6 +6,7 @@ import { bao, soVn, thoat } from '../chung';
 import { fontDaCo, kieuGan, layFont, moiFont, THAY_ARIAL, timFont, timTheoTen } from '../kho-font';
 import { batDiem, congCu, trung, ve, veKhung } from '../khung-ve';
 import { chonFont } from '../man-font';
+import { moGo } from './go-chu';
 
 const DONG_VI: MaTran = [1, 0, 0, 1, 0, 0], NHAC = 'Nội dung chữ';
 type Kieu = Pick<DangChu, 'font' | 'co' | 'can' | 'gian' | 'dong'>;
@@ -85,14 +86,14 @@ congCu.chu = {
   async xuong(p) {
     if (dangTao) return;
     const h = trung(p);
-    if (h && laChu(h)) { bv.chon = new Set([h.id]); ve.congCu = 'chon'; lam(); setTimeout(goChu); return; }
+    if (h && laChu(h)) { bv.chon = new Set([h.id]); ve.congCu = 'chon'; lam(); void moGo(h.id, p); return; }
     const o = batDiem(p);
     dangTao = true;
     try {
       const d = await dung({ loai: 'chu', nd: NHAC, ...kieuCu(), xep: { kieu: 'thang' }, mt: [1, 0, 0, 1, o.x, o.y], duong: [] });
       ve.congCu = 'chon';
       them('Chữ', d, 'xanh');
-      setTimeout(goChu);
+      void moGo([...bv.chon][0]);
     } catch (e) { bao((e as Error).message); } finally { dangTao = false; }
   },
   di(p) { batDiem(p); veKhung(); },

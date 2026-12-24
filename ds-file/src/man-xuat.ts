@@ -52,7 +52,7 @@ ${sot.length ? `<div class="canh"><p>${[sotHinh && `${sotHinh} hình nằm trong
         bao(`Đã xuất ${tep.name}`);
       } else {
         taiXuong(`${ten}.${k}`, chu, k);
-        bao(`Đã tải ${ten}.${k} về máy`);
+        bao(`Đã tải ${ten}.${k} vào thư mục Tải về. Muốn chọn chỗ lưu, dùng Chrome hoặc Edge trên máy tính.`);
       }
     } catch (x) {
       if (!daHuy(x) && (await hoi('Chưa xuất được', (x as Error).message, chu ? ['Tải về máy', 'Đóng'] : ['Đóng'])) === 0 && chu) taiXuong(`${ten}.${k}`, chu, k);

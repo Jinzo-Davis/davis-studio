@@ -3,11 +3,12 @@ import type { MocGian, Truc } from '../../loi/gian-deu';
 import { khongCat } from '../../loi/anh-demo';
 import { FileNgoai } from '../../loi/svg';
 import { batCo, lamMoiCot, moBang, veCot } from './bang';
-import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, taoMoi, xoa, type Can } from './ban-ve';
+import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, danBang, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, taoMoi, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
-import { doiNut, soNutChon, xoaNut } from './cong-cu/nut';
+import { dangGo, xongGo } from './cong-cu/go-chu';
+import { doiDoan, doiNut, themDiem, tachGoc, ttNut, xoaNut } from './cong-cu/nut';
 import './cong-cu/ve-hinh';
 import { boBat, congCu, datPhimCach, ganKhung, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
 import { ALT, bangPhim, CTRL, phimCua } from './phim';
@@ -35,9 +36,9 @@ const CONG_CU: [TenCongCu, string, string, string][] = [
 ];
 const GIUP: Record<TenCongCu, string> = {
   chon: 'Lăn chuột: phóng to. Giữ phím cách và kéo: di chuyển trang. Đang kéo hình, nhấp chuột phải: nhân bản.',
-  nut: 'Chữ nhật: kéo góc để bo tròn. Hình khác: kéo điểm nút, bấm đúp lên nét để thêm điểm, Delete để xóa.',
+  nut: 'Kéo nét để uốn cong. Bấm đúp lên nét: thêm điểm. Bấm đúp vào điểm: xóa điểm. Kéo ở chỗ trống: chọn nhiều điểm. Chữ nhật: kéo góc để bo tròn.',
   but: 'Bấm: đoạn thẳng. Bấm giữ và kéo: đường cong. Bấm điểm đầu: khép kín. Enter: kết thúc đường hở.',
-  cn: 'Kéo để vẽ. Giữ Shift: hình vuông.', tron: 'Kéo để vẽ. Giữ Shift: tròn đều.', dagiac: 'Nhập số cạnh rồi kéo để vẽ. Giữ Shift: đều hai chiều.', chu: 'Bấm chỗ cần đặt chữ, rồi gõ ở cột bên phải. Bấm đúp vào chữ để sửa lại.', do: 'Kéo từ điểm này tới điểm kia. Giữ Shift: đo ngang hoặc dọc.',
+  cn: 'Kéo để vẽ. Giữ Shift: hình vuông.', tron: 'Kéo để vẽ. Giữ Shift: tròn đều.', dagiac: 'Nhập số cạnh rồi kéo để vẽ. Giữ Shift: đều hai chiều.', chu: 'Bấm chỗ cần đặt chữ rồi gõ luôn. Sửa lại thì bấm đúp vào chữ.', do: 'Kéo từ điểm này tới điểm kia. Giữ Shift: đo ngang hoặc dọc.',
 };
 let oVe = false;
 
@@ -68,7 +69,7 @@ function manVe() {
   oVe = true;
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
-<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><details class="menu tren"><summary>Demo</summary><div><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="danh">Ảnh gửi khách</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
+<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="tab" title="Mở thêm một tab để làm file khác">Tab mới</button><details class="menu tren"><summary>Demo</summary><div><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="danh">Ảnh gửi khách</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
 <div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}<b class="nho">Giãn đều</b>${GIAN.map(([r, m, t, k]) => `<button data-gian="${r},${m}">${t}<kbd>Shift+${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
 <div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}</nav>
@@ -77,6 +78,7 @@ function manVe() {
     ht: hoanTac, ll: lamLai, mo: () => { roi(); void manMo({ veLai: manVe, moTep, moi }); }, luu: () => void luu(), lm: () => void luu(true),
     xuat: () => { if (!bv.hinh.some((h) => !h.an && !khongCat(h))) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
     dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), danh: () => void anhKhach(),
+    tab: () => { window.open(location.pathname, '_blank'); },
     phim: bangPhim, to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
   };
   for (const [id, f] of Object.entries(bam)) $('#' + id).onclick = f;
@@ -89,8 +91,8 @@ function manVe() {
   capNhat();
   vuaKhung();
 }
-function roi() { congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
-function datCongCu(c: TenCongCu) { if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
+function roi() { xongGo(); congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
+function datCongCu(c: TenCongCu) { xongGo(); if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
 
 function capNhat() {
   const s = daSua();
@@ -117,15 +119,15 @@ function capNhat() {
 /** Dòng dưới hàng nút: cảnh báo đường hở, tuỳ chọn của công cụ đang dùng. */
 let khoaNgu = '';
 function nguCanh() {
-  const ho = duongHo(), xem = chuCanXem(), n = soNutChon(), e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id)]);
+  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id)]);
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
   e.innerHTML = (ho.length ? `<span class="ho" role="status">${ho.length} đường chưa khép kín: ${thoat(ten.slice(0, 2).join(', '))}${ten.length > 2 ? '…' : ''}</span><button class="nut" id="xemho">Xem</button><button class="nut" id="noikin">Nối kín</button>` : '')
     + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span><button class="nut" id="xemchu">Xem</button>${xem.length > 1 && xem.some((h) => h.xem === 'lech') ? '<button class="nut" id="xemhet">Đã xem hết</button>' : ''}` : '')
     + (ve.congCu === 'dagiac' ? `<label class="ngang">Số cạnh <input type="text" inputmode="numeric" id="canh" value="${ve.canh}"></label>` : '')
-    + (ve.congCu === 'nut' && n ? '<button class="nut" id="nnhon">Góc nhọn</button><button class="nut" id="nmem">Cong mềm</button><button class="nut" id="nxoa">Xóa điểm</button>' : '')
-    + `<span class="mo nho giup" title="${GIUP[ve.congCu]}">${GIUP[ve.congCu]}</span>`;
+    + (n?.cn ? '<button class="nut" id="ntach">Chỉnh từng điểm</button>' : n ? ([['nthem', 'Thêm điểm', n.doan], ['nxoa', 'Xóa điểm', n.nut], ['ncong', 'Uốn cong', n.doan], ['nthang', 'Làm thẳng', n.doan], ['nnhon', 'Góc nhọn', n.nut], ['nmem', 'Cong mềm', n.nut]] as const).map(([id, t, co]) => `<button class="nut" id="${id}"${co ? '' : ' disabled'}>${t}</button>`).join('') : '')
+    + `<span class="mo nho giup" title="${giup}">${giup}</span>`;
   const gan = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
   let i = 0;
   gan('xemho', () => { const ds = duongHo(), o = ds[i++ % ds.length]; bv.chon = new Set([o.h.id]); ve.congCu = 'chon'; lam(); const c = o.p.dau, d = o.p.doan[o.p.doan.length - 1].d, r = Math.max(o.mm, 8); vuaKhung({ x: (c.x + d.x) / 2 - r, y: (c.y + d.y) / 2 - r, w: 2 * r, h: 2 * r }); });
@@ -135,6 +137,10 @@ function nguCanh() {
   gan('nnhon', () => doiNut('nhon'));
   gan('nmem', () => doiNut('mem'));
   gan('nxoa', xoaNut);
+  gan('nthem', themDiem);
+  gan('ncong', () => doiDoan('cong'));
+  gan('nthang', () => doiDoan('thang'));
+  gan('ntach', tachGoc);
   const c = document.getElementById('canh') as HTMLInputElement | null;
   if (c) c.onchange = () => { const v = parseInt(c.value); if (v >= 3 && v <= 60) ve.canh = v; else bao('Số cạnh từ 3 đến 60.'); c.value = String(ve.canh); };
 }
@@ -161,7 +167,7 @@ const PHIM: Record<string, TenCongCu> = { v: 'chon', f10: 'nut', a: 'nut', f5: '
 const PHIM_CAN: Record<string, Can> = Object.fromEntries(CAN.map(([c, , k]) => [k.toLowerCase(), c]));
 const vuaChon = () => { const k = khungCua(dangChon()); if (k) vuaKhung(k); };
 const PHIM_CTRL: Record<string, () => void> = {
-  g: nhomLai, u: boNhom, d: nhanBan, c: chep, v: () => dan(), y: lamLai, k: tachRoi, l: gopLai, e: () => $('#xuat').click(), i: () => void moTep(), f9: () => moBang('song'),
+  g: nhomLai, u: boNhom, d: nhanBan, c: chep, v: () => void danBang(), y: lamLai, k: tachRoi, l: gopLai, e: () => $('#xuat').click(), i: () => void moTep(), f9: () => moBang('song'),
   x: () => { chep(); xoa(); },
   q: () => suaChon(doiSangDuong),
   a: () => { bv.chon = new Set(bv.hinh.filter((h) => !h.an && !h.khoa).map((h) => h.id)); lam(); },
@@ -175,7 +181,7 @@ addEventListener('keydown', (e) => {
   if ($<HTMLDialogElement>('#hoi').open) return;
   const lenh = e.ctrlKey || e.metaKey, phim = phimCua(e), dich = e.target as Element;
   if (lenh && phim === 's') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void luu(e.shiftKey); return; }
-  if (lenh && phim === 'o') { e.preventDefault(); void moTep(); return; }
+  if (lenh && phim === 'o') { e.preventDefault(); xongGo(); void moTep(); return; }
   if (!oVe || dich.matches?.('input, select, textarea')) return;
   if (tam.hinh) { if (phim === '+') congCu[ve.congCu].nhan?.(); return e.preventDefault(); } // đang kéo dở thì không nhận lệnh khác
   const tren = !!dich.matches?.('button, summary');

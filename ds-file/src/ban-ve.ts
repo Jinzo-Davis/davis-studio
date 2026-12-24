@@ -6,11 +6,11 @@ import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bao, hoi, soVn } from './chung';
-import { chonLuu, daHuy, ghi, ghiThang, khoDoc, khoGhi, khoXoa, taiXuong, xinQuyen } from './tep';
+import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoKhoa, khoXoa, taiXuong, xinQuyen } from './tep';
 
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
 export interface MauGoc { id: string; ma: string; ten: string; luc: number }
-interface Nhap { ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc }
+interface Nhap { luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc }
 
 export const bv = {
   hinh: [] as Hinh[],
@@ -44,12 +44,30 @@ export const dangChon = () => [...bv.chon].map((id) => bv.hinh.find((h) => h.id 
 export const coTruoc = () => truoc.length > 0;
 export const coSau = () => sau.length > 0;
 
+// Mỗi tab một bản nháp riêng. Tab đang mở giữ một khóa, nên biết bản nháp nào là của tab đã đóng.
+const giuTab = (id: string, cho: number): Promise<boolean> => new Promise((xong) => {
+  if (!navigator.locks) return xong(true);
+  navigator.locks.request('ds-tab-' + id, cho ? { signal: AbortSignal.timeout(cho) } : {}, () => { xong(true); return new Promise(() => {}); }).catch(() => xong(false));
+});
+const maTab: Promise<string> = (async () => {
+  let cu: string | null = null;
+  try { cu = sessionStorage.getItem('ds-tab'); } catch { /* máy không cho nhớ */ }
+  // Tải lại trang thì khóa cũ nhả ngay; tab nhân đôi thì khóa vẫn bị giữ, phải lấy mã mới.
+  if (cu && (await giuTab(cu, 800))) return cu;
+  const moi = crypto.randomUUID();
+  try { sessionStorage.setItem('ds-tab', moi); } catch { /* như trên */ }
+  await giuTab(moi, 0);
+  return moi;
+})();
 let hen = 0;
+async function ghiNhap() {
+  const k = 'nhap:' + (await maTab);
+  await (daSua() ? khoGhi(k, { luc: Date.now(), ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc, demo: bv.demo } satisfies Nhap) : khoXoa(k));
+}
 function luuNhap() {
   clearTimeout(hen);
   hen = window.setTimeout(() => {
-    const viec = daSua() ? khoGhi('nhap', { ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc, demo: bv.demo } satisfies Nhap) : khoXoa('nhap');
-    viec.catch(() => bao('Không lưu được bản nháp trong trình duyệt. Nhớ bấm Lưu thường xuyên.'));
+    ghiNhap().catch(() => bao('Không lưu được bản nháp trong trình duyệt. Nhớ bấm Lưu thường xuyên.'));
   }, 400);
 }
 
@@ -200,7 +218,20 @@ export function gian(truc: Truc, moc: MocGian) {
   bao(`Đã giãn đều ${ks.length} hình, ${moc === 'khe' ? 'khe hở' : 'cách nhau'} ${soVn(cach)} mm.`);
 }
 let bangTam: Hinh[] = [];
-export function chep() { bangTam = bv.hinh.filter((h) => bv.chon.has(h.id)); if (bangTam.length) bao(`Đã chép ${bangTam.length} hình`); }
+let lucChep = 0;
+export function chep() {
+  const ds = bv.hinh.filter((h) => bv.chon.has(h.id));
+  if (!ds.length) return;
+  bangTam = ds; lucChep = Date.now();
+  khoGhi('bangTam', { luc: lucChep, ds }).catch(() => {}); // để dán được ở tab khác
+  bao(`Đã chép ${ds.length} hình`);
+}
+/** Dán lần chép mới nhất, kể cả chép ở tab khác. */
+export async function danBang() {
+  const k = await khoDoc<{ luc: number; ds: Hinh[] }>('bangTam').catch(() => undefined);
+  if (k && k.luc > lucChep) { bangTam = k.ds; lucChep = k.luc; }
+  dan();
+}
 export function dan(ds = bangTam, lech = 5) {
   if (!ds.length) return;
   const id = new Map(ds.map((h) => [h.id, crypto.randomUUID()])), co = cacNhom(), nhom = new Map<string, string>();
@@ -293,8 +324,10 @@ export async function luu(banMoi = false): Promise<boolean> {
   const { hinh, giong } = bv, svg = noiDung();
   try {
     if (!ghiThang()) {
-      taiXuong(bv.ten + '.svg', svg, 'svg');
-      bao('Trình duyệt này không ghi thẳng vào thư mục được. File đã tải về máy. Nên dùng Chrome hoặc Edge.');
+      const ten = await hoiTai(bv.ten, 'svg');
+      if (!ten) return false;
+      taiXuong(ten + '.svg', svg, 'svg');
+      bv.ten = ten;
     } else {
       let tep = banMoi ? undefined : bv.tep;
       if (tep) {
@@ -337,15 +370,26 @@ export async function luu(banMoi = false): Promise<boolean> {
   }
 }
 
+/** Hỏi mở lại các bản vẽ dở của tab này và của những tab đã đóng. */
 export async function moNhap() {
-  const n = await khoDoc<Nhap>('nhap').catch(() => undefined);
-  if (!n) return;
-  try {
-    const hinh = docSvg(n.svg);
-    const c = await hoi('Mở lại bản đang vẽ dở?', `"${n.ten}" chưa kịp lưu ở lần trước.`, ['Mở lại', 'Bỏ bản này']);
-    if (c === 1) await khoXoa('nhap');
-    else thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false), bv.demo = n.demo;
-  } catch { await khoXoa('nhap'); }
+  const cua = 'nhap:' + (await maTab);
+  const giu = new Set((await navigator.locks?.query().catch(() => undefined))?.held?.map((l) => l.name?.replace('ds-tab-', 'nhap:')));
+  const khoa = ((await khoKhoa().catch(() => [])) as string[]).filter((k) => k === cua || k === 'nhap' || (k.startsWith('nhap:') && !giu.has(k)));
+  const ds = (await Promise.all(khoa.map(async (k) => ({ k, n: await khoDoc<Nhap>(k).catch(() => undefined) })))).filter((x): x is { k: string; n: Nhap } => !!x.n);
+  ds.sort((a, b) => Number(b.k === cua) - Number(a.k === cua) || (b.n.luc ?? 0) - (a.n.luc ?? 0));
+  for (const [i, { k, n }] of ds.entries()) {
+    try {
+      const hinh = docSvg(n.svg), con = ds.length - i - 1;
+      if ((await hoi('Mở lại bản đang vẽ dở?', `"${n.ten}" chưa kịp lưu ở lần trước.${con ? ` Còn ${con} bản dở khác: mở thêm tab mới để lấy lại.` : ''}`, ['Mở lại', 'Bỏ bản này'])) !== 1) {
+        thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false);
+        bv.demo = n.demo;
+        if (k !== cua) { await ghiNhap(); await khoXoa(k); }
+        lam();
+        return;
+      }
+    } catch { /* bản nháp hỏng: bỏ */ }
+    await khoXoa(k).catch(() => {});
+  }
 }
 
 export const tenXuat = () => khongDau(bv.ten).replace(/[\\/:*?"<>|]/g, '-') || 'file-cat';

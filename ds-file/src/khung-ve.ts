@@ -31,6 +31,8 @@ export const nhin = { k: 4, gx: 60, gy: 60 };
 /** Hình đang kéo dở và phần xem trước, chưa ghi vào lịch sử. */
 export const tam = { hinh: null as Hinh[] | null, xem: null as DuongCon[] | null };
 export const datTam = (h: Hinh[] | null) => { tam.hinh = h; veKhung(); };
+/** Đang gõ chữ trên bản vẽ: trả về phần xử lý chuột nếu bấm vào chữ đang gõ. */
+export const goTay = { cho: null as ((p: Diem) => CongCu | null) | null };
 let phimCach = false, dau: { p: Diem; ten: string; them?: Diem } | null = null;
 
 const el = () => $<HTMLElement>('#khung');
@@ -239,12 +241,13 @@ export function ganKhung() {
   e.onpointerdown = (ev) => {
     if (keo || ev.button > 1) return;
     xa();
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    const q = cho(ev);
+    const q = cho(ev), go = ev.button === 0 && !phimCach && q.x > THUOC && q.y > THUOC ? goTay.cho?.(mm(q)) ?? null : null;
+    if (ev.button !== 1 && !go) (document.activeElement as HTMLElement | null)?.blur?.();
     e.setPointerCapture(ev.pointerId);
     if (ev.button === 1 || phimCach) { ev.preventDefault(); keo = 'trang'; cu = { x: q.x - nhin.gx, y: q.y - nhin.gy }; return; }
     dup = ev.timeStamp - bamCu.t < 400 && gan(q);
     bamCu = { t: dup ? -1e9 : ev.timeStamp, ...q };
+    if (go) { keo = go; go.xuong(mm(q), ev, ev.target as Element); return; }
     const thuoc = q.x < THUOC || q.y < THUOC, g = thuoc || ve.congCu !== 'chon' || (ev.target as Element).hasAttribute('data-num') || congCu.chon.giu?.(mm(q)) || trung(mm(q)) ? null : ganGiong(mm(q));
     giongChon = g;
     if (thuoc && q.x < THUOC && q.y < THUOC) return;
@@ -259,6 +262,7 @@ export function ganKhung() {
     keo = congCu[ve.congCu];
     keo.xuong(mm(q), ev, ev.target as Element);
   };
+  e.onmousedown = (ev) => { if (goTay.cho) ev.preventDefault(); }; // giữ ô gõ chữ không mất tiêu điểm
   e.oncontextmenu = (ev) => ev.preventDefault();
   e.onpointermove = (ev) => {
     const q = cho(ev);

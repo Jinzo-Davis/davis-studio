@@ -8,7 +8,7 @@ export const phimCua = (e: KeyboardEvent) => (/^Key[A-Z]$/.test(e.code) ? e.code
 
 const F = mac ? 'fn+' : '';
 const BANG: [string, [string, string][]][] = [
-  ['Công cụ', [['V', 'Chọn'], [`${F}F10 hoặc A`, 'Shape: bo góc chữ nhật, chỉnh điểm nút'], [`${F}F5 hoặc S`, 'Bút vẽ'], [`${F}F6 hoặc M`, 'Chữ nhật'], [`${F}F7 hoặc O`, 'Hình tròn'], [`${F}F8 hoặc X`, 'Chữ'], ['Y', 'Đa giác'], ['D', 'Đo khoảng cách'], ['Phím cách', 'Đổi qua lại giữa Chọn và công cụ vừa dùng']]],
+  ['Công cụ', [['V', 'Chọn'], [`${F}F10 hoặc A`, 'Shape: bo góc, uốn nét, chỉnh điểm nút'], [`${F}F5 hoặc S`, 'Bút vẽ'], [`${F}F6 hoặc M`, 'Chữ nhật'], [`${F}F7 hoặc O`, 'Hình tròn'], [`${F}F8 hoặc X`, 'Chữ'], ['Y', 'Đa giác'], ['D', 'Đo khoảng cách'], ['Phím cách', 'Đổi qua lại giữa Chọn và công cụ vừa dùng']]],
   ['Sắp xếp', [[`${CTRL}+G`, 'Nhóm'], [`${CTRL}+U`, 'Bỏ nhóm, tách dãy lỗ'], [`${CTRL}+K`, 'Tách rời từng đường, từng lỗ'], [`${CTRL}+L`, 'Gộp thành một hình'], [mac ? 'Control+Q' : 'Ctrl+Q', 'Chuyển hình, chữ thành đường cong'], [`${CTRL}+F9`, 'Contour ra ngoài hoặc vào trong'], [mac ? 'Shift+fn+↑, ↓' : 'Shift+PgUp, PgDn', 'Đưa lên trên cùng, xuống dưới cùng'], ['Kéo + chuột phải', 'Nhân bản tới chỗ thả (hoặc bấm + khi đang kéo)'], [`${CTRL}+D`, 'Nhân bản lệch 5 mm'], ['+', 'Nhân bản tại chỗ']]],
   ['Căn hàng (hình chọn sau cùng làm mốc)', [['L, R, T, B', 'Mép trái, phải, trên, dưới'], ['C', 'Thẳng tâm theo chiều dọc'], ['E', 'Thẳng tâm theo chiều ngang']]],
   ['Giãn đều (hình đầu và cuối đứng yên)', [['Shift+E', 'Hàng ngang, tâm cách đều'], ['Shift+C', 'Hàng dọc, tâm cách đều'], ['Shift+P', 'Hàng ngang, khe hở đều'], ['Shift+A', 'Hàng dọc, khe hở đều'], ['Shift+L, R, T, B', 'Theo mép trái, phải, trên, dưới']]],

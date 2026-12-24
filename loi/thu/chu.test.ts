@@ -114,3 +114,14 @@ test('nét khác chiều nhau theo độ lồng: tô kiểu nào cũng ra đúng
   expect(o.some((a) => a.a < 0) && o.some((a) => a.a > 0)).toBe(true);
   for (const a of o) if (a.a < 0) expect(o.some((b) => b.a > 0 && trong(a, b))).toBe(true);
 });
+
+test('con trỏ gõ chữ: mỗi ký tự một chỗ, khớp mép chữ, đúng cả khi căn giữa và nhiều dòng', async () => {
+  const { viTriCon } = await import('../chu'), { readFileSync } = await import('node:fs');
+  const p = new PhongChu(new Uint8Array(readFileSync('ds-file/public/font/liberationsans.ttf')));
+  const d: DangChu = { loai: 'chu', nd: 'Ánh H\nHH', font: { id: 'x', ten: 'x' }, co: 10, can: 'giua', gian: 0, dong: 1.6, xep: { kieu: 'thang' }, mt: [1, 0, 0, 1, 50, 20], duong: [] };
+  const c = viTriCon(p, d);
+  expect(c.map((r) => r.map((q) => q.i))).toEqual([[0, 1, 2, 3, 4, 5], [6, 7, 8]]);
+  for (const r of c) expect((r[0].duoi.x + r[r.length - 1].duoi.x) / 2).toBeCloseTo(50, 6);
+  expect(c[1][0].duoi.y - c[0][0].duoi.y).toBeCloseTo(16, 6);
+  expect(viTriCon(p, { ...d, nd: '' })).toHaveLength(1);
+});

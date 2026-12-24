@@ -214,7 +214,9 @@ input[type=color] { width: 60px; height: 36px; padding: 2px; border: 1px solid #
 .dai button:disabled, .dai input:disabled { opacity: .4; }
 /* Câu giúp luôn một dòng: xuống dòng sẽ đẩy vùng vẽ lệch giữa lúc đang kéo. */
 .giup { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#ngu { min-width: 0; }
+#ngu { min-width: 0; gap: 8px; }
+#ngu .giup { min-width: 50px; }
+#ngu .nut { padding: 0 10px; }
 h2.cach { margin-top: 14px; }
 .dai .vien { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #14171a; }
 .dai .khong { background: linear-gradient(to top right, #fff calc(50% - 1.2px), #c2410c calc(50% - 1.2px), #c2410c calc(50% + 1.2px), #fff calc(50% + 1.2px)); }
@@ -230,3 +232,8 @@ h2.cach { margin-top: 14px; }
 .trang-cdr label { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .canh p { margin: 0 0 8px; }
 .canh .nut { background: #fff; }
+
+.go-chu { position: fixed; width: 320px; height: 24px; padding: 0; border: 0; opacity: 0; pointer-events: none; white-space: pre; overflow: hidden; resize: none; z-index: -1; }
+.con-tro { animation: nhay 1.1s steps(1) infinite; }
+@keyframes nhay { 55% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .con-tro { animation: none; } }

@@ -2,8 +2,8 @@ import { khungCua, khungDang, type Diem, type Hinh, type Khung } from '../../../
 import { coGian } from '../../../loi/song-song';
 import { bv, cungNhom, dan, dangChon, lam, sua, suaDuoc } from '../ban-ve';
 import { soVn } from '../chung';
-import { goChu } from './chu';
-import { batDiem, batKhoi, congCu, datTam, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
+import { dangGo, lopGo, moGo } from './go-chu';
+import { batDiem, batKhoi, congCu, datTam, goTay, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
 /** Đang kéo bản sao, hình gốc đứng yên. */
@@ -71,7 +71,7 @@ congCu.chon = {
   },
   giu: trongChon,
   di(p) {
-    const c = dangChon().length && trongChon(p) ? 'move' : 'default';
+    const c = goTay.cho?.(p) ? 'text' : !dangGo() && dangChon().length && trongChon(p) ? 'move' : 'default';
     if (c !== this.contro) { this.contro = c; veKhung(); }
   },
   nhan() {
@@ -95,8 +95,9 @@ congCu.chon = {
     lam();
   },
   bo() { datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
-  dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); setTimeout(goChu); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
+  dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); void moGo(h.id, p); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
   lop() {
+    if (dangGo()) return lopGo();
     if (quet) { const a = px(quet); return `<rect x="${a.x}" y="${a.y}" width="${quet.w * nhin.k}" height="${quet.h * nhin.k}" fill="#1a5fd0" fill-opacity=".07" stroke="#1a5fd0"/>`; }
     const ds = (tam.hinh ? tam.hinh.slice(nhanBan ? bv.hinh.length : 0) : bv.hinh).filter((h) => daChon(h) && !h.an), b = khungCua(ds);
     if (!b) return '';

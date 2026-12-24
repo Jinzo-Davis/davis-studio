@@ -167,12 +167,10 @@ function mocKin(q: Diem[], day: boolean): number {
   return L ? s / L : 0;
 }
 
-export interface KetQuaChu { duong: DuongCon[]; thieu: string[]; tran: boolean }
-
-/** Tính lại nét chữ theo thông số. Chưa có chữ nào vẽ được thì `duong` rỗng. */
-export function dungChu(font: PhongChu, d: DangChu): KetQuaChu {
-  const thieu = new Set<string>(), dong = d.nd.split('\n').map((t) => font.dan(t, d.co, d.gian, thieu));
-  const daiNhat = Math.max(0, ...dong.map((r) => r.rong)), x = d.xep, can = { trai: 0, giua: 0.5, phai: 1 }[d.can];
+const CAN = { trai: 0, giua: 0.5, phai: 1 };
+/** Đường nền theo kiểu xếp. `daiNhat`: bề dài dòng dài nhất. */
+function chonNen(d: DangChu, daiNhat: number): { nen: Nen; tran: boolean } {
+  const x = d.xep, can = CAN[d.can];
   let nen: Nen = (s, dy) => ({ p: { x: s, y: dy }, goc: 0 }), tran = false;
   if (x.kieu === 'tron') {
     const len = x.phia === 'tren';
@@ -199,6 +197,34 @@ export function dungChu(font: PhongChu, d: DangChu): KetQuaChu {
     nen = (s, dy) => t.nen(s + x.lech, dy);
     tran = daiNhat > t.dai + 1e-6;
   }
+  return { nen, tran };
+}
+
+/** Chỗ đặt con trỏ khi gõ chữ ngay trên bản vẽ: chân và đỉnh con trỏ ở trước ký tự thứ `i` của nội dung. */
+export interface ConTro { i: number; duoi: Diem; tren: Diem }
+export function viTriCon(font: PhongChu, d: DangChu): ConTro[][] {
+  const bo = new Set<string>(), dong = d.nd.split('\n'), rong = (t: string) => (t ? font.dan(t, d.co, d.gian, bo).rong : 0), dai = dong.map(rong);
+  const { nen } = chonNen(d, Math.max(0, ...dai)), [a, b, c, e, f, g] = d.mt, dat = (p: Diem): Diem => ({ x: a * p.x + c * p.y + f, y: b * p.x + e * p.y + g });
+  let dau = 0;
+  return dong.map((t, k) => {
+    const y = k * d.co * d.dong, ra: ConTro[] = [];
+    let i = 0;
+    for (const kt of ['', ...t]) {
+      i += kt.length;
+      const { p, goc } = nen(rong(t.slice(0, i)) - dai[k] * CAN[d.can], y), len = (h: number) => dat({ x: p.x + Math.sin(goc) * h, y: p.y - Math.cos(goc) * h });
+      ra.push({ i: dau + i, duoi: len(-0.25 * d.co), tren: len(1.2 * d.co) });
+    }
+    dau += t.length + 1;
+    return ra;
+  });
+}
+
+export interface KetQuaChu { duong: DuongCon[]; thieu: string[]; tran: boolean }
+
+/** Tính lại nét chữ theo thông số. Chưa có chữ nào vẽ được thì `duong` rỗng. */
+export function dungChu(font: PhongChu, d: DangChu): KetQuaChu {
+  const thieu = new Set<string>(), dong = d.nd.split('\n').map((t) => font.dan(t, d.co, d.gian, thieu));
+  const can = CAN[d.can], { nen, tran } = chonNen(d, Math.max(0, ...dong.map((r) => r.rong)));
   const buoc = d.co * d.dong;
   const net = dong.flatMap((r, i) => r.chu.map((c) => {
     const giua = c.x + c.rong / 2, { p, goc } = nen(giua - r.rong * can, i * buoc), C = Math.cos(goc), S = Math.sin(goc);

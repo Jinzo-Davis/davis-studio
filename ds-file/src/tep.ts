@@ -1,4 +1,6 @@
 // Mở/lưu file trên máy và trên NAS (ổ RaiDrive, thư mục Synology Drive) qua Chrome/Edge.
+import { $, hoiForm, thoat } from './chung';
+
 declare global {
   interface Window {
     showOpenFilePicker?(o?: object): Promise<FileSystemFileHandle[]>;
@@ -65,6 +67,13 @@ export async function ghi(tep: FileSystemFileHandle, chu: string): Promise<void>
   if ((await (await tep.getFile()).text()) !== chu) throw new Error('Đọc lại file thấy nội dung không khớp.');
 }
 
+/** Trình duyệt không cho web chọn thư mục: hỏi tên và nói rõ file sẽ nằm ở đâu. Trả tên, hoặc null nếu hủy. */
+export async function hoiTai(ten: string, kieu: Kieu): Promise<string | null> {
+  const c = await hoiForm('Tải file về máy', `<label class="o">Tên file (.${kieu})<input type="text" id="tentai" value="${thoat(ten)}"></label><p>File sẽ vào thư mục Tải về.</p><p class="mo">Trình duyệt này không cho trang web chọn thư mục lưu. Muốn chọn chỗ lưu và ghi thẳng vào NAS, mở DS File bằng Chrome hoặc Edge trên máy tính.</p>`, ['Tải về', 'Hủy']);
+  if (c !== 0) return null;
+  return $<HTMLInputElement>('#tentai').value.trim().replace(/[\\/:*?"<>|]/g, '-').replace(new RegExp(`\\.${kieu}$`, 'i'), '') || ten;
+}
+
 export function taiXuong(ten: string, chu: string, kieu: Kieu) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([chu], { type: LOAI[kieu][1] }));
@@ -103,4 +112,5 @@ function kho<T>(mode: IDBTransactionMode, viec: (s: IDBObjectStore) => IDBReques
 }
 export const khoDoc = <T>(k: string) => kho<T | undefined>('readonly', (s) => s.get(k));
 export const khoGhi = (k: string, v: unknown) => kho('readwrite', (s) => s.put(v, k));
+export const khoKhoa = () => kho('readonly', (s) => s.getAllKeys());
 export const khoXoa = (k: string) => kho('readwrite', (s) => s.delete(k));

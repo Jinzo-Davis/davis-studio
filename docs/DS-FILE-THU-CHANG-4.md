@@ -40,3 +40,11 @@ File `Backup_of_…` của Corel được bỏ qua. File nhiều trang ra nhiề
 
 ## E. Cắt thử
 Mở một mẫu `.cdr` đang chạy hằng ngày, xuất `.ai`, cắt và đo lại. Màu và kích thước phải giống lúc xuất từ Corel.
+
+## Bổ sung: Shape, gõ chữ trên bản vẽ, thêm font, nhiều tab
+
+1. **Shape (F10).** Kéo thẳng vào nét để uốn cong. Bấm đúp lên nét để thêm điểm, bấm đúp vào điểm để xóa. Bấm vào nét rồi dùng các nút Thêm điểm, Uốn cong, Làm thẳng. Kéo ở chỗ trống để quét chọn nhiều điểm. Chữ nhật: kéo góc vẫn là bo tròn; bấm "Chỉnh từng điểm" hoặc bấm đúp lên cạnh để chỉnh như đường cong.
+2. **Gõ chữ.** Bấm đúp vào dòng chữ rồi gõ ngay tại đó, thử với bộ gõ đang dùng ở xưởng (Unikey, bộ gõ của Mac). Esc hoặc bấm ra ngoài là xong.
+3. **Font.** Kho có sẵn 84 họ font, 52 font mới đều đủ dấu tiếng Việt.
+4. **Nhiều tab.** Bấm "Tab mới" để làm thêm file. Chép ở tab này, dán được ở tab kia. Mỗi tab giữ bản nháp riêng.
+5. **Lưu.** Chrome, Edge trên máy tính: chọn được chỗ lưu. Trình duyệt khác: app hỏi tên rồi tải về thư mục Tải về.
