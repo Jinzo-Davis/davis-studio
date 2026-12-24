@@ -1,5 +1,6 @@
 // Vùng vẽ: thước, lưới, phóng to, bắt điểm. Từng công cụ nằm trong cong-cu/.
-import { cach2, ganNhat, khungCua, khungDang, netGay, nho, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
+import { cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
+import { batNet } from '../../loi/bat-net';
 import { bv, duongHo, lam, sua } from './ban-ve';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
 
@@ -8,6 +9,8 @@ export interface CongCu {
   xuong(p: Diem, ev: PointerEvent, bam: Element): void;
   keo?(p: Diem, ev: PointerEvent): void;
   tha?(ev: PointerEvent): void;
+  /** Trả true nếu nhấn ở đây là của công cụ, không phải của đường gióng nằm dưới. */
+  giu?(p: Diem): boolean;
   /** Nhấp chuột phải (hoặc phím +) khi đang kéo. */
   nhan?(): void;
   /** Di chuột khi không nhấn. */
@@ -28,7 +31,7 @@ export const nhin = { k: 4, gx: 60, gy: 60 };
 /** Hình đang kéo dở và phần xem trước, chưa ghi vào lịch sử. */
 export const tam = { hinh: null as Hinh[] | null, xem: null as DuongCon[] | null };
 export const datTam = (h: Hinh[] | null) => { tam.hinh = h; veKhung(); };
-let phimCach = false, dau: { p: Diem; ten: string } | null = null;
+let phimCach = false, dau: { p: Diem; ten: string; them?: Diem } | null = null;
 
 const el = () => $<HTMLElement>('#khung');
 export const px = (p: Diem): Diem => ({ x: p.x * nhin.k + nhin.gx, y: p.y * nhin.k + nhin.gy });
@@ -98,16 +101,35 @@ export function batDiem(p: Diem, bo: (h: Hinh) => boolean = () => false, them: D
   if (ve.luoi) thu({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 }, 'Lưới');
   return dau ? (dau as { p: Diem }).p : tuDo;
 }
-/** Khi dời cả khối: thử bắt 9 điểm mốc của khung, trả về độ dời. */
-export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boolean): Diem {
+/** Điểm mốc của khối đang dời. `diem`: bắt vào điểm khác. `net`: bắt vào nét. */
+export interface Moc { diem: Diem[]; net: Diem[]; toanLo: boolean }
+const LO_TO = 6; // mm: hình tròn tới cỡ này coi là lỗ, chỉ tính tâm
+export function mocKhoi(ds: Hinh[], b: Khung, tay: Diem): Moc {
+  const laLo = ({ dang: d }: Hinh) => d.loai === 'lo' || (d.loai === 'tron' && Math.max(d.w, d.h) <= LO_TO), toanLo = ds.every(laLo);
+  const tat = ds.flatMap(({ dang: d }) => (d.loai === 'lo' ? tamLo(d).tam : d.loai === 'tron' && Math.max(d.w, d.h) <= LO_TO ? [{ x: d.x + d.w / 2, y: d.y + d.h / 2 }] : diemBat(d).map((q) => q.p))).sort((p, q) => cach2(p, tay) - cach2(q, tay));
+  const buoc = Math.max(1, Math.floor(tat.length / 40)), khung = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => ({ x: b.x + b.w * u, y: b.y + b.h * v })));
+  return { toanLo, net: tat.filter((_, i) => i < 20 || i % buoc === 0), diem: [...tat.slice(0, 1), ...(toanLo ? [khung[4]] : khung)] };
+}
+/** Khi dời cả khối: thử bắt các điểm mốc, trả về độ dời. */
+export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boolean, { diem: moc, net, toanLo }: Moc): Diem {
   dau = null;
   const tuDo = { x: tron1(b.x + dx) - b.x, y: tron1(b.y + dy) - b.y };
   if (!ve.bat) return tuDo;
-  const moc = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => ({ x: b.x + b.w * u, y: b.y + b.h * v })));
+  const xa = 8 / nhin.k, trongTam = (h: Hinh) => { const k = khungDang(h.dang); return k.x < b.x + b.w + dx + xa && k.x + k.w > b.x + dx - xa && k.y < b.y + b.h + dy + xa && k.y + k.h > b.y + dy - xa; };
+  const dich = bv.hinh.filter((h) => hien(h) && !bo(h) && h.dang.loai !== 'lo' && h.dang.loai !== 'chu' && !(h.dang.loai === 'tron' && Math.max(h.dang.w, h.dang.h) <= LO_TO) && trongTam(h)).flatMap((h) => netGay(h.dang));
+  const n = batNet(net.map((m) => ({ x: m.x + dx, y: m.y + dy })), dich, xa);
+  const theoNet = () => {
+    dau = { p: n!.cho[0], ten: toanLo ? 'Tâm lỗ trên nét' : 'Trên nét', them: n!.cho[1] };
+    // Mới khớp một nét ngang hoặc dọc: chiều còn lại vẫn làm tròn 0,1 mm.
+    return { x: n!.cho.length < 2 && Math.abs(n!.n.x) < 1e-9 ? tuDo.x : dx + n!.x, y: n!.cho.length < 2 && Math.abs(n!.n.y) < 1e-9 ? tuDo.y : dy + n!.y };
+  };
+  // Khối lỗ khớp được cả hai cạnh thì ưu tiên hơn bắt vào một điểm lẻ.
+  if (toanLo && n && n.cho.length > 1) return theoNet();
   let gan = 8 / nhin.k, ra = tuDo;
   const thu = (q: Diem, ten: string) => { for (const m of moc) { const d = Math.max(Math.abs(m.x + dx - q.x), Math.abs(m.y + dy - q.y)); if (d < gan) { gan = d; dau = { p: q, ten }; ra = { x: q.x - m.x, y: q.y - m.y }; } } };
   for (const h of bv.hinh) if (hien(h) && !bo(h)) for (const q of diemBat(h.dang)) thu(q.p, q.ten);
   if (dau) return ra;
+  if (n) return theoNet();
   // Đường gióng: mép hoặc giữa khung, ngang và dọc tính riêng.
   for (const [k, g, d, o, w] of [['x', 'd', dx, b.x, b.w], ['y', 'n', dy, b.y, b.h]] as const) {
     let gan = 6 / nhin.k;
@@ -166,7 +188,7 @@ export function veKhung() {
   }).join('');
   const xem = tam.xem ? veHinh({ id: '', ten: '', mau: 'do', dang: { loai: 'duong', duong: tam.xem } }, '#1a5fd0') : '';
   let bat = '';
-  if (dau) { const q = px(dau.p); bat = `<path d="M${q.x - 6} ${q.y - 6}l12 12m0 -12l-12 12" stroke="#c2410c" stroke-width="1.8"/><text x="${q.x + 11}" y="${q.y - 9}" font-size="12" fill="#a93a0a" stroke="#fff" stroke-width="3" paint-order="stroke">${dau.ten}</text>`; }
+  if (dau) { const q = px(dau.p); bat = `<path d="M${q.x - 6} ${q.y - 6}l12 12m0 -12l-12 12" stroke="#c2410c" stroke-width="1.8"/><text x="${q.x + 11}" y="${q.y - 9}" font-size="12" fill="#a93a0a" stroke="#fff" stroke-width="3" paint-order="stroke">${dau.ten}</text>`; if (dau.them) { const z = px(dau.them); bat += `<path d="M${z.x - 6} ${z.y - 6}l12 12m0 -12l-12 12" stroke="#c2410c" stroke-width="1.8"/>`; } }
   const g = (truc: 'd' | 'n') => bv.giong[truc].map((v, i) => (keoGiong?.truc === truc && keoGiong.i === i ? keoGiong.v : v)).concat(keoGiong?.truc === truc && keoGiong.i < 0 ? [keoGiong.v] : [])
     .map((v, i) => { if (v === null) return ''; const t = v * k + (truc === 'd' ? gx : gy), c = giongChon?.truc === truc && giongChon.i === i; return `<path d="${truc === 'd' ? `M${t} 0V${H}` : `M0 ${t}H${W}`}" stroke="${c ? '#c2410c' : '#0e8a9a'}" stroke-dasharray="7 4" stroke-width="${c ? 2 : 1.2}"/>`; }).join('');
   const giong = g('d') + g('n'), kg = keoGiong?.v != null ? (keoGiong.truc === 'd' ? nhanMm(keoGiong.v * k + gx, THUOC + 22, `X ${soVn(keoGiong.v)} mm`, '#0b6d7a') : nhanMm(THUOC + 60, keoGiong.v * k + gy - 8, `Y ${soVn(keoGiong.v)} mm`, '#0b6d7a')) : '';
@@ -223,7 +245,7 @@ export function ganKhung() {
     if (ev.button === 1 || phimCach) { ev.preventDefault(); keo = 'trang'; cu = { x: q.x - nhin.gx, y: q.y - nhin.gy }; return; }
     dup = ev.timeStamp - bamCu.t < 400 && gan(q);
     bamCu = { t: dup ? -1e9 : ev.timeStamp, ...q };
-    const thuoc = q.x < THUOC || q.y < THUOC, g = thuoc || ve.congCu !== 'chon' || (ev.target as Element).hasAttribute('data-num') || trung(mm(q)) ? null : ganGiong(mm(q));
+    const thuoc = q.x < THUOC || q.y < THUOC, g = thuoc || ve.congCu !== 'chon' || (ev.target as Element).hasAttribute('data-num') || congCu.chon.giu?.(mm(q)) || trung(mm(q)) ? null : ganGiong(mm(q));
     giongChon = g;
     if (thuoc && q.x < THUOC && q.y < THUOC) return;
     if (thuoc || g) {

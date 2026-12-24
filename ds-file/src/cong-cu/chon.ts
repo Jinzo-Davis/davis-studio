@@ -3,22 +3,36 @@ import { coGian } from '../../../loi/song-song';
 import { bv, cungNhom, dan, dangChon, lam, sua, suaDuoc } from '../ban-ve';
 import { soVn } from '../chung';
 import { goChu } from './chu';
-import { batDiem, batKhoi, congCu, datTam, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
+import { batDiem, batKhoi, congCu, datTam, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
 /** Đang kéo bản sao, hình gốc đứng yên. */
 let nhanBan = false, cuoi: [Diem, PointerEvent] | null = null;
 const datNhan = (b: boolean) => { nhanBan = b; cuoi = null; congCu.chon.contro = b ? 'copy' : 'default'; };
 const daChon = (h: Hinh) => bv.chon.has(h.id);
+let moc: Moc, choBam: Hinh | null | undefined;
+/**
+ * Bấm trong khung chọn thì kéo cả khối đang chọn, không cần trúng nét.
+ * Trừ khi trúng một hình chưa chọn nằm gọn trong khung: khi đó lấy hình ấy.
+ */
+function trongChon(p: Diem): boolean {
+  const ds = dangChon().filter((h) => !h.an), k = khungCua(ds);
+  if (!k || ds.some((h) => h.khoa) || p.x < k.x || p.y < k.y || p.x > k.x + k.w || p.y > k.y + k.h) return false;
+  const h = trung(p);
+  if (!h || daChon(h)) return true;
+  const q = khungDang(h.dang);
+  return !(q.x >= k.x && q.y >= k.y && q.x + q.w <= k.x + k.w && q.y + q.h <= k.y + k.h);
+}
 const chiLo = () => { const d = dangChon(); return d.length > 0 && d.every((h) => h.dang.loai === 'lo'); };
 
 congCu.chon = {
   contro: 'default',
   xuong(p, ev, bam) {
-    p0 = p; kieu = ''; qua = false; datNhan(false);
+    p0 = p; kieu = ''; qua = false; datNhan(false); choBam = undefined;
     const num = bam.getAttribute('data-num'), b = khungCua(dangChon());
     if (num && b) { if (suaDuoc()) { [u, v] = num.split(',').map(Number); cu = b; kieu = 'gian'; } return; }
     const h = trung(p);
+    if (b && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !(h && daChon(h)) && trongChon(p)) { choBam = h ?? null; cu = b; kieu = 'doi'; moc = mocKhoi(dangChon(), b, p); return; }
     if (!h) { if (!ev.shiftKey) bv.chon.clear(); kieu = 'quet'; lam(); return; }
     // Giữ Ctrl để chọn riêng một hình trong nhóm.
     const ds = ev.ctrlKey || ev.metaKey ? [h] : cungNhom(h).filter((q) => !q.an);
@@ -26,7 +40,7 @@ congCu.chon = {
     else if (!ds.every(daChon) || ev.ctrlKey || ev.metaKey) bv.chon = new Set(ds.map((q) => q.id));
     lam();
     const k = khungCua(dangChon());
-    if (k && !ev.shiftKey && !dangChon().some((q) => q.khoa)) { cu = k; kieu = 'doi'; }
+    if (k && !ev.shiftKey && !dangChon().some((q) => q.khoa)) { cu = k; kieu = 'doi'; moc = mocKhoi(dangChon(), k, p); }
   },
   keo(p, ev) {
     if (!qua && Math.hypot(p.x - p0.x, p.y - p0.y) * nhin.k < 4) return;
@@ -39,7 +53,8 @@ congCu.chon = {
     if (kieu === 'doi') {
       let dx = p.x - p0.x, dy = p.y - p0.y;
       if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-      const d = batKhoi(cu, dx, dy, boQua ?? (() => false));
+      const d = batKhoi(cu, dx, dy, boQua ?? (() => false), moc);
+      if (ev.shiftKey) { if (!dx) d.x = 0; if (!dy) d.y = 0; }
       n = { ...cu, x: cu.x + d.x, y: cu.y + d.y };
     } else {
       const q = batDiem(p, boQua);
@@ -54,6 +69,11 @@ congCu.chon = {
     }
     try { const t = coGian(bv.hinh, daChon, cu, n); datTam(nhanBan ? [...bv.hinh, ...t.filter(daChon)] : t); } catch { /* co quá nhỏ so với dãy lỗ: giữ hình trước đó */ }
   },
+  giu: trongChon,
+  di(p) {
+    const c = dangChon().length && trongChon(p) ? 'move' : 'default';
+    if (c !== this.contro) { this.contro = c; veKhung(); }
+  },
   nhan() {
     if (nhanBan || (kieu !== 'doi' && kieu !== 'gian')) return;
     const c = cuoi;
@@ -64,6 +84,8 @@ congCu.chon = {
     const t = tam.hinh, q = quet, sao = nhanBan;
     datNhan(false);
     tam.hinh = null; quet = null; kieu = '';
+    // Chỉ bấm mà không kéo: chọn hình ở chỗ bấm, hoặc bỏ chọn, như thường lệ.
+    if (!qua && choBam !== undefined) bv.chon = new Set(choBam ? cungNhom(choBam).filter((h) => !h.an).map((h) => h.id) : []);
     if (t) return sao ? dan(t.slice(bv.hinh.length), 0) : sua(t);
     if (q) {
       const trong = (h: Hinh) => { const k = khungDang(h.dang); return k.x >= q.x && k.y >= q.y && k.x + k.w <= q.x + q.w && k.y + k.h <= q.y + q.h; };
