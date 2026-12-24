@@ -1,0 +1,16 @@
+{
+  "name": "davis-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config ds-file/vite.config.ts",
+    "build": "tsc -p . && vite build --config ds-file/vite.config.ts && node cong-cu/chep-studio.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

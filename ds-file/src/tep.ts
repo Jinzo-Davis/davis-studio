@@ -1,0 +1,86 @@
+// Mở/lưu file trên máy và trên NAS (ổ RaiDrive, thư mục Synology Drive) qua Chrome/Edge.
+declare global {
+  interface Window {
+    showOpenFilePicker?(o?: object): Promise<FileSystemFileHandle[]>;
+    showSaveFilePicker?(o?: object): Promise<FileSystemFileHandle>;
+    showDirectoryPicker?(o?: object): Promise<FileSystemDirectoryHandle>;
+  }
+  interface FileSystemHandle {
+    queryPermission?(o: object): Promise<PermissionState>;
+    requestPermission?(o: object): Promise<PermissionState>;
+  }
+}
+
+export type Kieu = 'svg' | 'ai' | 'dxf';
+const LOAI: Record<Kieu, [string, string]> = {
+  svg: ['File DS File', 'image/svg+xml'],
+  ai: ['Illustrator 8', 'application/postscript'],
+  dxf: ['DXF', 'application/dxf'],
+};
+const loc = (k: Kieu) => [{ description: LOAI[k][0], accept: { [LOAI[k][1]]: ['.' + k] } }];
+
+export const ghiThang = () => !!window.showSaveFilePicker;
+export const daHuy = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+export async function chonMo(): Promise<{ ten: string; chu: string; tep?: FileSystemFileHandle } | null> {
+  if (window.showOpenFilePicker) {
+    const [tep] = await window.showOpenFilePicker({ types: loc('svg') });
+    return { ten: tep.name, chu: await (await tep.getFile()).text(), tep };
+  }
+  return new Promise((xong) => {
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = '.svg';
+    i.onchange = async () => { const f = i.files?.[0]; xong(f ? { ten: f.name, chu: await f.text() } : null); };
+    i.oncancel = () => xong(null);
+    i.click();
+  });
+}
+
+export const chonLuu = (ten: string, kieu: Kieu, canh?: FileSystemHandle) =>
+  window.showSaveFilePicker!({ suggestedName: ten, types: loc(kieu), ...(canh ? { startIn: canh } : {}) });
+
+export async function xinQuyen(h: FileSystemHandle, mode: 'read' | 'readwrite'): Promise<boolean> {
+  if (!h.requestPermission) return true;
+  return (await h.queryPermission!({ mode })) === 'granted' || (await h.requestPermission({ mode })) === 'granted';
+}
+
+/** Ghi rồi đọc lại so nội dung: ổ mạng có thể báo xong mà file chưa đủ. */
+export async function ghi(tep: FileSystemFileHandle, chu: string): Promise<void> {
+  if (!(await xinQuyen(tep, 'readwrite'))) throw new Error('Chrome chưa được phép ghi vào file này.');
+  const w = await tep.createWritable();
+  try {
+    await w.write(chu);
+  } catch (e) {
+    await w.abort().catch(() => {});
+    throw e;
+  }
+  await w.close();
+  if ((await (await tep.getFile()).text()) !== chu) throw new Error('Đọc lại file thấy nội dung không khớp.');
+}
+
+export function taiXuong(ten: string, chu: string, kieu: Kieu) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([chu], { type: LOAI[kieu][1] }));
+  a.download = ten;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+
+// ---- Kho nhỏ trong trình duyệt: bản nháp và thư mục NAS đã chọn
+function kho<T>(mode: IDBTransactionMode, viec: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((xong, loi) => {
+    const mo = indexedDB.open('ds-file', 1);
+    mo.onupgradeneeded = () => mo.result.createObjectStore('kho');
+    mo.onerror = () => loi(mo.error);
+    mo.onsuccess = () => {
+      const t = mo.result.transaction('kho', mode);
+      const r = viec(t.objectStore('kho'));
+      t.oncomplete = () => { mo.result.close(); xong(r.result); };
+      t.onabort = () => { mo.result.close(); loi(t.error); };
+    };
+  });
+}
+export const khoDoc = <T>(k: string) => kho<T | undefined>('readonly', (s) => s.get(k));
+export const khoGhi = (k: string, v: unknown) => kho('readwrite', (s) => s.put(v, k));
+export const khoXoa = (k: string) => kho('readwrite', (s) => s.delete(k));

@@ -1,0 +1,34 @@
+// Xuất Illustrator 8 (PostScript). Giữ đúng cấu trúc của write_ai8 trong cong-cu/convert.py,
+// là bản đã cắt thử thành công trên RDWorks ngày 24/12/2026.
+import { khongDau, khungCua, PT_MM, thanhDuong, type Diem, type Hinh } from './hinh-hoc';
+import { MAU } from './mau';
+
+const NET_PT = 0.216;
+const LE_PT = 10;
+
+export function xuatAi8(ds: Hinh[], tieuDe: string): string {
+  const k = khungCua(ds);
+  if (!k) throw new Error('Bản vẽ chưa có hình nào để xuất.');
+  const P = (z: Diem) => `${((z.x - k.x) / PT_MM + LE_PT).toFixed(4)} ${((k.y + k.h - z.y) / PT_MM + LE_PT).toFixed(4)}`;
+  const W = k.w / PT_MM + 2 * LE_PT, H = k.h / PT_MM + 2 * LE_PT;
+  const ten = khongDau(tieuDe).replace(/[()\\]/g, ' ');
+  let o = '%!PS-Adobe-3.0 \n%%Creator: Adobe Illustrator(R) 8.0\n%%AI8_CreatorVersion: 8.0\n'
+    + `%%For: (Davis) ()\n%%Title: (${ten})\n%%CreationDate: () ()\n`
+    + `%%BoundingBox: 0 0 ${Math.ceil(W)} ${Math.ceil(H)}\n`
+    + `%%HiResBoundingBox: 0 0 ${W.toFixed(4)} ${H.toFixed(4)}\n`
+    + '%%DocumentProcessColors: Cyan Magenta Yellow Black\n%AI5_FileFormat 4.0\n%AI3_ColorUsage: Color\n'
+    + `%AI3_TemplateBox: ${(W / 2).toFixed(1)} ${(H / 2).toFixed(1)} ${(W / 2).toFixed(1)} ${(H / 2).toFixed(1)}\n`
+    + `%AI3_TileBox: 0 0 ${W.toFixed(1)} ${H.toFixed(1)}\n%AI3_DocumentPreview: None\n`
+    + `%AI5_ArtSize: ${W.toFixed(4)} ${H.toFixed(4)}\n%AI5_RulerUnits: 1\n%AI5_ArtFlags: 0 0 0 1 0 0 1 0 0\n`
+    + '%AI5_TargetResolution: 800\n%AI5_NumLayers: 1\n%AI8_OpenToView: 0 0 1 1 1 1 1 0 0 0 0 0 0 1 0 1 1 0\n'
+    + '%AI5_OpenViewLayers: 7\n%%PageOrigin:0 0\n%%EndComments\n%%BeginProlog\n%%EndProlog\n%%BeginSetup\n%%EndSetup\n'
+    + '%AI5_BeginLayer\n1 1 1 1 0 0 0 79 128 255 0 100 Lb\n(Layer 1) Ln\n0 A\n';
+  for (const h of ds) {
+    const p = thanhDuong(h.dang);
+    o += MAU[h.mau].cmyk.map((c) => c.toFixed(4)).join(' ') + ' K\n';
+    o += `0 i 0 J 0 j ${NET_PT.toFixed(4)} w 4 M []0 d\n${P(p.dau)} m\n`;
+    for (const s of p.doan) o += s.loai === 'L' ? `${P(s.d)} l\n` : `${P(s.a)} ${P(s.b)} ${P(s.d)} c\n`;
+    o += p.kin ? 's\n' : 'S\n';
+  }
+  return o + 'LB\n%AI5_EndLayer--\n%%PageTrailer\ngsave annotatepage grestore showpage\n%%Trailer\n%%EOF\n';
+}
