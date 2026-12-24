@@ -1,8 +1,8 @@
 import { docSvg } from '../../loi/svg';
 import { $, anhXem, bao, hoi, thoat } from './chung';
-import { daHuy, khoDoc, khoGhi, xinQuyen } from './tep';
+import { daHuy, docTep, khoDoc, khoGhi, laCdr, xinQuyen, type TepMo } from './tep';
 
-interface Noi { veLai(): void; moTep(ten?: string, chu?: string, tep?: FileSystemFileHandle): Promise<void>; moi(): Promise<void> }
+interface Noi { veLai(): void; moTep(f?: TepMo): Promise<void>; moi(): Promise<void> }
 interface The { ten: string; chu: string; tep: FileSystemFileHandle; luc: number }
 const TOI_DA = 200;
 
@@ -10,10 +10,11 @@ export async function manMo(noi: Noi) {
   let goc: FileSystemDirectoryHandle | undefined, con: FileSystemDirectoryHandle[] = [], dang: FileSystemDirectoryHandle | undefined;
   let the: The[] = [], loi = 0, thua = 0, dangDoc = false, can = false, luot = 0;
 
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Mở file</span></div><button id="ve">Quay lại bản vẽ</button><button id="chon1">Chọn một file</button><button id="moi" class="chinh">Tạo file mới</button></header>
+  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Mở file</span></div><button id="ve">Quay lại bản vẽ</button><button id="doikho">Đổi kho .cdr</button><button id="chon1">Chọn một file</button><button id="moi" class="chinh">Tạo file mới</button></header>
 <div class="than"><nav class="muc" aria-label="Thư mục trên NAS"></nav><main class="mo-file"><div class="hang"><h1 id="td">Mở file</h1><input type="search" id="tim" placeholder="Tìm theo tên file" aria-label="Tìm theo tên file"></div><div id="nd"></div></main></div>`;
   $('#ve').onclick = noi.veLai;
   $('#chon1').onclick = () => void noi.moTep();
+  $('#doikho').onclick = async () => (await import('./man-doi-kho')).manDoiKho({ veLai: noi.veLai, moTep: noi.moTep });
   $('#moi').onclick = () => void noi.moi();
   $('#tim').oninput = () => noiDung();
   const conO = () => !!document.querySelector('#nd');
@@ -36,10 +37,10 @@ export async function manMo(noi: Noi) {
       const ds = the.filter((t) => t.ten.toLowerCase().includes(q));
       nd.innerHTML = (ds.length ? `<div class="luoi-the">${ds.map((t) => {
         const duoi = t.ten.slice(-3).toLowerCase();
-        let anh = `<span class="mo nho">File .${duoi} của phần mềm khác, bấm để nhập</span>`;
-        try { anh = anhXem(docSvg(t.chu), t.ten); } catch { /* giữ dòng chữ ở trên */ }
-        return `<button class="the" data-t="${the.indexOf(t)}"><div class="hinh">${anh}</div><div class="chu"><b>${thoat(t.ten.replace(/\.(svg|dxf)$/i, ''))}</b><span class="mo nho">.${duoi}, sửa ${new Date(t.luc).toLocaleDateString('vi-VN')}</span></div></button>`;
-      }).join('')}</div>` : `<p class="mo">${q ? 'Không có file nào khớp tên này.' : 'Thư mục này chưa có file .svg hoặc .dxf nào.'}</p>`)
+        let anh = `<span class="mo nho">File .${duoi} của ${duoi === 'cdr' ? 'CorelDRAW' : 'phần mềm khác'}, bấm để nhập</span>`;
+        if (duoi !== 'cdr') try { anh = anhXem(docSvg(t.chu), t.ten); } catch { /* giữ dòng chữ ở trên */ }
+        return `<button class="the" data-t="${the.indexOf(t)}"><div class="hinh">${anh}</div><div class="chu"><b>${thoat(t.ten.replace(/\.(svg|dxf|cdr)$/i, ''))}</b><span class="mo nho">.${duoi}, sửa ${new Date(t.luc).toLocaleDateString('vi-VN')}</span></div></button>`;
+      }).join('')}</div>` : `<p class="mo">${q ? 'Không có file nào khớp tên này.' : 'Thư mục này chưa có file .svg, .dxf hoặc .cdr nào.'}</p>`)
         + (thua ? `<br><p class="mo">Chỉ hiện ${TOI_DA} file đầu, còn ${thua} file. Vào thư mục con hoặc bấm "Chọn một file".</p>` : '')
         + (loi ? `<br><p class="mo">${loi} file không đọc được.</p>` : '');
       nd.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => { b.onclick = () => { const t = the[+b.dataset.t!]; void moThe(t); }; });
@@ -47,7 +48,7 @@ export async function manMo(noi: Noi) {
   }
   // Đọc lại ngay lúc mở: có thể người khác vừa lưu sau khi danh sách hiện ra.
   async function moThe(t: The) {
-    try { await noi.moTep(t.ten, await (await t.tep.getFile()).text(), t.tep); } catch (e) { await hoi('Không mở được file', (e as Error).message, ['Đóng']); }
+    try { await noi.moTep(await docTep(await t.tep.getFile(), t.tep)); } catch (e) { await hoi('Không mở được file', (e as Error).message, ['Đóng']); }
   }
   async function doc(d: FileSystemDirectoryHandle) {
     const l = ++luot;
@@ -58,11 +59,11 @@ export async function manMo(noi: Noi) {
       for await (const h of d.values()) {
         if (h.name.startsWith('.') || h.name.startsWith('@') || h.name.startsWith('#')) continue; // thư mục hệ thống của Synology
         if (h.kind === 'directory') muc.push(h as FileSystemDirectoryHandle);
-        else if (/\.(svg|dxf)$/i.test(h.name)) tep.push(h as FileSystemFileHandle);
+        else if (/\.(svg|dxf|cdr)$/i.test(h.name)) tep.push(h as FileSystemFileHandle);
       }
       const ten = (a: FileSystemHandle, b: FileSystemHandle) => a.name.localeCompare(b.name, 'vi', { numeric: true });
       tep.sort(ten);
-      const kq = await Promise.allSettled(tep.slice(0, TOI_DA).map(async (h) => { const f = await h.getFile(); return { ten: h.name, tep: h, luc: f.lastModified, chu: await f.text() }; }));
+      const kq = await Promise.allSettled(tep.slice(0, TOI_DA).map(async (h) => { const f = await h.getFile(); return { ten: h.name, tep: h, luc: f.lastModified, chu: laCdr(h.name) ? '' : await f.text() }; }));
       if (l !== luot) return;
       if (d === goc) con = muc.sort(ten);
       the = kq.flatMap((k) => (k.status === 'fulfilled' ? [k.value] : [])).sort((a, b) => b.luc - a.luc);

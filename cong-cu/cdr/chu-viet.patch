@@ -1,0 +1,23 @@
+--- a/src/lib/libcdr_utils.cpp
++++ b/src/lib/libcdr_utils.cpp
+@@ -200,7 +200,9 @@
+       break;
+     }
+   }
+-  return doubleAcute ? 0xee : 0;
++  // DS File: VNI and TCVN3 text uses these bytes too; the workshop has no Hungarian files
++  (void)doubleAcute;
++  return 0;
+ }
+ 
+ // Text from CorelDRAW for Mac (charset 0, Mac Central European code page): its Hungarian
+@@ -225,7 +227,8 @@
+       break;
+     }
+   }
+-  return mac;
++  (void)mac;
++  return false;   // DS File: as above
+ }
+ 
+ static const uint32_t macCentralEurope[128] =   // 0x80..0xff

@@ -5,6 +5,8 @@ import { chiaNho, chuoiD, dienTich, khungCua, khungDuong, thanhDuong, trongDaGia
 export interface KieuAnh { da: string; khac: string; nen: string; /** Tô kín hình khắc kín (chữ luôn tô kín). */ toKin: boolean }
 /** Chỗ dành cho hình khắc: chỉ để điền, không cắt, không có trong ảnh. */
 export const laCho = (h: Hinh) => !!h.dien && h.dang.loai !== 'chu';
+/** Hình chỉ để giữ chỗ, không bao giờ xuất đi cắt: chỗ điền, và chữ kho chưa có font. */
+export const khongCat = (h: Hinh) => laCho(h) || h.xem === 'font';
 const LO_NHO = 4; // mm²: nhỏ hơn thì coi là lỗ khâu, vẽ màu tối
 
 export type Vai = 'mieng' | 'lo' | 'cham' | 'net';
@@ -30,7 +32,7 @@ export const doSang = (mau: string) => [0.299, 0.587, 0.114].reduce((a, h, i) =>
 
 /** Cạnh dài của ảnh là `canh` điểm ảnh. */
 export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000): { svg: string; w: number; h: number } {
-  const ds = tat.filter((h) => !h.an && !laCho(h) && !(h.dang.loai === 'chu' && h.dang.ghiChu)), k = khungCua(ds);
+  const ds = tat.filter((h) => !h.an && !khongCat(h) && !(h.dang.loai === 'chu' && h.dang.ghiChu)), k = khungCua(ds);
   if (!k) throw new Error('Không có hình nào để làm ảnh.');
   const le = Math.max(k.w, k.h) * 0.06, W = k.w + 2 * le, H = k.h + 2 * le, ti = canh / Math.max(W, H), n = Math.max(W, H) / 1000;
   const chuCat = ds.filter((h) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu').flatMap((h) => thanhDuong(h.dang).map((p) => ({ p, h }))), cat = chuCat.map((c) => c.p);

@@ -17,6 +17,12 @@ export const timFont = (id: string) => moiFont().find((f) => f.id === id);
 /** Font cùng họ, gần với kiểu đậm/nghiêng cần nhất. */
 export const kieuGan = (ho: string, dam: boolean, nghieng: boolean) =>
   moiFont().filter((f) => f.ho === ho).sort((a, b) => lech(a, dam, nghieng) - lech(b, dam, nghieng))[0] as FontMeta | undefined;
+/** Font cùng tên với font ghi trong file .cdr. Không có thì thôi, không thay bằng font khác. */
+export function timTheoTen(ten: string, dam: boolean, nghieng: boolean): FontMeta | undefined {
+  const gon = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, ''), co = (t: string) => moiFont().find((f) => gon(f.ho) === gon(t))?.ho;
+  const ngan = ten.replace(/([\s_-]+(bold|italic|regular))+$/i, ''), ho = co(ten) ?? co(ngan);
+  return ho === undefined ? undefined : kieuGan(ho, dam || /bold/i.test(ten.slice(ngan.length)), nghieng || /italic/i.test(ten.slice(ngan.length)));
+}
 const lech = (f: FontMeta, dam: boolean, nghieng: boolean) => (f.dam === dam ? 0 : 1) + (f.nghieng === nghieng ? 0 : 2);
 
 const da = new Map<string, PhongChu>(), dang = new Map<string, Promise<PhongChu>>();
@@ -44,7 +50,7 @@ export function layFont(id: string, ten = ''): Promise<PhongChu> {
   if (!p) {
     p = (async () => {
       const f = timFont(id);
-      if (!f) throw new Error(`Kho chưa có font ${ten}. Chữ vẫn hiện và xuất đúng, nhưng muốn sửa thì chọn font khác.`);
+      if (!f) throw new Error(id.startsWith('thieu:') ? `Kho chưa có font ${ten}. Thêm font này vào kho hoặc chọn font khác.` : `Kho chưa có font ${ten}. Chữ vẫn hiện và xuất đúng, nhưng muốn sửa thì chọn font khác.`);
       const [{ PhongChu, laFontHoa }, b] = await Promise.all([import('../../loi/chu'), byte(f)]);
       const o = new PhongChu(b, { wght: f.wght, bang: f.bang });
       if (o.bang === 'tcvn3' && !laFontHoa(f.ho)) {

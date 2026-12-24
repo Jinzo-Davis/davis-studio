@@ -1,7 +1,7 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
 import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
 import { doi, doiCho, khongDau, khungCua, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
-import { laCho } from '../../loi/anh-demo';
+import { khongCat } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
@@ -218,7 +218,7 @@ export const nhanBan = () => dan(bv.hinh.filter((h) => bv.chon.has(h.id)));
 export interface Ho { h: Hinh; p: DuongCon; mm: number }
 let nhoHo: { hinh: Hinh[] | null; ds: Ho[] } = { hinh: null, ds: [] };
 export function duongHo(): Ho[] {
-  if (nhoHo.hinh !== bv.hinh) nhoHo = { hinh: bv.hinh, ds: bv.hinh.flatMap((h) => (h.an || laCho(h) || h.mau === 'xanh' || h.dang.loai !== 'duong' ? [] : h.dang.duong.filter((p) => !p.kin).map((p) => {
+  if (nhoHo.hinh !== bv.hinh) nhoHo = { hinh: bv.hinh, ds: bv.hinh.flatMap((h) => (h.an || khongCat(h) || h.mau === 'xanh' || h.dang.loai !== 'duong' ? [] : h.dang.duong.filter((p) => !p.kin).map((p) => {
     const c = p.doan[p.doan.length - 1].d;
     return { h, p, mm: Math.sqrt((c.x - p.dau.x) ** 2 + (c.y - p.dau.y) ** 2) };
   }))) };
@@ -231,6 +231,9 @@ export function noiKinHet() {
   const id = new Set(lam.map((o) => o.h.id));
   sua(bv.hinh.map((h) => (id.has(h.id) && h.dang.loai === 'duong' ? { ...h, dang: { loai: 'duong', duong: h.dang.duong.map(noiKin) } } : h)));
 }
+
+/** Chữ dựng lại từ .cdr chưa được xem. */
+export const chuCanXem = () => bv.hinh.filter((h) => h.xem && !h.an);
 
 // ---- Mở, lưu
 function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, giong: Giong, daLuu: boolean) {

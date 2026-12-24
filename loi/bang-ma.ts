@@ -34,3 +34,18 @@ export function doanBangMa(ten: string, co: (ma: number) => boolean): BangMa {
   if (/^\s*vni/i.test(ten) && !co(0x1eef)) return 'vni';
   return 'unicode';
 }
+
+// ---- Chiều ngược lại: đọc chữ gõ bằng font VNI, TCVN3 trong file cũ.
+/** Windows tiếng Việt (bảng mã 1258) đọc các byte này thành chữ khác; đưa về đúng byte trước khi tra. */
+const BYTE_1258 = new Map([...'\u0102\u0300\u0110\u0309\u01a0\u01af\u0303\u0103\u0301\u0111\u0323\u01a1\u01b0\u20ab'].map((c, i) => [c, String.fromCharCode([0xc3, 0xcc, 0xd0, 0xd2, 0xd5, 0xdd, 0xde, 0xe3, 0xec, 0xf0, 0xf2, 0xf5, 0xfd, 0xfe][i])]));
+const nguoc = (m: Map<string, string>) => new Map([...m].map(([c, ma]) => [ma, c]));
+const NGUOC = { vni: nguoc(VNI), tcvn3: nguoc(T3) };
+export function veUnicode(chu: string, bang: 'vni' | 'tcvn3', fontHoa = false): string {
+  const b = [...chu].map((c) => BYTE_1258.get(c) ?? (c >= '\uf020' && c <= '\uf0ff' ? String.fromCharCode(c.charCodeAt(0) - 0xf000) : c)), m = NGUOC[bang];
+  let ra = '';
+  for (let i = 0; i < b.length; i++) {
+    const hai = i + 1 < b.length ? m.get(b[i] + b[i + 1]) ?? m.get(b[i] + (b[i] === b[i].toUpperCase() ? b[i + 1].toUpperCase() : b[i + 1])) : undefined;
+    if (hai) { ra += hai; i++; } else ra += m.get(b[i]) ?? b[i];
+  }
+  return fontHoa ? ra.toUpperCase() : ra;
+}

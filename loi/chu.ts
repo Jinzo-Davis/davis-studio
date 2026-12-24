@@ -19,6 +19,8 @@ export class PhongChu {
   readonly bang: BangMa;
   /** Chiều cao chữ hoa, theo đơn vị của font. */
   readonly caoHoa: number;
+  /** Cỡ chữ (ô vuông em), theo đơn vị của font. */
+  readonly em: number;
   /** Font chữ hoa đi kèm (TCVN3): dùng cho chữ hoa có dấu. */
   hoa?: PhongChu;
   private f: hb.Font;
@@ -30,6 +32,7 @@ export class PhongChu {
     this.co = new Set(face.collectUnicodes());
     if (!this.co.size || !(face.upem > 0)) throw new Error('File này không phải font .ttf/.otf hoặc đã bị hỏng.');
     this.f = new hb.Font(face);
+    this.em = face.upem;
     if (o.wght) this.f.setVariations([new hb.Variation('wght', o.wght)]);
     const ten = (...id: number[]) => { for (const i of id) { const t = face.getName(i, 'en')?.trim(); if (t) return t; } return ''; };
     this.ten = ten(16, 1, 4) || 'Font không tên';

@@ -134,7 +134,7 @@ export function veCot() {
   if (bang && bang.id !== maChon()) dongBang();
   const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo');
   const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
-  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.nhom, h.khoa, h.an, h.dang.loai])]);
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.dang.loai])]);
   const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
   if (khoa === khoaCot && cot.childElementCount) {
     cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });

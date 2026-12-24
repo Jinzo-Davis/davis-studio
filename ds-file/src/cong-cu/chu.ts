@@ -3,7 +3,7 @@ import { doiCho, khungDuong, thanhDuong, type DangChu, type Hinh, type MaTran, t
 import { vienDaDoi } from '../../../loi/song-song';
 import { bv, dangChon, lam, ngatGop, sua, suaDuoc, them } from '../ban-ve';
 import { bao, soVn, thoat } from '../chung';
-import { fontDaCo, kieuGan, layFont, moiFont, timFont } from '../kho-font';
+import { fontDaCo, kieuGan, layFont, moiFont, timFont, timTheoTen } from '../kho-font';
 import { batDiem, congCu, trung, ve, veKhung } from '../khung-ve';
 import { chonFont } from '../man-font';
 
@@ -59,10 +59,22 @@ export async function suaChu(f: (d: DangChu) => DangChu, gop = '', giuTam = fals
       if (giuTam && a && b) d = doiCho(d, [1, 0, 0, 1, a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2]) as DangChu;
       if (!dien) nhoKieu(d);
       doi = true;
-      return { ...h, dang: d };
+      return { ...h, dang: d, xem: undefined };
     });
     if (doi) sua(moi, bv.giong, gop);
   } catch (e) { bao((e as Error).message); lam(); } finally { if (xong) { dangCho--; xong(); } }
+}
+/** Kho vừa có thêm font: dựng lại mọi chữ đang giữ chỗ bằng font đó. */
+async function dungLaiChu() {
+  try {
+    const { dungLai } = await import('../../../loi/nhap-cdr'), { dungChu } = await import('../../../loi/chu'), moi = new Map<string, DangChu>(), can = dangChon()[0];
+    if (!can || !laChu(can)) return;
+    for (const h of bv.hinh) if (h.xem === 'font' && laChu(h) && !h.khoa && h.dang.font.id === can.dang.font.id) {
+      const f = timTheoTen(h.dang.font.ten, false, false);
+      if (f) { const phong = await layFont(f.id, f.ho), d = dungLai(h.dang, { id: f.id, ten: f.ho, phong }); moi.set(h.id, ghep(d, dungChu(phong, d))); }
+    }
+    if (moi.size) sua(bv.hinh.map((h) => (moi.has(h.id) ? { ...h, dang: moi.get(h.id)!, xem: 'lech' } : h)));
+  } catch (e) { bao((e as Error).message); }
 }
 const oNd = () => document.querySelector<HTMLTextAreaElement>('#nd');
 export const goChu = () => { const o = oNd(); o?.focus(); o?.select(); };
@@ -139,7 +151,10 @@ export function htmlChu(ds: Hinh[], bi: boolean, o: (id: string, nhan: string) =
   const d = ds[0].dang as DangChu, f = timFont(d.font.id), t = bi ? ' disabled' : '', cung = <T>(g: (q: DangChu) => T) => ds.every((h) => g(h.dang as DangChu) === g(d));
   const co = (q: 'dam' | 'nghieng') => !!f && moiFont().some((g) => g.ho === f.ho && g[q] !== f[q]);
   const x = d.xep, k = cung((q) => q.xep.kieu) ? x.kieu : '', chon = (v: string, ten: string) => `<option value="${v}"${k === v ? ' selected' : ''}>${ten}</option>`;
-  return `<section><h2>Chữ</h2>${ds.length === 1 ? `<label class="o">Nội dung<textarea id="nd" data-giu="nd" rows="3" spellcheck="false"${t}>${thoat(d.nd)}</textarea></label>` : ''}
+  const x1 = ds.length === 1 ? ds[0].xem : undefined, coFont = x1 === 'font' && timTheoTen(d.font.ten, false, false);
+  const nhac = x1 === 'font' ? `<p class="canh">Kho chưa có font <b>${thoat(d.font.ten)}</b> nên app chỉ giữ chỗ, chữ này không được xuất. ${coFont ? 'Font này vừa có trong kho.' : 'Thêm font vào kho hoặc chọn font khác.'}</p>${coFont ? `<button class="nut" id="dunglai"${t}>Dựng lại chữ</button>` : ''}`
+    : x1 ? `<p class="canh">Chữ dựng lại từ file .cdr, có thể lệch chỗ hoặc lệch cỡ. So với bản trong Corel.</p><button class="nut" id="daxem"${t}>Đã xem, đúng rồi</button>` : '';
+  return `<section><h2>Chữ</h2>${nhac}${ds.length === 1 ? `<label class="o">Nội dung<textarea id="nd" data-giu="nd" rows="3" spellcheck="false"${t}>${thoat(d.nd)}</textarea></label>` : ''}
 <button class="nut font" id="font" data-giu="font"${t}><span class="mo nho">Font</span><b>${cung((q) => q.font.id) ? thoat(d.font.ten) : 'Nhiều font'}</b></button>
 <div class="day"><button class="nut" data-kieu="dam" data-giu="dam" aria-pressed="${!!f?.dam}"${bi || !co('dam') ? ' disabled' : ''}><b>Đậm</b></button><button class="nut" data-kieu="nghieng" data-giu="nghieng" aria-pressed="${!!f?.nghieng}"${bi || !co('nghieng') ? ' disabled' : ''}><i>Nghiêng</i></button></div>
 <div class="day" role="group" aria-label="Căn chữ">${([['trai', 'Trái'], ['giua', 'Giữa'], ['phai', 'Phải']] as const).map(([v, n]) => `<button class="nut" data-canchu="${v}" data-giu="c-${v}" aria-pressed="${cung((q) => q.can) && d.can === v}"${t}>${n}</button>`).join('')}</div>
@@ -176,6 +191,8 @@ export function ganChu(cot: HTMLElement, lamLaiCot: () => void) {
     o.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); o.blur(); } };
   }
   bam('#xeptheo', () => { const c = capXep(dangChon()); if (c) xepTheo(c.chu, c.nen); });
+  bam('#daxem', () => { if (suaDuoc()) sua(bv.hinh.map((h) => (bv.chon.has(h.id) ? { ...h, xem: undefined } : h))); });
+  bam('#dunglai', () => void dungLaiChu());
   bam('#dao', () => void suaChu((d) => (d.xep.kieu === 'duong' ? { ...d, xep: { ...d.xep, dao: !d.xep.dao || undefined, lech: 0 } } : d)));
   bam('[data-canchu]', (e) => void suaChu((d) => ({ ...d, can: e.dataset.canchu as DangChu['can'] }), '', dangChon().every((h) => (h.dang as DangChu).xep.kieu !== 'duong')));
   bam('[data-kieu]', (e) => {

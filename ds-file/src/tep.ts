@@ -11,27 +11,33 @@ declare global {
   }
 }
 
-export type Kieu = 'svg' | 'ai' | 'dxf';
+export type Kieu = 'svg' | 'ai' | 'dxf' | 'csv';
+/** File đang mở. `.cdr` không phải dạng chữ nên nằm ở `byte`. */
+export interface TepMo { ten: string; chu: string; byte?: ArrayBuffer; tep?: FileSystemFileHandle }
 const LOAI: Record<Kieu, [string, string]> = {
   svg: ['File DS File', 'image/svg+xml'],
   ai: ['Illustrator 8', 'application/postscript'],
   dxf: ['DXF', 'application/dxf'],
+  csv: ['Danh sách', 'text/csv'],
 };
 const loc = (k: Kieu) => [{ description: LOAI[k][0], accept: { [LOAI[k][1]]: ['.' + k] } }];
 
 export const ghiThang = () => !!window.showSaveFilePicker;
 export const daHuy = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
-export async function chonMo(): Promise<{ ten: string; chu: string; tep?: FileSystemFileHandle } | null> {
+export const laCdr = (ten: string) => /\.cdr$/i.test(ten);
+export const docTep = async (f: File, tep?: FileSystemFileHandle): Promise<TepMo> => (laCdr(f.name) ? { ten: f.name, chu: '', byte: await f.arrayBuffer(), tep } : { ten: f.name, chu: await f.text(), tep });
+
+export async function chonMo(): Promise<TepMo | null> {
   if (window.showOpenFilePicker) {
-    const [tep] = await window.showOpenFilePicker({ types: [{ description: 'Bản vẽ .svg, .dxf', accept: { 'image/svg+xml': ['.svg'], 'application/dxf': ['.dxf'] } }] });
-    return { ten: tep.name, chu: await (await tep.getFile()).text(), tep };
+    const [tep] = await window.showOpenFilePicker({ types: [{ description: 'Bản vẽ .svg, .dxf, .cdr', accept: { 'image/svg+xml': ['.svg'], 'application/dxf': ['.dxf'], 'application/x-coreldraw': ['.cdr'] } }] });
+    return docTep(await tep.getFile(), tep);
   }
   return new Promise((xong) => {
     const i = document.createElement('input');
     i.type = 'file';
-    i.accept = '.svg,.dxf';
-    i.onchange = async () => { const f = i.files?.[0]; xong(f ? { ten: f.name, chu: await f.text() } : null); };
+    i.accept = '.svg,.dxf,.cdr';
+    i.onchange = async () => { const f = i.files?.[0]; xong(f ? await docTep(f) : null); };
     i.oncancel = () => xong(null);
     i.click();
   });

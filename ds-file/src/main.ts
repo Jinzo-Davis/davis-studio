@@ -1,9 +1,9 @@
 import { doi } from '../../loi/hinh-hoc';
 import type { MocGian, Truc } from '../../loi/gian-deu';
-import { laCho } from '../../loi/anh-demo';
+import { khongCat } from '../../loi/anh-demo';
 import { FileNgoai } from '../../loi/svg';
 import { batCo, lamMoiCot, moBang, veCot } from './bang';
-import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, suaChon, taoMoi, xoa, type Can } from './ban-ve';
+import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duocBo, duongHo, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, suaChon, taoMoi, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
@@ -20,7 +20,7 @@ import { manMo } from './man-mo';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
 import { nhapNgoai } from './nhap-ngoai';
-import { chonMo, daHuy } from './tep';
+import { chonMo, daHuy, docTep, type TepMo } from './tep';
 
 const app = $('#app');
 const CONG_CU: [TenCongCu, string, string, string][] = [
@@ -75,7 +75,7 @@ function manVe() {
 <main id="khung"></main><aside class="cot" aria-label="Thuộc tính"></aside></div>`;
   const bam: Record<string, () => void> = {
     ht: hoanTac, ll: lamLai, mo: () => { roi(); void manMo({ veLai: manVe, moTep, moi }); }, luu: () => void luu(), lm: () => void luu(true),
-    xuat: () => { if (!bv.hinh.some((h) => !h.an && !laCho(h))) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
+    xuat: () => { if (!bv.hinh.some((h) => !h.an && !khongCat(h))) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
     dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), danh: () => void anhKhach(),
     phim: bangPhim, to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
   };
@@ -117,17 +117,19 @@ function capNhat() {
 /** Dòng dưới hàng nút: cảnh báo đường hở, tuỳ chọn của công cụ đang dùng. */
 let khoaNgu = '';
 function nguCanh() {
-  const ho = duongHo(), n = soNutChon(), e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, ho.map((o) => o.h.id + o.h.ten)]);
+  const ho = duongHo(), xem = chuCanXem(), n = soNutChon(), e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id)]);
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
   e.innerHTML = (ho.length ? `<span class="ho" role="status">${ho.length} đường chưa khép kín: ${thoat(ten.slice(0, 2).join(', '))}${ten.length > 2 ? '…' : ''}</span><button class="nut" id="xemho">Xem</button><button class="nut" id="noikin">Nối kín</button>` : '')
+    + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span><button class="nut" id="xemchu">Xem</button>` : '')
     + (ve.congCu === 'dagiac' ? `<label class="ngang">Số cạnh <input type="text" inputmode="numeric" id="canh" value="${ve.canh}"></label>` : '')
     + (ve.congCu === 'nut' && n ? '<button class="nut" id="nnhon">Góc nhọn</button><button class="nut" id="nmem">Cong mềm</button><button class="nut" id="nxoa">Xóa điểm</button>' : '')
     + `<span class="mo nho giup" title="${GIUP[ve.congCu]}">${GIUP[ve.congCu]}</span>`;
   const gan = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
   let i = 0;
   gan('xemho', () => { const ds = duongHo(), o = ds[i++ % ds.length]; bv.chon = new Set([o.h.id]); ve.congCu = 'chon'; lam(); const c = o.p.dau, d = o.p.doan[o.p.doan.length - 1].d, r = Math.max(o.mm, 8); vuaKhung({ x: (c.x + d.x) / 2 - r, y: (c.y + d.y) / 2 - r, w: 2 * r, h: 2 * r }); });
+  gan('xemchu', () => { const ds = chuCanXem(), h = ds[(ds.findIndex((q) => bv.chon.has(q.id)) + 1) % ds.length]; bv.chon = new Set([h.id]); ve.congCu = 'chon'; lam(); const k = khungCua([h])!, r = Math.max(k.w, k.h) * 0.6; vuaKhung({ x: k.x - r, y: k.y - r, w: k.w + 2 * r, h: k.h + 2 * r }); });
   gan('noikin', noiKinHet);
   gan('nnhon', () => doiNut('nhon'));
   gan('nmem', () => doiNut('mem'));
@@ -136,16 +138,16 @@ function nguCanh() {
   if (c) c.onchange = () => { const v = parseInt(c.value); if (v >= 3 && v <= 60) ve.canh = v; else bao('Số cạnh từ 3 đến 60.'); c.value = String(ve.canh); };
 }
 
-async function moTep(ten?: string, chu?: string, tep?: FileSystemFileHandle) {
+async function moTep(cho?: TepMo) {
   try {
-    const f = ten !== undefined ? { ten, chu: chu!, tep } : await chonMo();
+    const f = cho ?? (await chonMo());
     if (!f) return;
     let xong: boolean;
     try {
-      xong = /\.dxf$/i.test(f.ten) ? await nhapNgoai(f.ten, f.chu) : await moChu(f.ten, f.chu, f.tep);
+      xong = f.byte || /\.dxf$/i.test(f.ten) ? await nhapNgoai(f) : await moChu(f.ten, f.chu, f.tep);
     } catch (e) {
       if (!(e instanceof FileNgoai)) throw e;
-      xong = await nhapNgoai(f.ten, f.chu);
+      xong = await nhapNgoai(f);
     }
     if (xong) manVe();
   } catch (e) {
@@ -199,6 +201,19 @@ addEventListener('keyup', (e) => {
   datPhimCach(false);
   // Chạm phím cách (không kéo trang): đổi qua lại giữa Chọn và công cụ vừa dùng, như Corel.
   if (!daKeoTrang && !(e.target as Element).matches?.('input, select, textarea, button, summary')) { daKeoTrang = true; datCongCu(ve.congCu === 'chon' ? ccTruoc : 'chon'); }
+});
+// Kéo thả file từ máy vào bản vẽ. Thả chỗ nào cũng không để trình duyệt mở file thay cho app.
+addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+addEventListener('drop', async (e) => {
+  if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (!oVe || $<HTMLDialogElement>('#hoi').open || tam.hinh) return;
+  const f = e.dataTransfer.files[0], muc = [...e.dataTransfer.items].find((i) => i.kind === 'file') as (DataTransferItem & { getAsFileSystemHandle?(): Promise<FileSystemHandle | null> }) | undefined;
+  const xin = muc?.getAsFileSystemHandle?.().catch(() => null); // phải xin ngay trong lúc thả
+  if (!f || !/\.(svg|dxf|cdr)$/i.test(f.name)) return bao('Chỉ mở được file .svg, .dxf hoặc .cdr.');
+  if (e.dataTransfer.files.length > 1) bao(`Mỗi lần mở một file, đang mở ${f.name}.`);
+  const h = await xin;
+  try { await moTep(await docTep(f, h?.kind === 'file' ? (h as FileSystemFileHandle) : undefined)); } catch (x) { bao((x as Error).message); }
 });
 addEventListener('blur', () => { if (oVe) datPhimCach(false); });
 addEventListener('beforeunload', (e) => { if (daSua()) e.preventDefault(); });

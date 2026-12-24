@@ -1,5 +1,5 @@
 // Ảnh gửi khách: tô màu da và nét khắc, lưu PNG hoặc chép để dán thẳng vào Zalo.
-import { doSang, laCho, sangToi, svgDemo, type KieuAnh } from '../../loi/anh-demo';
+import { doSang, khongCat, sangToi, svgDemo, type KieuAnh } from '../../loi/anh-demo';
 import type { Hinh } from '../../loi/hinh-hoc';
 import { bv, dangChon, tenXuat } from './ban-ve';
 import { $, bao, hoiForm, thoat } from './chung';
@@ -24,7 +24,7 @@ export async function thanhAnh(ds: Hinh[], kieu: KieuAnh, canh: number, loai = '
 }
 
 export async function anhKhach() {
-  const tat = bv.hinh.filter((h) => !h.an && !laCho(h)), chon = dangChon().filter((h) => !h.an && !laCho(h));
+  const tat = bv.hinh.filter((h) => !h.an && !khongCat(h)), chon = dangChon().filter((h) => !h.an && !khongCat(h));
   if (!tat.length) return bao('Bản vẽ chưa có hình nào.');
   let kieu = kieuGoc(), tuKhac = false;
   try { const k = JSON.parse(localStorage.getItem('ds-anh') ?? '{}'); if (/^#[0-9a-f]{6}$/.test(k.da)) kieu = { ...kieu, da: k.da, khac: nenKhac(k.da) }; } catch { /* dùng mặc định */ }

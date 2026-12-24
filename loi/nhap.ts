@@ -1,8 +1,8 @@
 // Phần chung khi nhập file của phần mềm khác: màu, nối đoạn, gom lỗ.
-import { cach2, daoChieu, doi, khungCua, khungDuong, tai, type Dang, type Diem, type Doan, type DuongCon, type Hinh } from './hinh-hoc';
-import { laQuyUoc, mauCua, type MauId, type MauQuyUoc } from './mau';
+import { cach2, daoChieu, doi, khungCua, khungDuong, tai, type Dang, type DangChu, type Diem, type Doan, type DuongCon, type Hinh } from './hinh-hoc';
+import { chuanMau, laQuyUoc, mauCua, type MauId, type MauQuyUoc } from './mau';
 
-export interface HinhTho { duong: DuongCon[]; mau: string }
+export interface HinhTho { duong: DuongCon[]; mau: string; /** Màu tô `#rrggbb`. */ to?: string; /** Chữ đã dựng sẵn theo mm, thay cho `duong`. */ chu?: { dang: DangChu; xem: 'lech' | 'font' } }
 export interface KetQuaNhap {
   hinh: HinhTho[];
   /** Tên thứ không đọc được → số lượng. */
@@ -79,18 +79,20 @@ export function laTron(p: DuongCon): Dang | null {
 /** Đổi kết quả đọc thành hình của DS File. `mau` quy màu lạ về bốn màu; null là bỏ. */
 export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId | null): Hinh[] {
   const nhan = (p: Diem): Diem => ({ x: p.x * k, y: p.y * k });
-  const to = (p: DuongCon): DuongCon => ({ dau: nhan(p.dau), kin: p.kin, doan: p.doan.map((s) => (s.loai === 'L' ? { loai: 'L', d: nhan(s.d) } : { loai: 'C', a: nhan(s.a), b: nhan(s.b), d: nhan(s.d) })) });
+  const nhanDuong = (p: DuongCon): DuongCon => ({ dau: nhan(p.dau), kin: p.kin, doan: p.doan.map((s) => (s.loai === 'L' ? { loai: 'L', d: nhan(s.d) } : { loai: 'C', a: nhan(s.a), b: nhan(s.b), d: nhan(s.d) })) });
   const ra: Hinh[] = [], roi = new Map<MauId, DuongCon[]>(), dem: Record<string, number> = {};
-  const them = (m: MauId, dang: Dang) => {
-    const ten = dang.loai === 'tron' ? 'Hình tròn' : 'Đường';
-    ra.push({ id: crypto.randomUUID(), ten: `${ten} ${(dem[ten] = (dem[ten] ?? 0) + 1)}`, mau: m, dang });
+  const them = (m: MauId, dang: Dang, to?: string, xem?: Hinh['xem']) => {
+    const ten = dang.loai === 'tron' ? 'Hình tròn' : dang.loai === 'chu' ? 'Chữ' : 'Đường';
+    ra.push({ id: crypto.randomUUID(), ten: `${ten} ${(dem[ten] = (dem[ten] ?? 0) + 1)}`, mau: m, ...(to ? { to: doanMau(to) ?? chuanMau(to) } : {}), dang, ...(xem ? { xem } : {}) });
   };
   for (const h of kq.hinh) {
-    const m = mau(h.mau), ds = h.duong.filter((p) => p.doan.length).map(to);
+    const m = mau(h.mau), ds = h.duong.filter((p) => p.doan.length).map(nhanDuong);
+    if (m && h.chu) { them(m, h.chu.dang, undefined, h.chu.xem); continue; }
     if (!m || !ds.length) continue;
     if (ds.length === 1 && !ds[0].kin) { roi.set(m, [...(roi.get(m) ?? []), ds[0]]); continue; }
     const tron = ds.length === 1 ? laTron(ds[0]) : null;
-    them(m, tron ?? { loai: 'duong', duong: noiDoan(ds) });
+    const noi = tron ? [] : noiDoan(ds);
+    them(m, tron ?? { loai: 'duong', duong: noi }, tron || noi.some((p) => p.kin) ? h.to : undefined);
   }
   for (const [m, ds] of roi) for (const p of noiDoan(ds)) them(m, laTron(p) ?? { loai: 'duong', duong: [p] });
   // Lỗ khâu cùng cỡ gom thành nhóm cho danh sách gọn.

@@ -1,12 +1,12 @@
 // Điền nhanh: đổi tên, số điện thoại, hình khắc ở các chỗ đã đánh dấu sẵn trong mẫu.
-import { laCho } from '../../loi/anh-demo';
+import { khongCat, laCho } from '../../loi/anh-demo';
 import { doanMau, thanhHinh } from '../../loi/nhap';
 import { doiCho, khungCua, khungDang, thanhDuong, type DangChu, type Hinh } from '../../loi/hinh-hoc';
 import { docSvg, FileNgoai } from '../../loi/svg';
 import { bv, ngatGop, sua, suaDuoc } from './ban-ve';
 import { bao, soVn, thoat } from './chung';
 import { suaChu } from './cong-cu/chu';
-import { chonMo, daHuy } from './tep';
+import { chonMo, daHuy, type TepMo } from './tep';
 
 const tenNhom = (nhan: string) => `${nhan} (đã điền)`;
 export const chuaDien = () => bv.hinh.filter((h) => laCho(h) && !h.an);
@@ -18,7 +18,7 @@ export function htmlDien(): string {
   const chu = cacNhan(true), hinh = cacNhan(false);
   if (!chu.length && !hinh.length) return '';
   return `<section class="noi"><h2>Điền nhanh</h2>${chu.map((n) => `<label class="o">${thoat(n)}<textarea rows="${(chuCua(n)[0].dang as DangChu).nd.split('\n').length}" data-dien="${thoat(n)}" data-giu="dien-${thoat(n)}" spellcheck="false">${thoat((chuCua(n)[0].dang as DangChu).nd)}</textarea></label>`).join('')}${hinh.map((n) =>
-    `<div class="hang"><span>${thoat(n)}</span><button class="nut" data-dienhinh="${thoat(n)}" data-giu="dienh-${thoat(n)}">${chuaDien().some((h) => h.dien === n) ? 'Chọn hình' : 'Đổi hình'}</button></div>`).join('')}${hinh.length ? '<p class="mo nho">Hình khắc nhận file .svg và .dxf, tự thu vừa khung.</p>' : ''}</section>`;
+    `<div class="hang"><span>${thoat(n)}</span><button class="nut" data-dienhinh="${thoat(n)}" data-giu="dienh-${thoat(n)}">${chuaDien().some((h) => h.dien === n) ? 'Chọn hình' : 'Đổi hình'}</button></div>`).join('')}${hinh.length ? '<p class="mo nho">Hình khắc nhận file .svg, .dxf và .cdr, tự thu vừa khung.</p>' : ''}</section>`;
 }
 export function capNhatDien(cot: HTMLElement) {
   cot.querySelectorAll<HTMLTextAreaElement>('[data-dien]').forEach((o) => { const h = chuCua(o.dataset.dien!)[0]; if (h && document.activeElement !== o) o.value = (h.dang as DangChu).nd; });
@@ -43,8 +43,13 @@ export function ganDien(cot: HTMLElement) {
 /** Ô đánh dấu chỗ điền cho hình đang chọn. */
 export const htmlDanhDau = (h: Hinh, bi: boolean) => (h.dang.loai === 'lo' ? '' : `<label class="o">Chỗ điền nhanh<input type="text" data-nhandien data-giu="nhandien" autocomplete="off" maxlength="40" value="${thoat(h.dien ?? '')}" placeholder="${h.dang.loai === 'chu' ? 'Ví dụ: Tên khách' : 'Ví dụ: Logo khách'}"${bi ? ' disabled' : ''}></label>${laCho(h) ? '<p class="mo nho">Khung này chỉ để giữ chỗ cho hình khắc, không cắt.</p>' : ''}`);
 
-function docHinh(ten: string, chu: string): Promise<Hinh[]> | Hinh[] {
-  if (!/\.dxf$/i.test(ten)) try { return docSvg(chu).filter((h) => !h.an && !laCho(h)); } catch (e) { if (!(e instanceof FileNgoai)) throw e; }
+function docHinh({ ten, chu, byte }: TepMo): Promise<Hinh[]> | Hinh[] {
+  if (byte) return (async () => {
+    const [{ nhapTrang, trangCoHinh }, { docCdr, timFontCdr }] = await Promise.all([import('../../loi/nhap-cdr'), import('./doc-cdr')]);
+    const t = trangCoHinh(await docCdr(byte))[0];
+    return t ? thanhHinh(await nhapTrang(t.t, timFontCdr), 1, (m) => doanMau(m) ?? 'xanh').filter((h) => !khongCat(h)) : [];
+  })();
+  if (!/\.dxf$/i.test(ten)) try { return docSvg(chu).filter((h) => !h.an && !khongCat(h)); } catch (e) { if (!(e instanceof FileNgoai)) throw e; }
   return (async () => {
     const kq = /\.dxf$/i.test(ten) ? (await import('../../loi/nhap-dxf')).nhapDxf(chu) : (await import('../../loi/nhap-svg')).nhapSvg(chu);
     const bo = Object.keys(kq.bo).join(', ');
@@ -56,7 +61,7 @@ async function dienHinh(nhan: string) {
   try {
     const f = await chonMo();
     if (!f) return;
-    const goc = await docHinh(f.ten, f.chu), k = khungCua(goc);
+    const goc = await docHinh(f), k = khungCua(goc);
     if (!k || (k.w < 1e-6 && k.h < 1e-6)) throw new Error('File này không có đường nét nào đọc được.');
     const cho = bv.hinh.filter((h) => h.dien === nhan && laCho(h)), nhom = tenNhom(nhan), id = new Set(cho.map((h) => h.id));
     const moi = cho.flatMap((c) => {
