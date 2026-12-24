@@ -1,5 +1,5 @@
 // Đường song song (Contour) và rải lỗ theo viền.
-import { cach2, daoChieu, dienTich, doiCho, giua, tai, thanhDuong, chuoiD, nhanDuong, type Dang, type DangLo, type Diem, type Doan, type DuongCon, type Hinh, type Khung } from './hinh-hoc';
+import { bienChu, cach2, daoChieu, dienTich, doiCho, giua, tai, thanhDuong, nhanDuong, type Dang, type DangLo, type Diem, type Doan, type DuongCon, type Hinh, type Khung } from './hinh-hoc';
 import { sangPaper } from './ghep';
 
 const SAI = 0.001; // sai số khi dời từng đoạn cong
@@ -213,7 +213,11 @@ function tinhSongSong(ds: DuongCon[], mm: number): DuongCon[] {
 export function raiLo(goc: DuongCon[], dia: number, buoc: number, cach: number, nguon?: string): DangLo {
   return { loai: 'lo', goc, tim: songSong(goc, -cach), dia, buoc, cach, ...(nguon ? { nguon } : {}) };
 }
-export const giongDuong = (a: DuongCon[], b: DuongCon[]) => a.length === b.length && chuoiD(a) === chuoiD(b);
+/** Hai đường như nhau, bỏ qua sai số làm tròn khi lưu file. */
+export const giongDuong = (a: DuongCon[], b: DuongCon[]) => a.length === b.length && a.every((p, i) => {
+  const q = b[i], g = (x: Diem, y: Diem) => cach2(x, y) < 0.002;
+  return p.kin === q.kin && p.doan.length === q.doan.length && g(p.dau, q.dau) && p.doan.every((s, j) => { const t = q.doan[j]; return g(s.d, t.d) && (s.loai === 'L' ? t.loai === 'L' : t.loai === 'C' && g(s.a, t.a) && g(s.b, t.b)); });
+});
 
 /** Co giãn các hình `chon` từ khung cũ sang khung mới. Góc bo và thông số lỗ giữ nguyên theo mm. */
 export function coGian(ds: Hinh[], chon: (h: Hinh) => boolean, cu: Khung, moi: Khung): Hinh[] {
@@ -224,6 +228,7 @@ export function coGian(ds: Hinh[], chon: (h: Hinh) => boolean, cu: Khung, moi: K
     if (giu) return doiCho(d, m);
     if (d.loai === 'cn' || d.loai === 'tron') return { ...d, x: d.x * sx + m[4], y: d.y * sy + m[5], w: d.w * sx, h: d.h * sy };
     if (d.loai === 'duong') return { loai: 'duong', duong: nhanDuong(d.duong, m) };
+    if (d.loai === 'chu') return bienChu(d, m);
     return d;
   };
   const ra = ds.map((h) => (chon(h) ? { ...h, dang: mot(h.dang) } : h));
@@ -236,9 +241,16 @@ export function coGian(ds: Hinh[], chon: (h: Hinh) => boolean, cu: Khung, moi: K
     return { ...h, dang: raiLo(theo ? thanhDuong(ra[j].dang) : nhanDuong(d.goc, m), d.dia, d.buoc, d.cach, d.nguon) };
   });
 }
-/** Dãy lỗ có viền gốc đã bị sửa sau khi rải. */
+/** Viền gốc của dãy lỗ, hoặc đường nền của chữ, đã bị sửa sau khi rải hoặc xếp. */
 export function vienDaDoi(h: Hinh, ds: Hinh[]): Hinh | null {
-  if (h.dang.loai !== 'lo') return null;
-  const { nguon, goc } = h.dang, n = ds.find((k) => k.id === nguon);
-  return n && !giongDuong(thanhDuong(n.dang), goc) ? n : null;
+  const d = h.dang;
+  if (d.loai === 'chu') {
+    if (d.xep.kieu !== 'duong') return null;
+    const { nguon, duong } = d.xep, n = ds.find((k) => k.id === nguon), p = n && thanhDuong(n.dang)[0];
+    // Chữ đi theo cùng lúc với đường nền thì không tính là đổi.
+    return p && !giongDuong([p], nhanDuong([duong], d.mt)) ? n : null;
+  }
+  if (d.loai !== 'lo') return null;
+  const n = ds.find((k) => k.id === d.nguon);
+  return n && !giongDuong(thanhDuong(n.dang), d.goc) ? n : null;
 }

@@ -88,7 +88,7 @@ congCu.but = {
 // ---- Chỉnh điểm nút (F10)
 let chonNut = new Set<string>(), keoGi: { loai: 'nut' | 'vao' | 'ra'; i: number; j: number } | null = null, goc: Net[] = [], tu: Diem = { x: 0, y: 0 }, idCu = '';
 let mem = false, dangKeo = false;
-const hinhNut = () => { const d = dangChon(); return d.length === 1 && d[0].dang.loai !== 'lo' ? d[0] : null; };
+const hinhNut = () => { const d = dangChon(); return d.length === 1 && d[0].dang.loai !== 'lo' && d[0].dang.loai !== 'chu' ? d[0] : null; };
 const net = (): Net[] => { const h = hinhNut(); const d = h && doiSangDuong(h).dang; return d?.loai === 'duong' ? d.duong.map(sangNut) : []; };
 const thang = (n: Nut) => {
   if (!n.vao || !n.ra) return false;
@@ -121,6 +121,7 @@ congCu.nut = {
     const h = trung(p);
     chonNut.clear();
     if (h?.dang.loai === 'lo') bao('Dãy lỗ không chỉnh từng điểm. Sửa đường kính, bước lỗ ở cột bên phải.');
+    else if (h?.dang.loai === 'chu') bao('Muốn chỉnh từng điểm của chữ: chọn chữ, bấm Ctrl+Q để chuyển thành đường cong. Sau đó không sửa nội dung được nữa.');
     else if (h) bv.chon = new Set([h.id]);
     else bv.chon.clear();
     lam();

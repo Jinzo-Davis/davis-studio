@@ -1,5 +1,5 @@
 // File làm việc .svg: toạ độ mm, dữ liệu sửa được nằm trong data-ds-*.
-import { chuoiD, khungCua, thanhDuong, type Dang, type Diem, type Doan, type DuongCon, type Hinh } from './hinh-hoc';
+import { chuoiD, khungCua, thanhDuong, type Dang, type Diem, type Doan, type DuongCon, type Hinh, type XepChu } from './hinh-hoc';
 import { MAU, type MauId } from './mau';
 
 const thoat = (s: string) => s.replace(/[\x00-\x1f]/g, ' ').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -13,7 +13,7 @@ export function ghiSvg(ds: Hinh[], giong: Giong = { d: [], n: [] }): string {
   const [x, y, w, h] = [k.x, k.y, k.w, k.h].map((n) => +n.toFixed(4));
   const dong = ds.map((q) =>
     `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.an ? ' display="none"' : ''} data-ds-mau="${q.mau}" data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="none" stroke="${MAU[q.mau].hex}" stroke-width="0.0762"/>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="2"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="${ds.some((h) => h.dang.loai === 'chu') ? 3 : 2}"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
 }
 
 const loi = (s: string): never => { throw new Error(s); };
@@ -30,6 +30,13 @@ function docDang(t: string | null): Dang {
   const o = JSON.parse(t ?? '');
   if (o.loai === 'duong') return { loai: 'duong', duong: duong(o.duong) };
   if (o.loai === 'lo') return { loai: 'lo', goc: duong(o.goc), tim: duong(o.tim), dia: so(o.dia, 1e-6), buoc: so(o.buoc, 1e-6), cach: so(o.cach), ...(typeof o.nguon === 'string' ? { nguon: o.nguon } : {}) };
+  if (o.loai === 'chu') {
+    const x = o.xep, mt = o.mt.map((v: unknown) => so(v));
+    if (typeof o.nd !== 'string' || typeof o.font?.id !== 'string' || typeof o.font.ten !== 'string' || mt.length !== 6 || !['trai', 'giua', 'phai'].includes(o.can)) loi('chữ hỏng');
+    const xep: XepChu = x.kieu === 'thang' ? { kieu: 'thang' } : x.kieu === 'tron' ? { kieu: 'tron', r: so(x.r, 1e-6), phia: x.phia === 'duoi' ? 'duoi' : 'tren' }
+      : x.kieu === 'song' ? { kieu: 'song', cao: so(x.cao), dai: so(x.dai, 1e-6) } : x.kieu === 'duong' ? { kieu: 'duong', duong: duong([x.duong])[0], nguon: String(x.nguon), cach: so(x.cach), lech: so(x.lech), ...(x.dao ? { dao: true } : {}) } : loi('kiểu xếp lạ');
+    return { loai: 'chu', nd: o.nd, font: { id: o.font.id, ten: o.font.ten }, co: so(o.co, 1e-6), can: o.can, gian: so(o.gian), dong: so(o.dong, 1e-6), xep, mt, duong: duong(o.duong), ...(o.ghiChu ? { ghiChu: true } : {}), ...(o.thieu ? { thieu: String(o.thieu) } : {}), ...(o.tran ? { tran: true } : {}) };
+  }
   const k = { x: so(o.x), y: so(o.y), w: so(o.w, 1e-6), h: so(o.h, 1e-6) };
   if (o.loai === 'cn') return { loai: 'cn', ...k, r: so(o.r, 0) };
   if (o.loai === 'tron') return { loai: 'tron', ...k };
@@ -62,7 +69,7 @@ export function docSvg(chu: string): Hinh[] {
   if (goc.localName !== 'svg') throw new Error('File này không phải .svg hoặc đã bị hỏng.');
   const ban = goc.getAttribute('data-ds-file');
   if (!ban) throw new FileNgoai('File .svg này do phần mềm khác tạo.');
-  if (ban !== '1' && ban !== '2') throw new Error('File này được lưu bằng DS File bản mới hơn. Tải lại trang rồi mở lại.');
+  if (!['1', '2', '3'].includes(ban)) throw new Error('File này được lưu bằng DS File bản mới hơn. Tải lại trang rồi mở lại.');
   const ids = new Set<string>();
   return [...goc.children].map((e) => {
     const mau = e.getAttribute('data-ds-mau') as MauId;

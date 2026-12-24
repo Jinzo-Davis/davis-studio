@@ -18,7 +18,7 @@ export interface CongCu {
   bo?(): void;
   contro?: string;
 }
-export type TenCongCu = 'chon' | 'nut' | 'but' | 'cn' | 'tron' | 'dagiac' | 'do';
+export type TenCongCu = 'chon' | 'nut' | 'but' | 'cn' | 'tron' | 'dagiac' | 'chu' | 'do';
 export const congCu = {} as Record<TenCongCu, CongCu>;
 export const ve = { congCu: 'chon' as TenCongCu, luoi: true, bat: true, canh: 6 };
 export const THUOC = 28;
@@ -56,6 +56,8 @@ export function phong(ti: number, x = el().clientWidth / 2, y = el().clientHeigh
 const diemBat = nho((d: Dang): { p: Diem; ten: string }[] => {
   const k = khungDang(d), ra = [{ p: { x: k.x + k.w / 2, y: k.y + k.h / 2 }, ten: 'Tâm' }];
   if (d.loai === 'lo') return ra;
+  // Chữ có rất nhiều điểm nút: chỉ bắt vào khung.
+  if (d.loai === 'chu') return [...ra, ...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].filter((v) => u !== 0.5 || v !== 0.5).map((v) => ({ p: { x: k.x + k.w * u, y: k.y + k.h * v }, ten: 'Mép chữ' })))];
   for (const q of thanhDuong(d)) {
     let c = q.dau;
     ra.push({ p: c, ten: 'Điểm nút' });
@@ -82,7 +84,7 @@ export function batDiem(p: Diem, bo: (h: Hinh) => boolean = () => false, them: D
   gan = 6 / nhin.k;
   for (const h of ds) {
     const k = khungDang(h.dang);
-    if (h.dang.loai === 'lo' || p.x < k.x - gan || p.y < k.y - gan || p.x > k.x + k.w + gan || p.y > k.y + k.h + gan) continue;
+    if (h.dang.loai === 'lo' || h.dang.loai === 'chu' || p.x < k.x - gan || p.y < k.y - gan || p.x > k.x + k.w + gan || p.y > k.y + k.h + gan) continue;
     for (const q of netGay(h.dang)) thu(ganNhat(p, q.diem).diem, 'Trên nét');
   }
   if (dau) return (dau as { p: Diem }).p;
@@ -115,14 +117,17 @@ export const boBat = () => { dau = null; };
 
 /** Bấm gần nét thì chọn hình đó; bấm bên trong thì chọn hình kín nhỏ nhất chứa điểm. */
 export function trung(p: Diem): Hinh | undefined {
-  const d = 6 / nhin.k;
+  const d = 6 / nhin.k, dc = 14 / nhin.k;
   let gan: Hinh | undefined, kc = d, trong: Hinh | undefined, dt = Infinity;
   for (let i = bv.hinh.length - 1; i >= 0; i--) {
     const h = bv.hinh[i], k = khungDang(h.dang);
     if (h.an || h.khoa || p.x < k.x - d || p.y < k.y - d || p.x > k.x + k.w + d || p.y > k.y + k.h + d) continue;
     const net = netGay(h.dang), lo = h.dang.loai === 'lo' ? h.dang.dia / 2 : 0;
-    for (const q of net) { const x = ganNhat(p, q.diem).d - lo; if (x < kc) { kc = x; gan = h; } }
-    if (!lo && k.w * k.h < dt && net.filter((q) => q.kin && trongDaGiac(p, q.diem)).length % 2) { trong = h; dt = k.w * k.h; }
+    let nho = Infinity;
+    for (const q of net) { const x = ganNhat(p, q.diem).d - lo; nho = Math.min(nho, x); if (x < kc) { kc = x; gan = h; } }
+    // Chữ: bấm vào khe giữa các nét cũng trúng.
+    if (h.dang.loai === 'chu' && nho < dc && k.w * k.h < dt) { trong = h; dt = k.w * k.h; }
+    else if (!lo && k.w * k.h < dt && net.filter((q) => q.kin && trongDaGiac(p, q.diem)).length % 2) { trong = h; dt = k.w * k.h; }
   }
   return gan ?? trong;
 }

@@ -2,6 +2,7 @@ import { khungCua, khungDang, type Diem, type Hinh, type Khung } from '../../../
 import { coGian } from '../../../loi/song-song';
 import { bv, cungNhom, dangChon, lam, sua, suaDuoc } from '../ban-ve';
 import { soVn } from '../chung';
+import { goChu } from './chu';
 import { batDiem, batKhoi, congCu, datTam, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
@@ -59,7 +60,7 @@ congCu.chon = {
     lam();
   },
   bo() { tam.hinh = null; quet = null; kieu = ''; },
-  dup(p) { const h = trung(p); if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
+  dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); setTimeout(goChu); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
   lop() {
     if (quet) { const a = px(quet); return `<rect x="${a.x}" y="${a.y}" width="${quet.w * nhin.k}" height="${quet.h * nhin.k}" fill="#1a5fd0" fill-opacity=".07" stroke="#1a5fd0"/>`; }
     const ds = (tam.hinh ?? bv.hinh).filter((h) => daChon(h) && !h.an), b = khungCua(ds);

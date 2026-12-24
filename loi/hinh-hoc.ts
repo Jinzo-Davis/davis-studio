@@ -20,11 +20,38 @@ export interface DangLo {
   /** id của hình viền gốc, để biết viền đã đổi hay chưa. */
   nguon?: string;
 }
+export type XepChu =
+  | { kieu: 'thang' }
+  | { kieu: 'tron'; r: number; phia: 'tren' | 'duoi' }
+  | { kieu: 'song'; cao: number; dai: number }
+  /** `duong` là bản chép đường nền lúc xếp, `nguon` là id của nó. `cach`: dương là nhấc chữ khỏi đường. */
+  | { kieu: 'duong'; duong: DuongCon; nguon: string; cach: number; /** Dời dọc theo đường, mm. */ lech: number; /** Đi ngược chiều, chữ sang phía bên kia. */ dao?: boolean };
+export interface DangChu {
+  loai: 'chu';
+  nd: string;
+  font: { id: string; ten: string };
+  /** Chiều cao chữ hoa, mm. */
+  co: number;
+  can: 'trai' | 'giua' | 'phai';
+  /** Giãn chữ (mm) và khoảng cách dòng (số lần chiều cao chữ). */
+  gian: number;
+  dong: number;
+  xep: XepChu;
+  /** Ghi chú cho thợ: không phải nét cắt. */
+  ghiChu?: boolean;
+  /** Các ký tự font không có (không được vẽ), và chữ dài quá đường nền. */
+  thieu?: string;
+  tran?: boolean;
+  mt: MaTran;
+  /** Nét chữ đã tính sẵn: mở và xuất được mà không cần có font. */
+  duong: DuongCon[];
+}
 export type Dang =
   | { loai: 'cn'; x: number; y: number; w: number; h: number; r: number }
   | { loai: 'tron'; x: number; y: number; w: number; h: number }
   | { loai: 'duong'; duong: DuongCon[] }
-  | DangLo;
+  | DangLo
+  | DangChu;
 
 export interface Hinh { id: string; ten: string; mau: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean }
 
@@ -80,7 +107,7 @@ export const thanhDuong = nho((d: Dang): DuongCon[] => {
   switch (d.loai) {
     case 'cn': { const r = boGoc(d); return [duongBo(d.x, d.y, d.w, d.h, r, r)]; }
     case 'tron': return [duongBo(d.x, d.y, d.w, d.h, d.w / 2, d.h / 2)];
-    case 'duong': return d.duong;
+    case 'duong': case 'chu': return d.duong;
     case 'lo': return tamLo(d).tam.map((c) => duongBo(c.x - d.dia / 2, c.y - d.dia / 2, d.dia, d.dia, d.dia / 2, d.dia / 2));
   }
 });
@@ -190,7 +217,7 @@ export const nhanDuong = (ds: DuongCon[], m: MaTran): DuongCon[] => {
 export function demTrung(ds: Hinh[]): number {
   const co = new Set<string>();
   let n = 0;
-  for (const h of ds) if (h.mau !== 'xanh') for (const p of thanhDuong(h.dang)) {
+  for (const h of ds) if (h.mau !== 'xanh' && h.dang.loai !== 'chu') for (const p of thanhDuong(h.dang)) {
     const k = khungDuong([p])!, a = [k.x, k.y, k.w, k.h, p.kin ? Math.abs(dienTich(p)) / Math.max(k.w + k.h, 1) : -1].map((v) => Math.round(v * 50)).join();
     if (co.has(a)) n++; else co.add(a);
   }
@@ -200,10 +227,19 @@ export const nhanMaTran = (m: MaTran, n: MaTran): MaTran => [
   m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
   m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
+/** Dời, xoay, co giãn chữ. Phần co theo chiều đứng nhập vào các số đo mm, nên ô "Cao chữ" luôn đúng. */
+export function bienChu(d: DangChu, m: MaTran): DangChu {
+  const t = nhanMaTran(m, d.mt), s = Math.sqrt(t[2] ** 2 + t[3] ** 2), x = d.xep;
+  const duong = nhanDuong(d.duong, m);
+  if (!(s > 1e-9) || Math.abs(s - 1) < 1e-9) return { ...d, mt: t, duong };
+  const xep: XepChu = x.kieu === 'tron' ? { ...x, r: x.r * s } : x.kieu === 'song' ? { ...x, cao: x.cao * s, dai: x.dai * s } : x.kieu === 'duong' ? { ...x, cach: x.cach * s, lech: x.lech * s, duong: nhanDuong([x.duong], [s, 0, 0, s, 0, 0])[0] } : x;
+  return { ...d, co: d.co * s, gian: d.gian * s, xep, mt: [t[0] / s, t[1] / s, t[2] / s, t[3] / s, t[4], t[5]], duong };
+}
 /** Dời, xoay, lật (không co giãn). Chữ nhật và tròn giữ nguyên loại khi còn nằm ngang/dọc. */
 export function doiCho(d: Dang, m: MaTran): Dang {
   if (d.loai === 'lo') return { ...d, goc: nhanDuong(d.goc, m), tim: nhanDuong(d.tim, m) };
   if (d.loai === 'duong') return { loai: 'duong', duong: nhanDuong(d.duong, m) };
+  if (d.loai === 'chu') return bienChu(d, m);
   const thang = Math.abs(m[1]) + Math.abs(m[2]) < 1e-12, vuong = Math.abs(m[0]) + Math.abs(m[3]) < 1e-12;
   const xoayTron = d.loai === 'tron' && Math.abs(d.w - d.h) < 1e-9;
   if (!thang && !vuong && !xoayTron) return { loai: 'duong', duong: nhanDuong(thanhDuong(d), m) };

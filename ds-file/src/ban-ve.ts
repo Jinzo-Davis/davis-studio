@@ -55,7 +55,13 @@ function dat(ds: Hinh[]) {
   luuNhap();
   lam();
 }
-export function sua(ds: Hinh[], giong = bv.giong) {
+/** Các lần sửa liền nhau cùng khóa (gõ chữ) chỉ tính một bước hoàn tác. */
+let gopCu = '';
+export const ngatGop = () => { gopCu = ''; };
+export function sua(ds: Hinh[], giong = bv.giong, gop = '') {
+  const lien = gop !== '' && gop === gopCu;
+  gopCu = gop;
+  if (lien) return dat(ds);
   truoc = [...truoc, { hinh: bv.hinh, giong: bv.giong, chon: chonCu }].slice(-200);
   sau = [];
   bv.giong = giong;
@@ -64,6 +70,7 @@ export function sua(ds: Hinh[], giong = bv.giong) {
 function lui(tu: Moc[], sang: Moc[]) {
   const t = tu.pop();
   if (!t) return;
+  ngatGop();
   sang.push({ hinh: bv.hinh, giong: bv.giong, chon: new Set(bv.chon) });
   bv.chon = new Set(t.chon);
   bv.giong = t.giong;
@@ -106,7 +113,7 @@ export function them(loai: string, dang: Hinh['dang'], mau = bv.mau) {
   sua([...bv.hinh, h]);
 }
 export function doiSangDuong(h: Hinh): Hinh {
-  return h.dang.loai === 'cn' || h.dang.loai === 'tron' ? { ...h, dang: { loai: 'duong', duong: thanhDuong(h.dang) } } : h;
+  return h.dang.loai === 'cn' || h.dang.loai === 'tron' || h.dang.loai === 'chu' ? { ...h, dang: { loai: 'duong', duong: thanhDuong(h.dang) } } : h;
 }
 
 // ---- Nhóm
@@ -126,6 +133,7 @@ export function boNhom() {
 /** Tách dãy lỗ ra từng lỗ, tách hình nhiều đường ra từng đường. */
 export function tachRoi() {
   const tach = (h: Hinh) => h.dang.loai === 'lo' || (h.dang.loai === 'duong' && h.dang.duong.length > 1);
+  if (dangChon().some((h) => h.dang.loai === 'chu')) return bao(`Bấm Ctrl+Q chuyển chữ thành đường cong trước, rồi tách.`);
   if (!dangChon().some(tach)) return bao('Hình này không tách nhỏ thêm được.');
   if (!suaDuoc()) return;
   const co = bv.chon, moi: string[] = [];
@@ -183,7 +191,7 @@ export function dan(ds = bangTam, lech = 5) {
   for (const h of ds) if (h.nhom && !nhom.has(h.nhom)) { const t = tenNhomMoi(h.nhom.replace(/ \d+$/, ''), co); co.add(t); nhom.set(h.nhom, t); }
   const moi = ds.map((h): Hinh => {
     const d = doiCho(h.dang, [1, 0, 0, 1, lech, lech]);
-    return { ...h, id: id.get(h.id)!, khoa: undefined, nhom: h.nhom && nhom.get(h.nhom), dang: d.loai === 'lo' && d.nguon ? { ...d, nguon: id.get(d.nguon) } : d };
+    return { ...h, id: id.get(h.id)!, khoa: undefined, nhom: h.nhom && nhom.get(h.nhom), dang: d.loai === 'lo' && d.nguon ? { ...d, nguon: id.get(d.nguon) } : d.loai === 'chu' && d.xep.kieu === 'duong' ? { ...d, xep: { ...d.xep, nguon: id.get(d.xep.nguon) ?? '' } } : d };
   });
   bv.chon = new Set(moi.map((h) => h.id));
   sua([...bv.hinh, ...moi]);
@@ -211,6 +219,7 @@ export function noiKinHet() {
 // ---- Mở, lưu
 function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, giong: Giong, daLuu: boolean) {
   Object.assign(bv, { giong, ten, tep, goc, luc: '', chon: new Set() });
+  ngatGop();
   truoc = []; sau = []; doDang = null; moc = daLuu ? { hinh, giong } : null;
   dat(hinh);
 }

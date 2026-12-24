@@ -5,6 +5,7 @@ import { batCo, lamMoiCot, moBang, veCot } from './bang';
 import { boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, dangChon, daSua, doiSangDuong, duongHo, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhomLai, noiKinHet, quayQuanhTam, sua, suaChon, suaDuoc, taoMoi, tenMoi, thu, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
+import './cong-cu/chu';
 import { doiNut, soNutChon, xoaNut } from './cong-cu/nut';
 import './cong-cu/ve-hinh';
 import { boBat, congCu, datPhimCach, ganKhung, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
@@ -23,13 +24,14 @@ const CONG_CU: [TenCongCu, string, string, string][] = [
   ['cn', 'Chữ nhật bo góc', 'F6', 'M8 5h8a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z'],
   ['tron', 'Hình tròn', 'F7', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z'],
   ['dagiac', 'Đa giác', 'Y', 'M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z'],
+  ['chu', 'Chữ', 'F8', 'M5 6V4h14v2M12 4v16M9 20h6'],
   ['do', 'Đo khoảng cách', 'D', 'M3 16L16 3l5 5L8 21zM7 12l2 2M11 8l2 2'],
 ];
 const GIUP: Record<TenCongCu, string> = {
   chon: 'Lăn chuột: phóng to. Giữ phím cách và kéo: di chuyển trang. Giữ Ctrl và bấm: chọn một hình trong nhóm.',
   nut: 'Bấm hình để hiện điểm nút. Bấm đúp lên nét: thêm điểm. Phím Delete: xóa điểm. Giữ Alt khi kéo tay cong: tách hai bên.',
   but: 'Bấm: đoạn thẳng. Bấm giữ và kéo: đường cong. Bấm điểm đầu: khép kín. Enter: kết thúc đường hở.',
-  cn: 'Kéo để vẽ. Giữ Shift: hình vuông.', tron: 'Kéo để vẽ. Giữ Shift: tròn đều.', dagiac: 'Nhập số cạnh rồi kéo để vẽ. Giữ Shift: đều hai chiều.', do: 'Kéo từ điểm này tới điểm kia. Giữ Shift: đo ngang hoặc dọc.',
+  cn: 'Kéo để vẽ. Giữ Shift: hình vuông.', tron: 'Kéo để vẽ. Giữ Shift: tròn đều.', dagiac: 'Nhập số cạnh rồi kéo để vẽ. Giữ Shift: đều hai chiều.', chu: 'Bấm chỗ cần đặt chữ, rồi gõ ở cột bên phải. Bấm đúp vào chữ để sửa lại.', do: 'Kéo từ điểm này tới điểm kia. Giữ Shift: đo ngang hoặc dọc.',
 };
 let oVe = false;
 
@@ -155,7 +157,7 @@ async function moTep(ten?: string, chu?: string, tep?: FileSystemFileHandle) {
 }
 async function moi() { if (await taoMoi()) manVe(); }
 
-const PHIM: Record<string, TenCongCu> = { v: 'chon', f10: 'nut', a: 'nut', f5: 'but', s: 'but', f6: 'cn', m: 'cn', f7: 'tron', o: 'tron', y: 'dagiac', d: 'do' };
+const PHIM: Record<string, TenCongCu> = { v: 'chon', f10: 'nut', a: 'nut', f5: 'but', s: 'but', f6: 'cn', m: 'cn', f7: 'tron', o: 'tron', y: 'dagiac', f8: 'chu', x: 'chu', d: 'do' };
 const PHIM_CAN: Record<string, Can> = Object.fromEntries(CAN.map(([c, , k]) => [k.toLowerCase(), c]));
 const vuaChon = () => { const k = khungCua(dangChon()); if (k) vuaKhung(k); };
 const PHIM_CTRL: Record<string, () => void> = {

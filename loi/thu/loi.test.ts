@@ -61,7 +61,7 @@ test('SVG lạ hoặc bị sửa ngoài: báo lỗi chứ không bỏ qua', () =
   expect(() => docSvg(s.slice(0, -30))).toThrow();
   expect(() => docSvg(s.replace('</svg>', '<rect width="3" height="3"/></svg>'))).toThrow(/bị sửa/);
   expect(() => docSvg(s.replace(' d="M29 ', ' d="M28 '))).toThrow(/bị sửa/);
-  expect(() => docSvg(s.replace('data-ds-file="2"', 'data-ds-file="3"'))).toThrow(/mới hơn/);
+  expect(() => docSvg(s.replace('data-ds-file="2"', 'data-ds-file="4"'))).toThrow(/mới hơn/);
 });
 
 test('DXF: lỗ tròn là CIRCLE, đúng mm và lớp', () => {

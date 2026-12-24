@@ -128,3 +128,30 @@ dialog:has(.phim) { width: min(900px, 94vw); max-width: none; }
 .phim dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
 .phim dt { font-weight: 600; }
 .phim dd { margin: 0; }
+textarea { width: 100%; padding: 8px; border: 1px solid #aeb4b9; border-radius: 8px; background: #fff; color: var(--muc); font: inherit; font-size: 16px; resize: vertical; }
+.day { display: flex; gap: 8px; }
+.day .nut { flex: 1; padding: 0 6px; }
+.nut.font { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+.nut.font b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tich { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.tich input { width: 18px; height: 18px; flex: none; }
+#kqc { display: flex; flex-direction: column; gap: 8px; }
+#kqc:empty { display: none; }
+.ds .ten1 em { flex: none; margin-left: auto; font-style: normal; font-weight: 400; font-size: 12px; color: var(--mo); }
+dialog:has(.kho-font) { width: min(860px, 94vw); max-width: none; }
+.kho-font { display: flex; flex-direction: column; gap: 12px; }
+.kho-font .loc { justify-content: flex-start; }
+.kho-font .loc input[type=search] { flex: 1; min-width: 160px; }
+.kho-font .loc select { width: 150px; }
+.fds { list-style: none; margin: 0; padding: 0; height: 56vh; overflow: auto; border: 1px solid var(--vien); border-radius: 8px; }
+.fds li { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; border-bottom: 1px solid var(--vien); }
+.fds li.mo { padding: 16px; }
+.fds li.dang { background: var(--nhat); }
+.fds .nut { min-height: 40px; padding: 0 10px; font-size: 13px; }
+.fchon { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 12px; border: 0; background: none; text-align: left; }
+.fchon:hover { background: #eef2f6; }
+.ften { flex: none; width: 190px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.ften small { display: block; font-weight: 400; font-size: 12px; color: var(--mo); }
+.fmau { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 12px; }
+.fmau svg { flex: 1; min-width: 0; height: 100%; }
+.thieu { flex: none; max-width: 100%; font-size: 13px; color: #a93a0a; }
