@@ -1,6 +1,6 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
 import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
-import { doi, doiCho, khongDau, khungCua, khungDang, laChi, muiChi, noiKin, tachMui, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { doi, doiCho, khongDau, khungCua, khungDang, laChi, mtXoay, muiChi, noiKin, xoayHinh, type Diem, tachMui, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import { khongCat } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
@@ -264,13 +264,15 @@ export const datKhung = (moi: Khung) => {
   const cu = khungCua(dangChon());
   if (cu && suaDuoc()) { const kq = thu(() => coGian(bv.hinh, (h) => bv.chon.has(h.id), cu, moi)); if (kq) sua(kq); }
 };
-/** Xoay hoặc lật quanh tâm vùng chọn. */
+/** Lật quanh tâm vùng chọn. */
 export function quayQuanhTam(a: number, b: number, c: number, d: number) {
   const k = khungCua(dangChon());
   if (!k) return;
   const x = k.x + k.w / 2, y = k.y + k.h / 2, m: MaTran = [a, b, c, d, x - a * x - c * y, y - b * x - d * y];
-  suaChon((h) => ({ ...h, dang: doiCho(h.dang, m) }));
+  suaChon((h) => ({ ...h, dang: doiCho(h.dang, m), quay: h.quay ? 360 - h.quay : undefined }));
 }
+/** Xoay các hình đang chọn thêm `do_` độ quanh `t`. */
+export function xoayThem(do_: number, t: Diem) { const m = mtXoay(do_, t); suaChon((h) => xoayHinh(h, do_, m)); }
 export const xoa = () => { if (suaDuoc()) sua(bv.hinh.filter((h) => !bv.chon.has(h.id))); };
 
 export function tenMoi(loai: string): string {
@@ -323,7 +325,7 @@ export function gopLai() {
   if (ds.length < 2) return bao('Chọn từ hai hình trở lên để gộp.');
   if (!suaDuoc()) return;
   const cuoi = ds[ds.length - 1], bo = new Set(ds.map((h) => h.id));
-  const moi: Hinh = { ...cuoi, dien: undefined, dang: { loai: 'duong', duong: ds.flatMap((h) => thanhDuong(h.dang)) } };
+  const moi: Hinh = { ...cuoi, dien: undefined, quay: undefined, dang: { loai: 'duong', duong: ds.flatMap((h) => thanhDuong(h.dang)) } };
   bv.chon = new Set([cuoi.id]);
   sua(bv.hinh.flatMap((h) => (h === cuoi ? [moi] : bo.has(h.id) ? [] : [h])));
 }

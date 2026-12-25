@@ -33,6 +33,8 @@ export const nhin = { k: 4, gx: 60, gy: 60 };
 export const tam = { hinh: null as Hinh[] | null, xem: null as DuongCon[] | null };
 export const datTam = (h: Hinh[] | null) => { tam.hinh = h; veKhung(); };
 /** Đang gõ chữ trên bản vẽ: trả về phần xử lý chuột nếu bấm vào chữ đang gõ. */
+/** Đang chờ bấm vào một hình để làm tiếp một việc, như chọn đường cho chữ chạy theo. */
+export const chonMot = { f: null as ((h: Hinh | undefined) => void) | null, nhac: '' };
 export const goTay = { cho: null as ((p: Diem) => CongCu | null) | null };
 let phimCach = false, dau: { p: Diem; ten: string; them?: Diem } | null = null;
 

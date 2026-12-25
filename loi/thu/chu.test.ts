@@ -3,9 +3,9 @@ import { JSDOM } from 'jsdom';
 import { expect, test } from 'vitest';
 import FONT from '../../ds-file/src/font-san.json';
 import { CHU_VIET, maCu } from '../bang-ma';
-import { dungChu, PhongChu } from '../chu';
+import { dungChu, PhongChu, truotChu } from '../chu';
 import { sangPaper } from '../ghep';
-import { cach2, bienChu, daoChieu, khungDuong, thanhDuong, type DangChu, type DuongCon } from '../hinh-hoc';
+import { cach2, bienChu, daoChieu, khungDuong, mtXoay, nhanDuong, thanhDuong, xoayHinh, type Hinh, type DangChu, type DuongCon } from '../hinh-hoc';
 import { coGian, vienDaDoi } from '../song-song';
 import { docSvg, ghiSvg } from '../svg';
 
@@ -124,4 +124,29 @@ test('con trỏ gõ chữ: mỗi ký tự một chỗ, khớp mép chữ, đúng
   for (const r of c) expect((r[0].duoi.x + r[r.length - 1].duoi.x) / 2).toBeCloseTo(50, 6);
   expect(c[1][0].duoi.y - c[0][0].duoi.y).toBeCloseTo(16, 6);
   expect(viTriCon(p, { ...d, nd: '' })).toHaveLength(1);
+});
+
+test('trượt chữ theo đường, xoay hình', () => {
+  const f = mo('gf-montserrat-400'), tron = thanhDuong({ loai: 'tron', x: 0, y: 0, w: 80, h: 80 })[0];
+  for (const dao of [false, true]) {
+    let d = chu('HAH', { can: 'giua', xep: { kieu: 'duong', duong: tron, nguon: 'd', cach: 2, lech: 0, dao }, mt: mtXoay(30, { x: 5, y: 5 }) });
+    // Kéo tới đâu thì điểm giữ tới đúng đó trên đường, kể cả khi chữ đã xoay.
+    for (const g of [0.3, 2, 4, 5.9]) {
+      const toi = nhanDuong([{ dau: { x: 40 + 40 * Math.cos(g), y: 40 + 40 * Math.sin(g) }, doan: [], kin: false }], d.mt)[0].dau, t = truotChu(d, toi)!;
+      expect(cach2(t.neo, toi)).toBeLessThan(0.05);
+      expect(Math.abs(t.lech)).toBeLessThanOrEqual(Math.PI * 40 + 0.1);
+      d = { ...d, xep: { ...d.xep, lech: t.lech } as DangChu['xep'] };
+      const k = khungDuong(dungChu(f, d).duong)!;
+      expect(cach2({ x: k.x + k.w / 2, y: k.y + k.h / 2 }, toi)).toBeLessThan(12);
+    }
+  }
+  // Xoay ngược chiều kim đồng hồ, cộng dồn góc, bốn lần 90 độ về đúng chỗ cũ và vẫn là chữ nhật.
+  const goc: Hinh = { id: 'a', ten: 'a', mau: 'do', dang: { loai: 'cn', x: 10, y: 20, w: 60, h: 30, r: 3 } }, t = { x: 10, y: 20 };
+  let h = xoayHinh(goc, 90, mtXoay(90, t));
+  expect(h.dang).toMatchObject({ loai: 'cn', w: 30, h: 60 }); expect((h.dang as { y: number }).y).toBeCloseTo(-40, 9);
+  expect(h.quay).toBe(90);
+  expect(docSvg(ghiSvg([h]))[0].quay).toBe(90);
+  for (let i = 0; i < 3; i++) h = xoayHinh(h, 90, mtXoay(90, t));
+  expect(h.quay).toBeUndefined();
+  for (const k of ['x', 'y', 'w', 'h'] as const) expect((h.dang as Record<string, any>)[k]).toBeCloseTo((goc.dang as Record<string, any>)[k], 9);
 });

@@ -1,9 +1,10 @@
 // Cột bên phải: thuộc tính, màu, song song, rải lỗ, danh sách đối tượng.
-import { doi, khungCua, laChi, muiChi, tamLo, thanhDuong, type DangLo, type DuongCon, type Hinh } from '../../loi/hinh-hoc';
+import { doi, gocChung, khungCua, laChi, muiChi, tamLo, thanhDuong, type DangLo, type DuongCon, type Hinh } from '../../loi/hinh-hoc';
 import { MAU_CHI } from '../../loi/anh-demo';
 import { chuanMau, DAI_MAU, laQuyUoc, MAU, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { raiLo, songSong, vienDaDoi } from '../../loi/song-song';
-import { bv, cungNhom, dangChon, datKhung, gian, khoi, lam, quayQuanhTam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
+import { xoayToi } from './cong-cu/chon';
+import { bv, cungNhom, dangChon, datKhung, gian, khoi, lam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
 import { $, bao, docSo, soVn, thoat } from './chung';
 import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenHien } from './cong-cu/chu';
 import { ganLop, ganPhoi, htmlLop, htmlPhoi } from './phoi-hinh';
@@ -113,7 +114,7 @@ function apDung(i: HTMLInputElement) {
   if (c !== null) { if (c) sai(c); else i.dataset.cu = i.value; return; }
   const v = docSo(i.value), kich = o === 'w' || o === 'h';
   if (!Number.isFinite(v) || Math.abs(v) > 5000 || (kich && v < 0.1) || (o === 'r' && v < 0)) return sai(kich ? 'Kích thước phải là số từ 0,1 đến 5000 mm.' : 'Số nhập chưa đúng.');
-  if (o === 'xoay') { const g = (v * Math.PI) / 180, l = (n: number) => (Math.abs(n) < 1e-15 ? 0 : n), c = l(Math.cos(g)), s = l(Math.sin(g)); quayQuanhTam(c, s, -s, c); i.value = i.dataset.cu = '0'; return; }
+  if (o === 'xoay') { xoayToi(v); i.value = i.dataset.cu = soVn(gocChung(dangChon())); return; }
   if (o === 'dia' || o === 'chi' || o === 'buoc' || o === 'cach') { const l = suaLo(o, v); if (l) sai(l); return; }
   if (!b) return;
   if (o === 'r') return suaChon((h) => (h.dang.loai === 'cn' ? { ...h, dang: { ...h.dang, r: v } } : h));
@@ -125,7 +126,7 @@ const chungGiaTri = (ds: Hinh[], k: 'dia' | 'chi' | 'buoc' | 'cach') => { const 
 function giaTri(ds: Hinh[]): Record<string, string> {
   const b = khungCua(ds), mot = ds.length === 1 ? ds[0].dang : null, lo = ds.length && ds.every((h) => h.dang.loai === 'lo');
   return {
-    ...(b ? { x: soVn(b.x), y: soVn(b.y), w: soVn(b.w), h: soVn(b.h) } : {}), xoay: '0', r: mot?.loai === 'cn' ? soVn(mot.r) : '',
+    ...(b ? { x: soVn(b.x), y: soVn(b.y), w: soVn(b.w), h: soVn(b.h) } : {}), xoay: soVn(gocChung(ds)), r: mot?.loai === 'cn' ? soVn(mot.r) : '',
     ...(chiChu(ds) ? giaTriChu(ds) : {}),
     ...(lo ? { dia: chungGiaTri(ds, 'dia'), chi: chungGiaTri(ds, 'chi'), buoc: chungGiaTri(ds, 'buoc'), cach: chungGiaTri(ds, 'cach') } : {}),
   };

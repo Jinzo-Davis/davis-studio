@@ -1,10 +1,10 @@
 // Công cụ Chữ và phần chữ ở cột bên phải.
-import { doiCho, khungDuong, thanhDuong, type DangChu, type Hinh, type MaTran, type XepChu } from '../../../loi/hinh-hoc';
+import { doiCho, khungDuong, thanhDuong, type DangChu, type Diem, type Hinh, type MaTran, type XepChu } from '../../../loi/hinh-hoc';
 import { vienDaDoi } from '../../../loi/song-song';
 import { bv, giuBan, dangChon, lam, ngatGop, sua, suaDuoc, them } from '../ban-ve';
 import { bao, soVn, thoat } from '../chung';
 import { fontDaCo, kieuGan, layFont, moiFont, THAY_ARIAL, timFont, timTheoTen } from '../kho-font';
-import { batDiem, congCu, trung, ve, veKhung } from '../khung-ve';
+import { batDiem, chonMot, congCu, trung, ve, veKhung } from '../khung-ve';
 import { chonFont } from '../man-font';
 import { moGo } from './go-chu';
 
@@ -116,8 +116,27 @@ function xepTheo(chu: Hinh, nen: Hinh) {
     return { ...d, mt: DONG_VI, can: cu ? d.can : 'giua', xep: { kieu: 'duong', duong, nguon: nen.id, cach: cu?.cach ?? 0, lech: cu?.lech ?? 0, ...(cu?.dao ? { dao: true } : {}) } };
   });
 }
+/** Như Fit Text to Path của Corel: chọn chữ, rồi bấm vào hình tròn hoặc đường cần chạy theo. */
+function hoiDuong() {
+  const chu = dangChon()[0];
+  if (!chu || !laChu(chu) || !suaDuoc()) return;
+  if (dangChon().length > 1) return bao('Chọn một dòng chữ thôi, rồi làm lại.');
+  chonMot.nhac = 'Bấm vào hình tròn hoặc đường cần cho chữ chạy theo. Esc: thôi.';
+  chonMot.f = (h) => {
+    if (!h || laChu(h) || h.dang.loai === 'lo') return bao(h ? 'Chữ không chạy theo chữ hoặc dãy lỗ được. Bấm vào một hình hoặc một đường.' : 'Chưa trúng hình nào. Bấm vào đúng nét của hình, hoặc bấm Esc để thôi.');
+    chonMot.f = null;
+    xepTheo(chu, h);
+  };
+  lam();
+}
+/** Điểm giữ chữ trên đường. Phần tính chữ chưa tải thì tải rồi vẽ lại. */
+export function truot(d: DangChu, toi?: Diem) {
+  if (d.xep.kieu !== 'duong') return null;
+  if (!tinh) { void import('../../../loi/chu').then((m) => { tinh ??= m; veKhung(); }).catch(() => {}); return null; }
+  return tinh.truotChu(d, toi);
+}
 function doiXep(kieu: string) {
-  if (kieu === 'duong') { bao('Giữ Shift bấm chọn thêm đường nền, rồi bấm "Xếp chữ theo đường" ở cột phải.'); return lamCot(); }
+  if (kieu === 'duong') { hoiDuong(); return lamCot(); }
   void suaChu((d) => {
     const k = khungDuong(d.duong)!, r = Math.max(k.w / 2, d.co * 2), so = (n: number) => Math.max(1, Math.round(n));
     const xep: XepChu = kieu === 'tron' ? { kieu, r: so(r), phia: 'tren' } : kieu === 'song' ? { kieu, cao: so(d.co), dai: so(Math.max(k.w / 2, d.co * 4)) } : { kieu: 'thang' };
@@ -167,7 +186,7 @@ export function htmlChu(ds: Hinh[], bi: boolean, o: (id: string, nhan: string) =
 <label class="o">Kiểu xếp<select id="xep" data-giu="xep"${t}>${k ? '' : '<option value="" selected>Khác nhau</option>'}${chon('thang', 'Thẳng')}${chon('tron', 'Cung tròn')}${chon('song', 'Lượn sóng')}${chon('duong', 'Theo đường đã vẽ')}</select></label>
 ${x.kieu === k && x.kieu === 'tron' ? `<div class="o2">${o('xr', 'Bán kính (mm)')}<label class="o">Chữ nằm<select id="phia" data-giu="phia"${t}><option value="tren">Phía trên vòng</option><option value="duoi"${x.phia === 'duoi' ? ' selected' : ''}>Phía dưới vòng</option></select></label></div>` : ''}
 ${k === 'song' ? `<div class="o2">${o('scao', 'Cao sóng (mm)')}${o('sdai', 'Dài một sóng (mm)')}</div>` : ''}
-${k === 'duong' ? `<div class="o2">${o('xcach', 'Cách đường (mm)')}${o('xlech', 'Dời dọc đường (mm)')}</div><button class="nut" id="dao" data-giu="dao"${t}>Đổi chữ sang phía bên kia</button>` : ''}
+${k === 'duong' ? `<div class="o2">${o('xcach', 'Cách đường (mm)')}${o('xlech', 'Dời dọc đường (mm)')}</div><button class="nut" id="dao" data-giu="dao"${t}>Đổi chữ sang phía bên kia</button><p class="mo nho">Kéo nút đỏ trên bản vẽ để trượt chữ dọc theo đường.</p>` : ds.length === 1 ? `<button class="nut" id="theoduong" data-giu="theoduong"${t}>Cho chữ chạy theo đường…</button>` : ''}
 <div id="kqc"></div>
 <label class="tich"><input type="checkbox" id="ghichu" data-giu="ghichu"${cung((q) => !!q.ghiChu) && d.ghiChu ? ' checked' : ''}${t}><span>Ghi chú cho thợ, không cắt</span></label></section>`;
 }
@@ -196,6 +215,7 @@ export function ganChu(cot: HTMLElement, lamLaiCot: () => void) {
     o.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); o.blur(); } };
   }
   bam('#xeptheo', () => { const c = capXep(dangChon()); if (c) xepTheo(c.chu, c.nen); });
+  bam('#theoduong', hoiDuong);
   bam('#daxem', () => { if (suaDuoc()) sua(bv.hinh.map((h) => (bv.chon.has(h.id) ? { ...h, xem: undefined } : h))); });
   bam('#dunglai', () => void dungLaiChu());
   bam('#dao', () => void suaChu((d) => (d.xep.kieu === 'duong' ? { ...d, xep: { ...d.xep, dao: !d.xep.dao || undefined, lech: 0 } } : d)));

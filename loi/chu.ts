@@ -200,6 +200,27 @@ function chonNen(d: DangChu, daiNhat: number): { nen: Nen; tran: boolean } {
   return { nen, tran };
 }
 
+/** Chữ chạy theo đường: điểm giữ chữ trên đường, và số `lech` để điểm đó tới chỗ gần `toi` nhất. */
+export function truotChu(d: DangChu, toi?: Diem): { neo: Diem; lech: number } | null {
+  if (d.xep.kieu !== 'duong') return null;
+  const x = d.xep, kin = x.duong.kin, [a, b, c, e, f, g] = d.mt, det = a * e - b * c;
+  let lech = x.lech;
+  if (toi && Math.abs(det) > 1e-12) {
+    const u = toi.x - f, v = toi.y - g, p = { x: (e * u - c * v) / det, y: (a * v - b * u) / det };
+    const q = chiaNho((kin && dienTich(x.duong) < 0) !== !!x.dao ? daoChieu(x.duong) : x.duong, 0.05);
+    let L = 0, s = 0, gan = Infinity;
+    for (let i = 1; i < q.length; i++) {
+      const A = q[i - 1], B = q[i], l = cach2(A, B), t = l ? Math.max(0, Math.min(1, ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / (l * l))) : 0, k = Math.hypot(A.x + (B.x - A.x) * t - p.x, A.y + (B.y - A.y) * t - p.y);
+      if (k < gan) { gan = k; s = L + l * t; }
+      L += l;
+    }
+    lech = s - L * (kin ? mocKin(q, !!x.dao) : CAN[d.can]);
+    if (kin) { if (lech > L / 2) lech -= L; if (lech < -L / 2) lech += L; }
+  }
+  const { p } = chonNen({ ...d, xep: { ...x, lech, cach: 0 } }, 0).nen(0, 0);
+  return { neo: { x: a * p.x + c * p.y + f, y: b * p.x + e * p.y + g }, lech };
+}
+
 /** Chỗ đặt con trỏ khi gõ chữ ngay trên bản vẽ: chân và đỉnh con trỏ ở trước ký tự thứ `i` của nội dung. */
 export interface ConTro { i: number; duoi: Diem; tren: Diem }
 export function viTriCon(font: PhongChu, d: DangChu): ConTro[][] {

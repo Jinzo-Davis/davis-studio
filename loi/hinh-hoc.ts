@@ -55,7 +55,7 @@ export type Dang =
   | DangLo
   | DangChu;
 
-export interface Hinh { id: string; ten: string; mau: MauId; /** Màu tô, chỉ để xem và làm ảnh demo. Máy luôn chạy theo `mau`. */ to?: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean; /** Chữ dựng lại từ .cdr cần xem lại: có thể lệch chỗ, hoặc kho thiếu font nên chỉ là khung giữ chỗ. */ xem?: 'lech' | 'font'; /** Nhãn chỗ điền nhanh trong mẫu demo, như "Tên khách". */ dien?: string }
+export interface Hinh { id: string; ten: string; mau: MauId; /** Màu tô, chỉ để xem và làm ảnh demo. Máy luôn chạy theo `mau`. */ to?: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean; /** Chữ dựng lại từ .cdr cần xem lại: có thể lệch chỗ, hoặc kho thiếu font nên chỉ là khung giữ chỗ. */ xem?: 'lech' | 'font'; /** Nhãn chỗ điền nhanh trong mẫu demo, như "Tên khách". */ dien?: string; /** Góc đã xoay, độ, ngược chiều kim đồng hồ như Corel. Chỉ để hiện số; nét thật nằm trong `dang`. */ quay?: number }
 
 export const PT_MM = 25.4 / 72;
 const KAPPA = 0.5522847498307936;
@@ -307,6 +307,15 @@ export function doiCho(d: Dang, m: MaTran): Dang {
   const cx = d.x + d.w / 2, cy = d.y + d.h / 2, [w, h] = vuong ? [d.h, d.w] : [d.w, d.h];
   return { ...d, w, h, x: m[0] * cx + m[2] * cy + m[4] - w / 2, y: m[1] * cx + m[3] * cy + m[5] - h / 2 };
 }
+const vong = (g: number) => { const v = +(((g % 360) + 360) % 360).toFixed(4); return v >= 360 ? 0 : v; };
+/** Ma trận xoay `do_` độ ngược chiều kim đồng hồ (trục y hướng xuống) quanh `t`. Góc vuông thì ra số chẵn. */
+export function mtXoay(do_: number, t: Diem): MaTran {
+  const g = (-do_ * Math.PI) / 180, l = (n: number) => (Math.abs(n) < 1e-15 ? 0 : n), v = vong(do_), c = v === 90 || v === 270 ? 0 : l(Math.cos(g)), s = l(Math.sin(g));
+  return [c, s, -s, c, t.x - c * t.x + s * t.y, t.y - s * t.x - c * t.y];
+}
+export function xoayHinh(h: Hinh, do_: number, m: MaTran): Hinh { return { ...h, dang: doiCho(h.dang, m), quay: vong((h.quay ?? 0) + do_) || undefined }; }
+/** Góc chung của các hình; khác nhau thì coi là 0, như Corel. */
+export const gocChung = (ds: Hinh[]) => { const g = ds[0]?.quay ?? 0; return ds.every((h) => Math.abs((h.quay ?? 0) - g) < 1e-3) ? g : 0; };
 export const doi = (d: Dang, dx: number, dy: number) => doiCho(d, [1, 0, 0, 1, dx, dy]);
 
 /** Bỏ dấu tiếng Việt và ký tự lạ: dùng cho tên file xuất và tiêu đề trong .ai. */

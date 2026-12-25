@@ -10,7 +10,7 @@ import './cong-cu/chu';
 import { dangGo, xongGo } from './cong-cu/go-chu';
 import { doiDoan, doiNut, themDiem, tachGoc, ttNut, xoaNut } from './cong-cu/nut';
 import './cong-cu/ve-hinh';
-import { boBat, congCu, datPhimCach, ganKhung, nhin, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
+import { boBat, congCu, datPhimCach, chonMot, ganKhung, nhin, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
 import { ALT, bangPhim, CTRL, phimCua } from './phim';
 import { khungCua } from '../../loi/hinh-hoc';
 import { ganMenuToi, menuToi, vao } from './dang-nhap';
@@ -37,7 +37,7 @@ const CONG_CU: [TenCongCu, string, string, string][] = [
   ['do', 'Đo khoảng cách', 'D', 'M3 16L16 3l5 5L8 21zM7 12l2 2M11 8l2 2'],
 ];
 const GIUP: Record<TenCongCu, string> = {
-  chon: 'Lăn chuột: phóng to. Giữ phím cách và kéo: di chuyển trang. Đang kéo hình, nhấp chuột phải: nhân bản.',
+  chon: 'Lăn chuột: phóng to. Giữ phím cách và kéo: di chuyển trang. Bấm lại hình đang chọn: xoay. Đang kéo, nhấp chuột phải: nhân bản.',
   nut: 'Kéo nét để uốn cong. Bấm đúp lên nét: thêm điểm. Bấm đúp vào điểm: xóa điểm. Kéo ở chỗ trống: chọn nhiều điểm. Chữ nhật: kéo góc để bo tròn.',
   but: 'Bấm: đoạn thẳng. Bấm giữ và kéo: đường cong. Bấm điểm đầu: khép kín. Enter: kết thúc đường hở.',
   cn: 'Kéo để vẽ. Giữ Shift: hình vuông.', tron: 'Kéo để vẽ. Giữ Shift: tròn đều.', dagiac: 'Nhập số cạnh rồi kéo để vẽ. Giữ Shift: đều hai chiều.', chu: 'Bấm chỗ cần đặt chữ rồi gõ luôn. Sửa lại thì bấm đúp vào chữ.', do: 'Kéo từ điểm này tới điểm kia. Giữ Shift: đo ngang hoặc dọc.',
@@ -96,8 +96,8 @@ function manVe() {
   capNhat();
   vuaKhung();
 }
-function roi() { xongGo(); congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
-function datCongCu(c: TenCongCu) { xongGo(); if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
+function roi() { chonMot.f = null; xongGo(); congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
+function datCongCu(c: TenCongCu) { chonMot.f = null; xongGo(); if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
 
 /** Dòng dưới tên file: đã lưu chưa, bản nháp tự lưu lúc nào. */
 function veTrangThai(s = daSua()) {
@@ -128,7 +128,7 @@ function ganTab() {
   vach().onmousedown = (e) => { if (e.button === 1) e.preventDefault(); };
   vach().onwheel = (e) => { vach().scrollLeft += e.deltaY || e.deltaX; };
 }
-noiMan.roi = () => { (document.activeElement as HTMLElement | null)?.blur?.(); xongGo(); congCu[ve.congCu].bo?.(); boBat(); dongBang(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; };
+noiMan.roi = () => { chonMot.f = null; (document.activeElement as HTMLElement | null)?.blur?.(); xongGo(); congCu[ve.congCu].bo?.(); boBat(); dongBang(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; };
 noiMan.layNhin = () => ({ ...nhin });
 noiMan.datNhin = (n) => { if (n) Object.assign(nhin, n); else if (oVe) vuaKhung(); };
 noiMan.nhap = () => { if (oVe) veTrangThai(); };
@@ -159,7 +159,7 @@ function capNhat() {
 /** Dòng dưới hàng nút: cảnh báo đường hở, tuỳ chọn của công cụ đang dùng. */
 let khoaNgu = '';
 function nguCanh() {
-  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id)]);
+  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id)]);
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
@@ -232,6 +232,7 @@ addEventListener('keydown', (e) => {
   else if (lenh) { if (e.altKey || e.shiftKey || !PHIM_CTRL[phim]) return; PHIM_CTRL[phim](); }
   else if (e.altKey) { if (/^Digit[1-9]$/.test(e.code)) { const t = dsTab()[+e.code[5] - 1]; if (t) chuyenTab(t.id); return e.preventDefault(); } if (phim !== 'z') return; $('#bat').click(); }
   else if (phim === 'delete' || phim === 'backspace') { if (!xoaGiong()) xoa(); }
+  else if (phim === 'escape' && chonMot.f) { chonMot.f = null; lam(); }
   else if (phim === 'escape') { bv.chon.clear(); datCongCu('chon'); }
   else if (e.shiftKey && phim === 'f2') vuaChon();
   else if (e.shiftKey && (phim === 'pageup' || phim === 'pagedown')) doiTang(phim === 'pageup' ? 'dau' : 'cuoi');
