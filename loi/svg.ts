@@ -1,5 +1,5 @@
 // File làm việc .svg: toạ độ mm, dữ liệu sửa được nằm trong data-ds-*.
-import { chuoiD, khungCua, thanhDuong, type Dang, type Diem, type Doan, type DuongCon, type Hinh, type XepChu } from './hinh-hoc';
+import { laChi, chuoiD, khungCua, thanhDuong, type Dang, type Diem, type Doan, type DuongCon, type Hinh, type XepChu } from './hinh-hoc';
 import { laMau, laQuyUoc, mauCua, type MauId } from './mau';
 
 const thoat = (s: string) => s.replace(/[\x00-\x1f]/g, ' ').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -13,7 +13,7 @@ export function ghiSvg(ds: Hinh[], giong: Giong = { d: [], n: [] }): string {
   const [x, y, w, h] = [k.x, k.y, k.w, k.h].map((n) => +n.toFixed(4));
   const dong = ds.map((q) =>
     `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.dien ? ` data-ds-dien="${thoat(q.dien)}"` : ''}${q.xem ? ` data-ds-xem="${q.xem}"` : ''}${q.an ? ' display="none"' : ''} data-ds-mau="${q.mau}"${q.to ? ` data-ds-to="${q.to}"` : ''} data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="${q.to ? mauCua(q.to).hex : 'none'}"${q.to ? ' fill-rule="evenodd"' : ''} stroke="${mauCua(q.mau).hex}" stroke-width="0.0762"/>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="${ds.some((h) => h.xem) ? 4 : ds.some((h) => h.dang.loai === 'chu' || h.dien || h.to || !laQuyUoc(h.mau)) ? 3 : 2}"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="${ds.some(laChi) ? 5 : ds.some((h) => h.xem) ? 4 : ds.some((h) => h.dang.loai === 'chu' || h.dien || h.to || !laQuyUoc(h.mau)) ? 3 : 2}"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
 }
 
 const loi = (s: string): never => { throw new Error(s); };
@@ -29,7 +29,7 @@ const duong = (o: any): DuongCon[] => (Array.isArray(o) && o.length ? o : loi('t
 function docDang(t: string | null): Dang {
   const o = JSON.parse(t ?? '');
   if (o.loai === 'duong') return { loai: 'duong', duong: duong(o.duong) };
-  if (o.loai === 'lo') return { loai: 'lo', goc: duong(o.goc), tim: duong(o.tim), dia: so(o.dia, 1e-6), buoc: so(o.buoc, 1e-6), cach: so(o.cach), ...(typeof o.nguon === 'string' ? { nguon: o.nguon } : {}) };
+  if (o.loai === 'lo') return { loai: 'lo', goc: duong(o.goc), tim: duong(o.tim), dia: so(o.dia, 1e-6), buoc: so(o.buoc, 1e-6), cach: so(o.cach), ...(o.chi !== undefined ? { chi: so(o.chi, 1e-6) } : {}), ...(typeof o.nguon === 'string' ? { nguon: o.nguon } : {}) };
   if (o.loai === 'chu') {
     const x = o.xep, mt = o.mt.map((v: unknown) => so(v));
     if (typeof o.nd !== 'string' || typeof o.font?.id !== 'string' || typeof o.font.ten !== 'string' || mt.length !== 6 || !['trai', 'giua', 'phai'].includes(o.can)) loi('chữ hỏng');
@@ -69,7 +69,7 @@ export function docSvg(chu: string): Hinh[] {
   if (goc.localName !== 'svg') throw new Error('File này không phải .svg hoặc đã bị hỏng.');
   const ban = goc.getAttribute('data-ds-file');
   if (!ban) throw new FileNgoai('File .svg này do phần mềm khác tạo.');
-  if (!['1', '2', '3', '4'].includes(ban)) throw new Error('File này được lưu bằng DS File bản mới hơn. Tải lại trang rồi mở lại.');
+  if (!['1', '2', '3', '4', '5'].includes(ban)) throw new Error('File này được lưu bằng DS File bản mới hơn. Tải lại trang rồi mở lại.');
   const ids = new Set<string>();
   return [...goc.children].map((e) => {
     const mau = e.getAttribute('data-ds-mau') as MauId, to = e.getAttribute('data-ds-to');

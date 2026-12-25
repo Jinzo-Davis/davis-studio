@@ -1,8 +1,9 @@
 // Xuất DXF R12 (dự phòng cho .ai). Đơn vị mm, mỗi màu một lớp, lỗ tròn thành CIRCLE.
-import { chiaNho, khungCua, tamLo, thanhDuong, type Hinh } from './hinh-hoc';
+import { chiaNho, khungCua, laChi, tamLo, thanhDuong, type Hinh } from './hinh-hoc';
 import { mauCua, type MauId } from './mau';
 
-export function xuatDxf(ds: Hinh[]): string {
+export function xuatDxf(tat: Hinh[]): string {
+  const ds = tat.filter((h) => !laChi(h)); // chốt chặn cuối: đường chỉ demo không bao giờ ra file cắt
   const k = khungCua(ds);
   if (!k) throw new Error('Bản vẽ chưa có hình nào để xuất.');
   const o: string[] = [];

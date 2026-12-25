@@ -1,12 +1,13 @@
 // Xuất Illustrator 8 (PostScript). Giữ đúng cấu trúc của write_ai8 trong cong-cu/convert.py,
 // là bản đã cắt thử thành công trên RDWorks ngày 24/12/2026.
-import { khongDau, khungCua, PT_MM, thanhDuong, type Diem, type DuongCon, type Hinh } from './hinh-hoc';
+import { khongDau, khungCua, laChi, PT_MM, thanhDuong, type Diem, type DuongCon, type Hinh } from './hinh-hoc';
 import { mauCua } from './mau';
 
 const NET_PT = 0.216;
 const LE_PT = 10;
 
-export function xuatAi8(ds: Hinh[], tieuDe: string): string {
+export function xuatAi8(tat: Hinh[], tieuDe: string): string {
+  const ds = tat.filter((h) => !laChi(h)); // chốt chặn cuối: đường chỉ demo không bao giờ ra file cắt
   const k = khungCua(ds);
   if (!k) throw new Error('Bản vẽ chưa có hình nào để xuất.');
   const P = (z: Diem) => `${((z.x - k.x) / PT_MM + LE_PT).toFixed(4)} ${((k.y + k.h - z.y) / PT_MM + LE_PT).toFixed(4)}`;

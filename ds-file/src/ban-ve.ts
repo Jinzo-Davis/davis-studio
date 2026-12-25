@@ -1,6 +1,6 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
 import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
-import { doi, doiCho, khongDau, khungCua, khungDang, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { doi, doiCho, khongDau, khungCua, khungDang, laChi, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import { khongCat } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
@@ -135,8 +135,8 @@ export function tenMoi(loai: string): string {
   const n = bv.hinh.map((h) => (h.ten.startsWith(loai + ' ') ? parseInt(h.ten.slice(loai.length + 1)) || 0 : 0));
   return `${loai} ${Math.max(0, ...n) + 1}`;
 }
-export function them(loai: string, dang: Hinh['dang'], mau = bv.mau) {
-  const h: Hinh = { id: crypto.randomUUID(), ten: tenMoi(loai), mau, dang };
+export function them(loai: string, dang: Hinh['dang'], mau = bv.mau, to?: Hinh['to']) {
+  const h: Hinh = { id: crypto.randomUUID(), ten: tenMoi(loai), mau, ...(to ? { to } : {}), dang };
   bv.chon = new Set([h.id]);
   sua([...bv.hinh, h]);
 }
@@ -161,6 +161,7 @@ export function boNhom() {
 /** Tách dãy lỗ ra từng lỗ, tách hình nhiều đường ra từng đường. */
 export function tachRoi() {
   const tach = (h: Hinh) => h.dang.loai === 'lo' || (h.dang.loai === 'duong' && h.dang.duong.length > 1);
+  if (dangChon().some(laChi)) return bao('Đường chỉ demo đi liền một dãy nên không tách. Muốn khâu một đoạn thì vẽ đường hở rồi rải mũi chỉ lên đó.');
   if (dangChon().some((h) => h.dang.loai === 'chu')) return bao(`Bấm Ctrl+Q chuyển chữ thành đường cong trước, rồi tách.`);
   if (!dangChon().some(tach)) return bao('Hình này không tách nhỏ thêm được.');
   if (!suaDuoc()) return;

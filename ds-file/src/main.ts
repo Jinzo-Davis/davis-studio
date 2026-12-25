@@ -16,6 +16,7 @@ import { khungCua } from '../../loi/hinh-hoc';
 import { ganMenuToi, menuToi, vao } from './dang-nhap';
 import { manNhanVien } from './man-nhan-vien';
 import { anhKhach } from './man-anh';
+import { manAnhNet, tepAnh } from './man-anh-net';
 import { luuDemo, manDemo } from './man-demo';
 import { demLai, manDon, nhanDon, taoDon } from './man-don';
 import { manMo } from './man-mo';
@@ -73,13 +74,13 @@ function manVe() {
 <button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="tab" title="Mở thêm một tab để làm file khác">Tab mới</button><button id="don">${nhanDon()}</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="danh">Ảnh gửi khách</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
 <div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}<b class="nho">Giãn đều</b>${GIAN.map(([r, m, t, k]) => `<button data-gian="${r},${m}">${t}<kbd>Shift+${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
-<div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}</nav>
+<div class="than"><nav class="congcu" aria-label="Công cụ vẽ">${CONG_CU.map(([id, ten, phim, d]) => `<button data-cc="${id}" title="${ten} (${phim})" aria-label="${ten}">${hinhVe(d)}</button>`).join('')}<button id="anhnet" title="Ảnh thành nét khắc: tách nét từ logo, bản vẽ phác">${hinhVe('M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01')}<span>Từ ảnh</span></button></nav>
 <main id="khung"></main><aside class="cot" aria-label="Thuộc tính"></aside></div>`;
   const bam: Record<string, () => void> = {
     ht: hoanTac, ll: lamLai, mo: () => { roi(); void manMo({ veLai: manVe, moTep, moi }); }, luu: () => void luu(), lm: () => void luu(true),
     xuat: () => { if (!bv.hinh.some((h) => !h.an && !khongCat(h))) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
     don: () => { roi(); void manDon(manVe); }, dtao: () => void taoDon(),
-    dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), danh: () => void anhKhach(),
+    dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), danh: () => void anhKhach(), anhnet: () => { roi(); void manAnhNet(manVe); },
     tab: () => { window.open(location.pathname, '_blank'); },
     phim: bangPhim, to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
   };
@@ -219,7 +220,9 @@ addEventListener('drop', async (e) => {
   if (!oVe || $<HTMLDialogElement>('#hoi').open || tam.hinh) return;
   const f = e.dataTransfer.files[0], muc = [...e.dataTransfer.items].find((i) => i.kind === 'file') as (DataTransferItem & { getAsFileSystemHandle?(): Promise<FileSystemHandle | null> }) | undefined;
   const xin = muc?.getAsFileSystemHandle?.().catch(() => null); // phải xin ngay trong lúc thả
-  if (!f || !/\.(svg|dxf|cdr)$/i.test(f.name)) return bao('Chỉ mở được file .svg, .dxf hoặc .cdr.');
+  const anh = tepAnh(e.dataTransfer.files);
+  if (anh) { roi(); return void manAnhNet(manVe, { anh, ten: anh.name }); }
+  if (!f || !/\.(svg|dxf|cdr)$/i.test(f.name)) return bao('Chỉ mở được file .svg, .dxf, .cdr hoặc ảnh.');
   if (e.dataTransfer.files.length > 1) bao(`Mỗi lần mở một file, đang mở ${f.name}.`);
   const h = await xin;
   try { await moTep(await docTep(f, h?.kind === 'file' ? (h as FileSystemFileHandle) : undefined)); } catch (x) { bao((x as Error).message); }

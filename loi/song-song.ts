@@ -210,8 +210,8 @@ function tinhSongSong(ds: DuongCon[], mm: number): DuongCon[] {
 }
 
 /** `cach` dương: lỗ nằm phía trong viền. */
-export function raiLo(goc: DuongCon[], dia: number, buoc: number, cach: number, nguon?: string): DangLo {
-  return { loai: 'lo', goc, tim: songSong(goc, -cach), dia, buoc, cach, ...(nguon ? { nguon } : {}) };
+export function raiLo(goc: DuongCon[], dia: number, buoc: number, cach: number, nguon?: string, chi?: number): DangLo {
+  return { loai: 'lo', goc, tim: songSong(goc, -cach), dia, buoc, cach, ...(chi !== undefined ? { chi } : {}), ...(nguon ? { nguon } : {}) };
 }
 /** Hai đường như nhau, bỏ qua sai số làm tròn khi lưu file. */
 export const giongDuong = (a: DuongCon[], b: DuongCon[]) => a.length === b.length && a.every((p, i) => {
@@ -238,7 +238,7 @@ export function coGian(ds: Hinh[], chon: (h: Hinh) => boolean, cu: Khung, moi: K
     if (d.loai !== 'lo' || !chon(ds[i])) return h;
     const j = ds.findIndex((n) => n.id === d.nguon);
     const theo = j >= 0 && chon(ds[j]) && giongDuong(thanhDuong(ds[j].dang), d.goc);
-    return { ...h, dang: raiLo(theo ? thanhDuong(ra[j].dang) : nhanDuong(d.goc, m), d.dia, d.buoc, d.cach, d.nguon) };
+    return { ...h, dang: raiLo(theo ? thanhDuong(ra[j].dang) : nhanDuong(d.goc, m), d.dia, d.buoc, d.cach, d.nguon, d.chi) };
   });
 }
 /** Viền gốc của dãy lỗ, hoặc đường nền của chữ, đã bị sửa sau khi rải hoặc xếp. */

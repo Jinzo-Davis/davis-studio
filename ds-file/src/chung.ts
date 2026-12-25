@@ -1,5 +1,5 @@
-import { chuoiD, khungCua, nho, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
-import { khongCat } from '../../loi/anh-demo';
+import { chuoiD, khungCua, laChi, nho, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
+import { khongCat, MAU_CHI } from '../../loi/anh-demo';
 import { mauCua } from '../../loi/mau';
 
 export const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -12,7 +12,7 @@ const dHinh = nho((d: Hinh['dang']) => chuoiD(thanhDuong(d)));
 /** Phần tô: chỉ các đường khép kín, hình gộp thì chỗ chồng nhau để rỗng. */
 const dTo = nho((d: Hinh['dang']) => chuoiD(thanhDuong(d).filter((p) => p.kin)));
 export const veHinh = (h: Hinh, mau = mauCua(h.mau).hex) =>
-  (h.to && !khongCat(h) ? `<path class="to" d="${dTo(h.dang)}" fill="${mauCua(h.to).hex}" fill-rule="evenodd"/>` : '') + `<path d="${dHinh(h.dang)}" fill="none" stroke="${khongCat(h) ? '#8a6d1f' : mau}"${khongCat(h) ? ' stroke-dasharray="6 4"' : ''} stroke-width="${h.dang.loai === 'lo' ? 1 : 1.5}" vector-effect="non-scaling-stroke"/>`;
+  (laChi(h) ? `<path d="${dHinh(h.dang)}" fill="${mauCua(h.to ?? MAU_CHI).hex}" stroke="${mau === mauCua(h.mau).hex ? '#6b7178' : mau}" stroke-width="1" vector-effect="non-scaling-stroke"/>` : (h.to && !khongCat(h) ? `<path class="to" d="${dTo(h.dang)}" fill="${mauCua(h.to).hex}" fill-rule="evenodd"/>` : '') + `<path d="${dHinh(h.dang)}" fill="none" stroke="${khongCat(h) ? '#8a6d1f' : mau}"${khongCat(h) ? ' stroke-dasharray="6 4"' : ''} stroke-width="${h.dang.loai === 'lo' ? 1 : 1.5}" vector-effect="non-scaling-stroke"/>`);
 
 export function anhXem(tat: Hinh[], nhan: string): string {
   const ds = tat.filter((h) => !h.an), k = khungCua(ds);

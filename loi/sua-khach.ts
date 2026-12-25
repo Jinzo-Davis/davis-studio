@@ -1,6 +1,6 @@
 // Phần khách chỉnh trên Studio: lưu riêng thành danh sách thay đổi, không ghi đè bản demo gốc.
 // Studio và DS File cùng dùng file này nên hai bên thấy giống nhau.
-import { bienChu, doi, khungCua, nhanDuong, nhanMaTran, thanhDuong, type DangChu, type Hinh, type MaTran } from './hinh-hoc';
+import { bienChu, doi, khungCua, laChi, nhanDuong, nhanMaTran, thanhDuong, type DangChu, type Hinh, type MaTran } from './hinh-hoc';
 
 export interface FontKhach { id: string; ten: string }
 /** `k`: nhóm hoặc id của hình khắc. `tam`: khách đổi chữ nhưng font là của xưởng nên chỉ xem được bằng font tạm. */
@@ -10,7 +10,7 @@ export interface SuaKhach { doi: DoiKhac[]; them: ChuThem[] }
 export const suaRong = (): SuaKhach => ({ doi: [], them: [] });
 export const KHOA_THEM = 'khach-them-';
 
-const laKhac = (h: Hinh) => !h.an && !(h.dien && h.dang.loai !== 'chu') && h.xem !== 'font' && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu);
+const laKhac = (h: Hinh) => !h.an && !(h.dien && h.dang.loai !== 'chu') && h.xem !== 'font' && !laChi(h) && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu);
 /** Các phần khắc khách được chỉnh. Nhóm có một hình bị khóa hoặc có đường cắt thì khách không đụng được. */
 export function cumKhac(ds: Hinh[]): Map<string, Hinh[]> {
   const m = new Map<string, Hinh[]>(), cam = new Set<string>();

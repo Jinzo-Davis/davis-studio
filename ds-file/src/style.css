@@ -269,3 +269,29 @@ h2.cach { margin-top: 14px; }
 .anh-khach .ben > * { flex: none; }
 .viec-anh { position: sticky; bottom: -3px; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 3px; background: #fff; border-top: 1px solid var(--vien); }
 a.nut { text-decoration: none; color: inherit; display: inline-flex; align-items: center; }
+.tha { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: auto; width: min(640px, 100%); padding: 56px 32px; border: 2px dashed #aeb4b9; border-radius: 12px; background: var(--nen); text-align: center; }
+.anh-net { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+.anh-net section { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.anh-net h2 { min-height: 24px; }
+.anh-net h2 span { font-weight: 400; margin-left: 8px; }
+.khung-anh { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--vien); border-radius: 8px; background: #e9ecee; cursor: grab; touch-action: none; user-select: none; }
+.khung-anh canvas, .khung-anh svg, .khung-anh i { position: absolute; max-width: none; }
+.khung-anh svg { background: #fff; }
+.khung-anh[data-viec=cat], .khung-anh[data-viec=mau] { cursor: crosshair; }
+.khung-anh[data-viec=bo], .khung-anh[data-viec=giu] { cursor: none; }
+#kc { box-shadow: 0 0 0 9999px rgb(27 30 33 / .5); outline: 2px solid #fff; pointer-events: none; }
+#cocon { border: 2px solid var(--muc); border-radius: 50%; box-shadow: 0 0 0 1px #fff; pointer-events: none; }
+.nhom2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nhom2 .nut { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; }
+.keo { display: flex; flex-direction: column; gap: 4px; }
+.keo span { display: flex; justify-content: space-between; font-weight: 500; }
+.keo output { color: var(--mo); font-variant-numeric: tabular-nums; }
+.keo input { width: 100%; height: 28px; margin: 0; accent-color: var(--xanh); }
+[hidden] { display: none !important; }
+.congcu #anhnet { height: auto; padding: 8px 0 6px; margin-top: 8px; font-size: 12px; line-height: 1.3; }
+.congcu #anhnet span { display: block; }
+.day-cot { position: sticky; bottom: 0; background: var(--nen); border-top: 1px solid var(--vien); }
+.day-cot .o3 { grid-template-columns: 1fr 1fr 1.7fr; align-items: end; }
+.day-cot .nut.chinh { min-height: 44px; padding: 0 4px; white-space: nowrap; font-size: 14px; }
+.day-cot .nut:disabled { opacity: .5; }
+.kieu-lo .mau { min-height: 60px; }

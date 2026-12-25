@@ -1,7 +1,7 @@
 // Cho mở lại app khi mất mạng. Luôn lấy bản mới từ mạng trước; mất mạng mới dùng bản đã nhớ.
 const KHO = 'ds-file-1';
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil(Promise.all([self.clients.claim(), caches.delete('ds-nen-1')])));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || !/^\/ds-file(\/|$)/.test(u.pathname) || u.pathname.startsWith('/ds-file/font/')) return;

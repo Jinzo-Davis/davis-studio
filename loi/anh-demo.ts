@@ -1,12 +1,15 @@
 // Ảnh demo gửi khách: tô màu da, hình khắc, lỗ. Trả về SVG, app đổi thành PNG.
-import { mauCua } from './mau';
-import { chiaNho, chuoiD, dienTich, khungCua, khungDuong, thanhDuong, trongDaGiac, type Diem, type DuongCon, type Hinh, type Khung } from './hinh-hoc';
+import { mauCua, type MauId } from './mau';
+import { laChi, chiaNho, chuoiD, dienTich, khungCua, khungDuong, thanhDuong, trongDaGiac, type DangLo, type Diem, type DuongCon, type Hinh, type Khung } from './hinh-hoc';
 
 export interface KieuAnh { da: string; khac: string; nen: string; /** Tô kín hình khắc kín (chữ luôn tô kín). */ toKin: boolean; /** Ảnh da thật (data URL) phủ lên miếng da thay cho màu phẳng. */ anhDa?: string }
 /** Chỗ dành cho hình khắc: chỉ để điền, không cắt, không có trong ảnh. */
 export const laCho = (h: Hinh) => !!h.dien && h.dang.loai !== 'chu';
-/** Hình chỉ để giữ chỗ, không bao giờ xuất đi cắt: chỗ điền, và chữ kho chưa có font. */
-export const khongCat = (h: Hinh) => laCho(h) || h.xem === 'font';
+/** Hình chỉ để giữ chỗ, không có trong ảnh demo: chỗ điền, và chữ kho chưa có font. */
+export const giuCho = (h: Hinh) => laCho(h) || h.xem === 'font';
+/** Không bao giờ xuất đi cắt: hình giữ chỗ, và đường chỉ demo. */
+export const khongCat = (h: Hinh) => giuCho(h) || laChi(h);
+export const MAU_CHI: MauId = '#f4ead2';
 const LO_NHO = 4; // mm²: nhỏ hơn thì coi là lỗ khâu, vẽ màu tối
 
 export type Vai = 'mieng' | 'lo' | 'cham' | 'net';
@@ -33,12 +36,12 @@ export const doSang = (mau: string) => [0.299, 0.587, 0.114].reduce((a, h, i) =>
 const thoatK = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Cạnh dài của ảnh là `canh` điểm ảnh. */
 export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000, khung?: Khung): { svg: string; w: number; h: number } {
-  const ds = tat.filter((h) => !h.an && !khongCat(h) && !(h.dang.loai === 'chu' && h.dang.ghiChu)), k = khung ?? khungCua(ds);
+  const ds = tat.filter((h) => !h.an && !giuCho(h) && !(h.dang.loai === 'chu' && h.dang.ghiChu)), k = khung ?? khungCua(ds);
   if (!k) throw new Error('Không có hình nào để làm ảnh.');
   const le = Math.max(k.w, k.h) * 0.06, W = k.w + 2 * le, H = k.h + 2 * le, ti = canh / Math.max(W, H), n = Math.max(W, H) / 1000;
   const chuCat = ds.filter((h) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu').flatMap((h) => thanhDuong(h.dang).map((p) => ({ p, h }))), cat = chuCat.map((c) => c.p);
   const chuKin = chuCat.filter((c) => c.p.kin), kin = chuKin.map((c) => c.p), vai = phanVai(kin), theo = (v: Vai) => chuoiD(kin.filter((_, i) => vai[i] === v));
-  const lo = chuoiD(ds.filter((h) => h.dang.loai === 'lo').flatMap((h) => thanhDuong(h.dang))), toi = sangToi(kieu.da, doSang(kieu.da) < 0.25 ? 0.3 : doSang(kieu.da) > 0.88 ? -0.8 : -0.35);
+  const lo = chuoiD(ds.filter((h) => h.dang.loai === 'lo' && !laChi(h)).flatMap((h) => thanhDuong(h.dang))), toi = sangToi(kieu.da, doSang(kieu.da) < 0.25 ? 0.3 : doSang(kieu.da) > 0.88 ? -0.8 : -0.35);
   // Có ảnh da thật: chỗ tô xám nhạt coi là da, chỗ tô đen/xám đậm coi là nét khắc. Màu khác giữ nguyên.
   const mauTo = (h: Hinh) => {
     const m = mauCua(h.to!).hex, v = [1, 3, 5].map((i) => parseInt(m.slice(i, i + 2), 16));
@@ -50,7 +53,8 @@ export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000, khung?: Khung):
     const cua = chuKin.flatMap((c, i) => (c.h === h ? [{ p: c.p, v: vai[i] }] : [])), laLo = cua.length > 0 && cua.every((c) => c.v === 'lo' || c.v === 'cham');
     return cua.length && laLo === sau ? `<path d="${chuoiD(cua.map((c) => c.p))}" fill="${mauTo(h)}" fill-rule="evenodd" stroke="${toi}" stroke-width="${1.2 * n}"/>` : '';
   }).join('');
-  const khac = ds.filter((h) => h.mau === 'xanh' || h.dang.loai === 'chu').map((h) => {
+  const chi = ds.filter(laChi).map((h) => { const d = chuoiD(thanhDuong(h.dang)), r = (h.dang as DangLo).dia; return `<path d="${d}" fill="#000" fill-opacity=".3" transform="translate(${r * 0.2} ${r * 0.3})"/><path d="${d}" fill="${mauCua(h.to ?? MAU_CHI).hex}" stroke="#000" stroke-opacity=".35" stroke-width="${r * 0.12}"/>`; }).join('');
+  const khac = ds.filter((h) => (h.mau === 'xanh' && !laChi(h)) || h.dang.loai === 'chu').map((h) => {
     const d = thanhDuong(h.dang), dac = h.dang.loai === 'chu' || kieu.toKin || !!h.to, mk = h.to && mauTo(h) !== 'url(#da)' ? mauTo(h) : kieu.khac, a = chuoiD(d.filter((p) => p.kin && dac)), b = chuoiD(d.filter((p) => !p.kin || !dac));
     const sang = kieu.anhDa && a ? `<path d="${a}" fill="#ffffff" fill-opacity=".22" fill-rule="evenodd" transform="translate(${n} ${n})"/>` : '';
     return `<g data-k="${thoatK(h.nhom ?? h.id)}">` + sang + (a && `<path d="${a}" fill="${mk}" fill-rule="evenodd"/>`) + (b && `<path d="${b}" fill="none" stroke="${mk}" stroke-width="${1.6 * n}"/>`) + '</g>';
@@ -60,5 +64,5 @@ export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000, khung?: Khung):
   return { w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${k.x - le} ${k.y - le} ${W} ${H}"><rect x="${k.x - le}" y="${k.y - le}" width="${W}" height="${H}" fill="${kieu.nen}"/>`
     + (kieu.anhDa ? `<defs><pattern id="da" patternUnits="userSpaceOnUse" x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}"><image href="${kieu.anhDa}" width="${k.w}" height="${k.h}" preserveAspectRatio="xMidYMid slice"/></pattern></defs>` : '')
     + p(theo('mieng'), `fill="${nenDa}" stroke="${toi}" stroke-width="${2 * n}"`) + p(theo('net'), `fill="none" stroke="${toi}" stroke-width="${1.2 * n}"`) + rieng(false) + p(theo('lo'), `fill="${kieu.nen}" stroke="${toi}" stroke-width="${2 * n}"`)
-    + p(theo('cham') + lo, `fill="${toi}"`) + rieng(true) + p(chuoiD(cat.filter((q) => !q.kin)), `fill="none" stroke="${toi}" stroke-width="${1.5 * n}"`) + khac + '</svg>' };
+    + p(theo('cham') + lo, `fill="${toi}"`) + rieng(true) + chi + p(chuoiD(cat.filter((q) => !q.kin)), `fill="none" stroke="${toi}" stroke-width="${1.5 * n}"`) + khac + '</svg>' };
 }

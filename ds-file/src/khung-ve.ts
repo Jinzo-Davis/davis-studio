@@ -1,5 +1,5 @@
 // Vùng vẽ: thước, lưới, phóng to, bắt điểm. Từng công cụ nằm trong cong-cu/.
-import { cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
+import { muiChi, cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
 import { batNet } from '../../loi/bat-net';
 import { bv, duongHo, lam, sua } from './ban-ve';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
@@ -108,7 +108,7 @@ export interface Moc { diem: Diem[]; net: Diem[]; toanLo: boolean }
 const LO_TO = 6; // mm: hình tròn tới cỡ này coi là lỗ, chỉ tính tâm
 export function mocKhoi(ds: Hinh[], b: Khung, tay: Diem): Moc {
   const laLo = ({ dang: d }: Hinh) => d.loai === 'lo' || (d.loai === 'tron' && Math.max(d.w, d.h) <= LO_TO), toanLo = ds.every(laLo);
-  const tat = ds.flatMap(({ dang: d }) => (d.loai === 'lo' ? tamLo(d).tam : d.loai === 'tron' && Math.max(d.w, d.h) <= LO_TO ? [{ x: d.x + d.w / 2, y: d.y + d.h / 2 }] : diemBat(d).map((q) => q.p))).sort((p, q) => cach2(p, tay) - cach2(q, tay));
+  const tat = ds.flatMap(({ dang: d }) => (d.loai === 'lo' ? (d.chi !== undefined ? muiChi(d) : tamLo(d)).tam : d.loai === 'tron' && Math.max(d.w, d.h) <= LO_TO ? [{ x: d.x + d.w / 2, y: d.y + d.h / 2 }] : diemBat(d).map((q) => q.p))).sort((p, q) => cach2(p, tay) - cach2(q, tay));
   const buoc = Math.max(1, Math.floor(tat.length / 40)), khung = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => ({ x: b.x + b.w * u, y: b.y + b.h * v })));
   return { toanLo, net: tat.filter((_, i) => i < 20 || i % buoc === 0), diem: [...tat.slice(0, 1), ...(toanLo ? [khung[4]] : khung)] };
 }

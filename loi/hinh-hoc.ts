@@ -17,6 +17,8 @@ export interface DangLo {
   dia: number;
   buoc: number;
   cach: number;
+  /** Có là đường chỉ khâu giả: mũi chữ nhật dài chừng này mm, rộng `dia`. Chỉ để xem demo, không bao giờ cắt. */
+  chi?: number;
   /** id của hình viền gốc, để biết viền đã đổi hay chưa. */
   nguon?: string;
 }
@@ -103,12 +105,63 @@ export const tamLo = nho((d: DangLo): { tam: Diem[]; buoc: number[] } => {
   return { tam, buoc };
 });
 
+/** Đường chỉ khâu giả, chỉ có trong demo. */
+export const laChi = (h: Hinh) => h.dang.loai === 'lo' && h.dang.chi !== undefined;
+/** Chia đường tại các góc gãy: mũi chỉ nằm giữa hai góc, không vắt chéo qua góc. */
+function chiaGoc(p: DuongCon): DuongCon[] {
+  const dau = (i: number) => (i ? p.doan[i - 1].d : p.dau), n = p.doan.length;
+  const huong = (i: number, cuoi: boolean) => {
+    const s = p.doan[i], q = s.loai === 'C' ? [dau(i), s.a, s.b, s.d] : [dau(i), s.d], r = cuoi ? q.reverse() : q, k = r.find((x) => cach2(x, r[0]) > 1e-6) ?? r[0], h = cuoi ? -1 : 1;
+    return Math.atan2(h * (k.y - r[0].y), h * (k.x - r[0].x));
+  };
+  const gay = (i: number) => { const g = Math.abs(huong((i - 1 + n) % n, true) - huong(i, false)) % (2 * Math.PI); return Math.min(g, 2 * Math.PI - g) > 0.5; };
+  const moc = p.doan.map((_, i) => i).filter((i) => (i || p.kin) && gay(i));
+  if (!moc.length) return [p];
+  if (!p.kin) moc.unshift(0);
+  return moc.map((m, j) => { const het = moc[j + 1] ?? (p.kin ? moc[0] + n : n); return { dau: dau(m), kin: false, doan: Array.from({ length: het - m }, (_, i) => p.doan[(m + i) % n]) }; });
+}
+/** Các mũi chỉ của đường chỉ demo: tâm và hướng từng mũi. */
+export const muiChi = nho((d: DangLo): { tam: Diem[]; huong: Diem[]; buoc: number[] } => {
+  const tam: Diem[] = [], huong: Diem[] = [], buoc: number[] = [], dai = d.chi!;
+  for (const p of d.tim) {
+    const khuc = chiaGoc(p);
+    for (const k of khuc) {
+      const q = chiaNho(k, 0.05), s = [0];
+      for (let i = 1; i < q.length; i++) s.push(s[i - 1] + cach2(q[i - 1], q[i]));
+      const L = s[s.length - 1];
+      if (!(L > 0) || !(d.buoc > 0) || (L < dai && khuc.length > 1)) continue; // cạnh vát ngắn hơn một mũi thì bỏ qua
+      const n = Math.max(1, Math.round(L / d.buoc));
+      if (n > 20000) throw new Error('Quá nhiều mũi: kiểm tra lại bước mũi.');
+      const o = (v: number): Diem => {
+        if (k.kin) v = (v + L) % L;
+        let a = 0, b = s.length - 1;
+        while (b - a > 1) { const m = (a + b) >> 1; if (s[m] <= v) a = m; else b = m; }
+        return giua(q[a], q[b], s[b] > s[a] ? Math.min(1, Math.max(0, (v - s[a]) / (s[b] - s[a]))) : 0);
+      };
+      buoc.push(L / n);
+      for (let i = 0; i < n; i++) {
+        const v = ((i + 0.5) * L) / n, a = o(v - dai / 2), b = o(v + dai / 2), l = cach2(a, b);
+        if (l < 1e-6) continue;
+        tam.push(giua(a, b, 0.5)); huong.push({ x: (b.x - a.x) / l, y: (b.y - a.y) / l });
+      }
+    }
+  }
+  return { tam, huong, buoc };
+});
+const muiThanhDuong = (d: DangLo): DuongCon[] => {
+  const { tam, huong } = muiChi(d), l = d.chi! / 2, r = d.dia / 2;
+  return tam.map((c, i) => {
+    const h = huong[i], p = (x: number, y: number): Diem => ({ x: c.x + h.x * x - h.y * y, y: c.y + h.y * x + h.x * y }), dau = p(-l, -r);
+    return { dau, kin: true, doan: [p(l, -r), p(l, r), p(-l, r), dau].map((q) => ({ loai: 'L', d: q })) };
+  });
+};
+
 export const thanhDuong = nho((d: Dang): DuongCon[] => {
   switch (d.loai) {
     case 'cn': { const r = boGoc(d); return [duongBo(d.x, d.y, d.w, d.h, r, r)]; }
     case 'tron': return [duongBo(d.x, d.y, d.w, d.h, d.w / 2, d.h / 2)];
     case 'duong': case 'chu': return d.duong;
-    case 'lo': return tamLo(d).tam.map((c) => duongBo(c.x - d.dia / 2, c.y - d.dia / 2, d.dia, d.dia, d.dia / 2, d.dia / 2));
+    case 'lo': return d.chi !== undefined ? muiThanhDuong(d) : tamLo(d).tam.map((c) => duongBo(c.x - d.dia / 2, c.y - d.dia / 2, d.dia, d.dia, d.dia / 2, d.dia / 2));
   }
 });
 
