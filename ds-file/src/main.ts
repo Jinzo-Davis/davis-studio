@@ -37,7 +37,7 @@ const CONG_CU: [TenCongCu, string, string, string][] = [
   ['do', 'Đo khoảng cách', 'D', 'M3 16L16 3l5 5L8 21zM7 12l2 2M11 8l2 2'],
 ];
 const GIUP: Record<TenCongCu, string> = {
-  chon: 'Lăn chuột: phóng to. Giữ phím cách và kéo: di chuyển trang. Bấm lại hình đang chọn: xoay. Đang kéo, nhấp chuột phải: nhân bản.',
+  chon: 'Giữ phím cách và kéo: dời trang. Shift và kéo nút góc: to nhỏ đều 4 phía. Bấm lại hình: xoay. Đang kéo, chuột phải: nhân bản.',
   nut: 'Kéo nét để uốn cong. Bấm đúp lên nét: thêm điểm. Bấm đúp vào điểm: xóa điểm. Kéo ở chỗ trống: chọn nhiều điểm. Chữ nhật: kéo góc để bo tròn.',
   but: 'Bấm: đoạn thẳng. Bấm giữ và kéo: đường cong. Bấm điểm đầu: khép kín. Enter: kết thúc đường hở.',
   cn: 'Kéo để vẽ. Giữ Shift: hình vuông.', tron: 'Kéo để vẽ. Giữ Shift: tròn đều.', dagiac: 'Nhập số cạnh rồi kéo để vẽ. Giữ Shift: đều hai chiều.', chu: 'Bấm chỗ cần đặt chữ rồi gõ luôn. Sửa lại thì bấm đúp vào chữ.', do: 'Kéo từ điểm này tới điểm kia. Giữ Shift: đo ngang hoặc dọc.',

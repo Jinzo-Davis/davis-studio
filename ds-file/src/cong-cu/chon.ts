@@ -105,15 +105,17 @@ congCu.chon = {
       if (ev.shiftKey) { if (!dx) d.x = 0; if (!dy) d.y = 0; }
       n = { ...cu, x: cu.x + d.x, y: cu.y + d.y };
     } else {
-      const q = batDiem(p, boQua);
+      // Giữ Shift như Corel: tâm đứng yên, giãn đều ra các phía.
+      const q = batDiem(p, boQua), giua = ev.shiftKey, tx = cu.x + cu.w / 2, ty = cu.y + cu.h / 2;
       n = { ...cu };
-      if (u !== 0.5) n.w = Math.max(0.1, u ? q.x - cu.x : cu.x + cu.w - q.x);
-      if (v !== 0.5) n.h = Math.max(0.1, v ? q.y - cu.y : cu.y + cu.h - q.y);
+      if (u !== 0.5) n.w = Math.max(0.1, giua ? 2 * (u ? q.x - tx : tx - q.x) : u ? q.x - cu.x : cu.x + cu.w - q.x);
+      if (v !== 0.5) n.h = Math.max(0.1, giua ? 2 * (v ? q.y - ty : ty - q.y) : v ? q.y - cu.y : cu.y + cu.h - q.y);
       if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && u !== 0.5 && v !== 0.5) { const s = Math.max(n.w / cu.w, n.h / cu.h); n.w = cu.w * s; n.h = cu.h * s; }
       if (cu.w < 1e-6) n.w = cu.w;
       if (cu.h < 1e-6) n.h = cu.h;
-      if (u === 0) n.x = cu.x + cu.w - n.w;
-      if (v === 0) n.y = cu.y + cu.h - n.h;
+      if (giua) { n.x = tx - n.w / 2; n.y = ty - n.h / 2; }
+      else if (u === 0) n.x = cu.x + cu.w - n.w;
+      if (!giua && v === 0) n.y = cu.y + cu.h - n.h;
     }
     try { const t = coGian(bv.hinh, daChon, cu, n); datTam(nhanBan ? [...bv.hinh, ...t.filter(daChon)] : t); } catch { /* co quá nhỏ so với dãy lỗ: giữ hình trước đó */ }
   },

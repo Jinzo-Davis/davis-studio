@@ -57,3 +57,18 @@ test('lựa chọn miếng da, lỗ thủng được lưu trong file', () => {
   const t = ghiSvg([{ id: 'a', ten: 'a', mau: 'do', anh: 'da', dang: { loai: 'cn', x: 0, y: 0, w: 5, h: 5, r: 0 } }]);
   expect(docSvg(t)[0].anh).toBe('da');
 });
+
+test('quai cài vẽ lệch mép vẫn là miếng da', () => {
+  const k = { da: '#8a5530', khac: '#000000', nen: '#ffffff', toKin: true };
+  const h = (id: string, dang: Hinh['dang'], o: Partial<Hinh> = {}): Hinh => ({ id, ten: id, mau: 'do', dang, ...o });
+  const than = h('vi', { loai: 'cn', x: 0, y: 0, w: 260, h: 75, r: 10 }), lo = h('khe', { loai: 'cn', x: 132, y: 45, w: 8, h: 12, r: 0 });
+  const cham = h('c', { loai: 'duong', duong: Array.from({ length: 18 }, (_, i) => { const x = 137 + 8 * Math.cos(i / 3), y = 39 + 8 * Math.sin(i / 3); return { kin: false, dau: { x, y }, doan: [{ loai: 'L' as const, d: { x: x + 0.3, y } }] }; }) });
+  for (const cao of [44, 46, 46.5, 47, 47.3, 50]) for (const nguoc of [false, true]) for (const to of [undefined, '#ffffff' as const]) {
+    const q = thanhDuong({ loai: 'cn', x: 126, y: 28, w: 22, h: cao, r: 0 })[0], quai = h('quai', { loai: 'duong', duong: [nguoc ? daoChieu(q) : q] }, to ? { to } : {});
+    const s = svgDemo([than, quai, cham, lo], { ...k, anhDa: 'data:,' }).svg;
+    expect(s.match(/<path[^>]*fill="url\(#da\)"/g)!.length, `cao ${cao}`).toBeGreaterThanOrEqual(3);
+    expect(s, `cao ${cao}`).not.toMatch(/<path[^>]*fill="#ffffff"/);
+  }
+  // Lỗ camera trống, gần mép 2 mm: vẫn hở.
+  expect(svgDemo([than, h('cam', { loai: 'cn', x: 2, y: 20, w: 20, h: 20, r: 4 })], k).svg).toMatch(/<path[^>]*fill="#ffffff"/);
+});

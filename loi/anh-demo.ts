@@ -16,9 +16,10 @@ const LO_NHO = 4; // mm²: nhỏ hơn thì coi là lỗ khâu, vẽ màu tối
 export type Vai = 'mieng' | 'lop' | 'lo' | 'cham' | 'net';
 export interface PhanLop { vai: Vai; /** Thứ tự của hình bao ngoài gần nhất. */ cha: number }
 /** `trong`: khung của phần khắc, đường chỉ, hình tô màu. Lỗ thủng thật thì bên trong không có gì. `anh`: người vẽ tự chọn. */
-interface GoiY { trong?: Khung[]; anh?: (Hinh['anh'])[] }
+interface GoiY { trong?: Khung[]; /** Điểm trên đường chỉ, lỗ khâu, nét hở: lỗ thủng thì không có đường nào chạy qua. */ qua?: Diem[]; anh?: (Hinh['anh'])[] }
 const namTrong = (a: Khung, b: Khung) => a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01;
 
+const SAT = 0.8; // mm: vẽ tay lệch chừng này vẫn coi là chung mép
 /** Hai đường có đoạn viền chung đáng kể không: miếng may chồng thì chung mép, lỗ thủng thì không bao giờ. */
 function chungMep(a: DuongCon, b: Diem[]): boolean {
   const q = chiaNho(a, 0.5);
@@ -27,26 +28,31 @@ function chungMep(a: DuongCon, b: Diem[]): boolean {
   let tong = 0, chung = 0, du = 0;
   for (let i = 1; i < q.length; i++) {
     const l = cach2(q[i - 1], q[i]);
-    for (; du < l; du += buoc) { tong++; if (ganNhat(giua(q[i - 1], q[i], du / l), b).d < 0.3) chung++; }
+    for (; du < l; du += buoc) { tong++; if (ganNhat(giua(q[i - 1], q[i], du / l), b).d < SAT) chung++; }
     du -= l;
   }
   return chung >= Math.max(3, tong * 0.05);
 }
 
 /** Phân vai các đường cắt kín: miếng da, miếng chồng, lỗ thủng, chấm lỗ khâu, hay chỉ là đường kẻ (như Contour lót). */
-export function phanLop(ds: DuongCon[], { trong = [], anh = [] }: GoiY = {}): PhanLop[] {
+export function phanLop(ds: DuongCon[], { trong = [], qua = [], anh = [] }: GoiY = {}): PhanLop[] {
   const o = ds.map((p, i) => ({ i, dt: Math.abs(dienTich(p)), k: khungDuong([p])!, q: null as Diem[] | null, vai: 'net' as Vai, cha: -1 })).sort((a, b) => b.dt - a.dt || a.i - b.i);
   const vien = (c: (typeof o)[0]) => { if (!c.q) { c.q = chiaNho(ds[c.i], 0.5); if (cach2(c.q[0], c.q[c.q.length - 1]) > 1e-6) c.q.push(c.q[0]); } return c.q; };
   const cham = o.filter((c) => c.dt < LO_NHO).map((c) => c.k), noi = [...trong, ...cham];
-  const coGi = (c: (typeof o)[0]) => noi.some((k) => namTrong(k, c.k) && k.w * k.h < c.k.w * c.k.h * 0.8 && trongDaGiac({ x: k.x + k.w / 2, y: k.y + k.h / 2 }, vien(c)));
+  const coGi = (c: (typeof o)[0]) => noi.some((k) => namTrong(k, c.k) && k.w * k.h < c.k.w * c.k.h * 0.8 && trongDaGiac({ x: k.x + k.w / 2, y: k.y + k.h / 2 }, vien(c)))
+    || qua.some((d) => d.x > c.k.x && d.x < c.k.x + c.k.w && d.y > c.k.y && d.y < c.k.y + c.k.h && trongDaGiac(d, vien(c)) && ganNhat(d, vien(c)).d > SAT);
+  /** Miếng nhỏ nằm phần lớn trên miếng to nhưng thò ra ngoài mép, như quai cài vẽ quá viền một chút. */
+  const deLen = (c: (typeof o)[0], m: (typeof o)[0]) => c.dt < m.dt * 0.5 && c.k.x < m.k.x + m.k.w && m.k.x < c.k.x + c.k.w && c.k.y < m.k.y + m.k.h && m.k.y < c.k.y + c.k.h
+    && (() => { const q = vien(c), b = Math.max(1, Math.floor(q.length / 60)), t = q.filter((_, i) => i % b === 0); return t.filter((d) => trongDaGiac(d, vien(m)) || ganNhat(d, vien(m)).d < SAT).length > t.length * 0.6; })();
   const lon: typeof o = [];
   for (const c of o) {
     let cha: (typeof o)[0] | undefined;
     const v = ds[c.i].dau, w = { x: c.k.x + c.k.w / 2, y: c.k.y + c.k.h / 2 }, thu = { x: v.x + (w.x - v.x) * 1e-3, y: v.y + (w.y - v.y) * 1e-3 };
     for (let j = lon.length - 1; j >= 0 && !cha; j--) if (namTrong(c.k, lon[j].k) && trongDaGiac(thu, vien(lon[j]))) cha = lon[j];
-    const chon = anh[c.i];
+    const chon = anh[c.i], de = !cha && c.dt >= LO_NHO ? lon.filter((m) => m.vai !== 'lo' && deLen(c, m)).pop() : undefined;
+    cha ??= de;
     c.cha = cha ? cha.i : -1;
-    c.vai = chon && cha ? (chon === 'da' ? 'lop' : 'lo') : c.dt < LO_NHO ? 'cham' : !cha ? 'mieng' : cha.vai !== 'lo' && c.dt < cha.dt * 0.5 ? (chungMep(ds[c.i], vien(cha)) || coGi(c) ? 'lop' : 'lo') : 'net';
+    c.vai = chon && cha ? (chon === 'da' ? 'lop' : 'lo') : c.dt < LO_NHO ? 'cham' : !cha ? 'mieng' : cha.vai !== 'lo' && c.dt < cha.dt * 0.5 ? (de || chungMep(ds[c.i], vien(cha)) || coGi(c) ? 'lop' : 'lo') : 'net';
     if (c.vai !== 'cham') lon.push(c);
   }
   const ra: PhanLop[] = [];
@@ -69,7 +75,8 @@ export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000, khung?: Khung):
   const tron = (h: Hinh) => { const d = thanhDuong(h.dang), q = d[0] && khungDuong(d); return d.length === 1 && Math.abs(q!.w - q!.h) < q!.w * 0.03 && Math.abs(Math.abs(dienTich(d[0])) / (q!.w * q!.h) - Math.PI / 4) < 0.02; };
   // Hình tròn tô màu bỏ qua: ống kính vẽ trong lỗ camera không làm lỗ thành miếng da.
   const trong = ds.filter((h) => h.mau === 'xanh' || h.dang.loai === 'chu' || h.dang.loai === 'lo' || (h.to && !tron(h))).flatMap((h) => khungCua([h]) ?? []);
-  const lop = phanLop(kin, { trong, anh: chuKin.map((c) => c.h.anh) }), vai = lop.map((c) => c.vai);
+  const qua = ds.flatMap((h) => h.dang.loai === 'lo' ? h.dang.tim.flatMap((d) => chiaNho(d, 1)) : h.mau === 'xanh' || h.dang.loai === 'chu' ? [] : thanhDuong(h.dang).filter((d) => !d.kin).flatMap((d) => { const q = chiaNho(d, 1); return q.flatMap((a, i) => (i ? [giua(q[i - 1], a, 0.5), a] : [a])); }));
+  const lop = phanLop(kin, { trong, qua, anh: chuKin.map((c) => c.h.anh) }), vai = lop.map((c) => c.vai);
   /** Nằm trên miếng chồng nào; -1 là nằm thẳng trên miếng dưới cùng. */
   const tren = (i: number): number => (i < 0 || lop[i].vai === 'lop' ? i : tren(lop[i].cha));
   const theo = (v: Vai, tr = -1) => chuoiD(kin.filter((_, i) => vai[i] === v && tren(i) === tr));
@@ -92,12 +99,13 @@ export function svgDemo(tat: Hinh[], kieu: KieuAnh, canh = 2000, khung?: Khung):
     return `<g data-k="${thoatK(h.nhom ?? h.id)}">` + sang + (a && `<path d="${a}" fill="${mk}" fill-rule="evenodd"/>`) + (b && `<path d="${b}" fill="none" stroke="${mk}" stroke-width="${1.6 * n}"/>`) + '</g>';
   }).join('');
   const p = (d: string, t: string) => (d ? `<path d="${d}" ${t}/>` : '');
+  // Từng miếng một đường riêng: gộp chung thì chỗ chồng nhau ngược chiều bị rỗng.
   const miengDa = `fill="${nenDa}" stroke="${toi}" stroke-width="${2 * n}"`, ke = `fill="none" stroke="${toi}" stroke-width="${1.2 * n}"`;
   const sau = (i: number): number => (i < 0 ? 0 : 1 + sau(lop[i].cha)), chong = kin.flatMap((_, i) => (vai[i] === 'lop' ? [i] : [])).sort((a, b) => sau(a) - sau(b) || a - b);
   const w = Math.round(W * ti), h = Math.round(H * ti);
   return { w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${k.x - le} ${k.y - le} ${W} ${H}"><rect x="${k.x - le}" y="${k.y - le}" width="${W}" height="${H}" fill="${kieu.nen}"/>`
     + (kieu.anhDa ? `<defs><pattern id="da" patternUnits="userSpaceOnUse" x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}"><image href="${kieu.anhDa}" width="${k.w}" height="${k.h}" preserveAspectRatio="xMidYMid slice"/></pattern></defs>` : '')
-    + p(theo('mieng'), miengDa) + p(theo('net'), ke) + rieng(false) + p(theo('lo'), `fill="${kieu.nen}" stroke="${toi}" stroke-width="${2 * n}"`)
+    + kin.map((c, i) => (vai[i] === 'mieng' ? p(chuoiD([c]), miengDa) : '')).join('') + p(theo('net'), ke) + rieng(false) + p(theo('lo'), `fill="${kieu.nen}" stroke="${toi}" stroke-width="${2 * n}"`)
     // Miếng chồng vẽ theo đúng thứ tự lớp, mỗi miếng kèm đường kẻ và lỗ của nó. Nhìn qua lỗ thấy lớp da bên dưới, tối hơn.
     + chong.map((i) => p(chuoiD([kin[i]]), miengDa) + p(theo('net', i), ke) + rieng(false, i) + p(theo('lo', i), miengDa) + p(theo('lo', i), 'fill="#000000" fill-opacity=".3"')).join('')
     + p(chuoiD(kin.filter((_, i) => vai[i] === 'cham')) + lo, `fill="${toi}"`) + rieng(true) + chi + p(chuoiD(cat.filter((q) => !q.kin)), `fill="none" stroke="${toi}" stroke-width="${1.5 * n}"`) + khac + '</svg>' };
