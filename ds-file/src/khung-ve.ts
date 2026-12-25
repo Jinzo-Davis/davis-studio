@@ -4,6 +4,7 @@ import { batNet } from '../../loi/bat-net';
 import { khongCat } from '../../loi/anh-demo';
 import { bv, cungNhom, duongHo, hinhDemo, lam, sua } from './ban-ve';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
+import { khungAnh, lopAnh } from './anh-nen';
 
 export interface CongCu {
   /** Nhấn chuột. Trả false nếu không bắt đầu kéo. */
@@ -46,7 +47,8 @@ interface KeoGiong { truc: 'd' | 'n'; i: number; v: number | null }
 let keoGiong: KeoGiong | null = null, giongChon: { truc: 'd' | 'n'; i: number } | null = null;
 export const tron1 = (n: number) => Math.round(n * 10) / 10;
 
-export function vuaKhung(khung: Khung | null = khungCua(bv.hinh.filter((h) => !h.an))) {
+const khungHet = (): Khung | null => { const a = khungCua(bv.hinh.filter((h) => !h.an)), b = khungAnh(); if (!a || !b) return a ?? b; const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
+export function vuaKhung(khung: Khung | null = khungHet()) {
   const b = khung ?? { x: 0, y: 0, w: 200, h: 150 }, W = el().clientWidth - THUOC, H = el().clientHeight - THUOC;
   if (W < 50 || H < 50) return;
   nhin.k = Math.min(60, Math.max(0.05, Math.min(W / Math.max(b.w, 1), H / Math.max(b.h, 1)) * 0.85));
@@ -213,9 +215,10 @@ export function veKhung() {
     .map((v, i) => { if (v === null) return ''; const t = v * k + (truc === 'd' ? gx : gy), c = giongChon?.truc === truc && giongChon.i === i; return `<path d="${truc === 'd' ? `M${t} 0V${H}` : `M0 ${t}H${W}`}" stroke="${c ? '#c2410c' : '#0e8a9a'}" stroke-dasharray="7 4" stroke-width="${c ? 2 : 1.2}"/>`; }).join('');
   const giong = g('d') + g('n'), kg = keoGiong?.v != null ? (keoGiong.truc === 'd' ? nhanMm(keoGiong.v * k + gx, THUOC + 22, `X ${soVn(keoGiong.v)} mm`, '#0b6d7a') : nhanMm(THUOC + 60, keoGiong.v * k + gy - 8, `Y ${soVn(keoGiong.v)} mm`, '#0b6d7a')) : '';
   e.style.cursor = phimCach ? 'grab' : congCu[ve.congCu].contro ?? 'crosshair';
-  e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình"><path d="${luoi}" stroke="#e8e9ea"/>`
+  e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình"><path d="${luoi}" stroke="#e8e9ea"${bv.anh.some((a) => !a.an) ? ' stroke-opacity=".3"' : ''}/>`
     + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${giong}${vungDemo}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
     + `<path d="M0 0H${W}V${THUOC}H${THUOC}V${H}H0z" fill="#f6f6f5"/><path d="M0 ${THUOC}H${W}M${THUOC} 0V${H}${vach}" stroke="#7b838a" fill="none"/><g font-size="11" fill="#4d545a">${so}</g></svg>`;
+  e.prepend(lopAnh());
 }
 
 const ganGiong = (p: Diem): { truc: 'd' | 'n'; i: number } | null => {

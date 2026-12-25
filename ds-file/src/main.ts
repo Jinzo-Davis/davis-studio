@@ -9,13 +9,13 @@ import './cong-cu/chu';
 import { dangGo, xongGo } from './cong-cu/go-chu';
 import { doiDoan, doiNut, themDiem, tachGoc, ttNut, xoaNut } from './cong-cu/nut';
 import './cong-cu/ve-hinh';
-import { boBat, congCu, datPhimCach, chonMot, ganKhung, nhin, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
+import { boBat, congCu, datPhimCach, chonMot, ganKhung, mm, nhin, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
 import { ALT, bangPhim, CTRL, phimCua } from './phim';
 import { khungCua } from '../../loi/hinh-hoc';
 import { doiKho, ganMenuToi, menuToi, toi, vao } from './dang-nhap';
 import { manNhanVien } from './man-nhan-vien';
 import { anhKhach } from './man-anh';
-import { manAnhNet, tepAnh } from './man-anh-net';
+import { laAnh, manAnhNet } from './man-anh-net';
 import { luuDemo, manDemo } from './man-demo';
 import { demLai, datVungDemo, manDon, taoDon } from './man-don';
 import { manKhoCat } from './man-kho-cat';
@@ -25,6 +25,7 @@ import { hoiCu, manMo } from './man-mo';
 import { coThieuFont, hoiThayFont } from './man-thay-font';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
+import { chonAnh, dangDo, nhacDo, nhichAnh, noiNet, themAnh, thoiDo, xoaAnh } from './anh-nen';
 import { moTepNay } from './nhap-ngoai';
 import { chonMo, daHuy, docTep, type TepMo } from './tep';
 
@@ -122,8 +123,9 @@ addEventListener('click', (e) => {
   $('#ve').click();
   if (oVe) document.getElementById(khu)?.click();
 });
-function roi() { chonMot.f = null; xongGo(); congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
-function datCongCu(c: TenCongCu) { chonMot.f = null; xongGo(); if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
+noiNet.mo = (anh, a) => { roi(); void manAnhNet(manVe, { anh, ten: a.ten, cho: a }); };
+function roi() { chonMot.f = null; thoiDo(); xongGo(); congCu[ve.congCu].bo?.(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; oVe = false; }
+function datCongCu(c: TenCongCu) { chonMot.f = null; thoiDo(); if (c !== 'chon') chonAnh(''); xongGo(); if (c !== ve.congCu) { congCu[ve.congCu].bo?.(); boBat(); } ve.congCu = c; if (c !== 'chon') ccTruoc = c; lam(); }
 
 /** Dòng dưới tên file: đã lưu chưa, bản nháp tự lưu lúc nào. */
 function veTrangThai(s = daSua()) {
@@ -154,7 +156,7 @@ function ganTab() {
   vach().onmousedown = (e) => { if (e.button === 1) e.preventDefault(); };
   vach().onwheel = (e) => { vach().scrollLeft += e.deltaY || e.deltaX; };
 }
-noiMan.roi = () => { chonMot.f = null; (document.activeElement as HTMLElement | null)?.blur?.(); xongGo(); congCu[ve.congCu].bo?.(); boBat(); dongBang(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; };
+noiMan.roi = () => { chonMot.f = null; chonAnh(''); (document.activeElement as HTMLElement | null)?.blur?.(); xongGo(); congCu[ve.congCu].bo?.(); boBat(); dongBang(); tam.hinh = tam.xem = null; ve.congCu = 'chon'; };
 noiMan.layNhin = () => ({ ...nhin });
 noiMan.datNhin = (n) => { if (n) Object.assign(nhin, n); else if (oVe) vuaKhung(); };
 noiMan.nhap = () => { if (oVe) veTrangThai(); };
@@ -185,7 +187,7 @@ function capNhat() {
 /** Dòng dưới hàng nút: cảnh báo đường hở, tuỳ chọn của công cụ đang dùng. */
 let khoaNgu = '';
 function nguCanh() {
-  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id + h.xem)]);
+  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangDo() ? nhacDo : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id + h.xem)]);
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
@@ -231,7 +233,7 @@ const PHIM: Record<string, TenCongCu> = { v: 'chon', f10: 'nut', a: 'nut', f5: '
 const PHIM_CAN: Record<string, Can> = Object.fromEntries(CAN.map(([c, , k]) => [k.toLowerCase(), c]));
 const vuaChon = () => { const k = khungCua(dangChon()); if (k) vuaKhung(k); };
 const PHIM_CTRL: Record<string, () => void> = {
-  g: nhomLai, u: boNhom, d: nhanBan, c: chep, v: () => void danBang(), y: lamLai, k: tachRoi, l: gopLai, e: () => $('#xuat').click(), i: () => void moTep(), f9: () => moBang('song'),
+  g: nhomLai, u: boNhom, d: nhanBan, c: chep, y: lamLai, k: tachRoi, l: gopLai, e: () => $('#xuat').click(), i: () => void moTep(), f9: () => moBang('song'),
   x: () => { chep(); xoa(); },
   ']': () => doiTang('len'), '[': () => doiTang('xuong'),
   q: () => suaChon(doiSangDuong),
@@ -253,11 +255,13 @@ addEventListener('keydown', (e) => {
   if (!lenh && !tren && congCu[ve.congCu].phim?.(phim, e)) return e.preventDefault();
   const nhich: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (lenh && phim === 'z') (e.shiftKey ? lamLai : hoanTac)();
+  else if (lenh && phim === 'v' && !e.altKey && !e.shiftKey) return choDan(); // để trình duyệt báo có ảnh hay không
   else if (lenh) { if (e.altKey || e.shiftKey || !PHIM_CTRL[phim]) return; PHIM_CTRL[phim](); }
   else if (e.altKey) { if (/^Digit[1-9]$/.test(e.code)) { const t = dsTab()[+e.code[5] - 1]; if (t) chuyenTab(t.id); return e.preventDefault(); } if (phim !== 'z') return; $('#bat').click(); }
-  else if (phim === 'delete' || phim === 'backspace') { if (!xoaGiong()) xoa(); }
+  else if (phim === 'delete' || phim === 'backspace') { if (!xoaAnh() && !xoaGiong()) xoa(); }
   else if (phim === 'escape' && chonMot.f) { chonMot.f = null; lam(); }
-  else if (phim === 'escape') { bv.chon.clear(); datCongCu('chon'); }
+  else if (phim === 'escape' && dangDo()) { thoiDo(); lam(); }
+  else if (phim === 'escape') { bv.chon.clear(); chonAnh(''); datCongCu('chon'); }
   else if (e.shiftKey && phim === 'f2') vuaChon();
   else if (e.shiftKey && (phim === 'pageup' || phim === 'pagedown')) doiTang(phim === 'pageup' ? 'dau' : 'cuoi');
   else if (PHIM_DON[phim]) PHIM_DON[phim]();
@@ -265,9 +269,19 @@ addEventListener('keydown', (e) => {
   else if (PHIM_CAN[phim] && !e.shiftKey) { if (bv.chon.size) canHang(PHIM_CAN[phim]); }
   else if (PHIM[phim] && !e.shiftKey) datCongCu(PHIM[phim]);
   else if (phim === ' ' && !tren) { if (!e.repeat) daKeoTrang = false; datPhimCach(true); }
-  else if (nhich[phim]) { const [x, y] = nhich[phim], s = e.shiftKey ? 1 : 0.1; if (bv.chon.size) suaChon((h) => ({ ...h, dang: doi(h.dang, x * s, y * s) })); }
+  else if (nhich[phim]) { const [x, y] = nhich[phim], s = e.shiftKey ? 1 : 0.1; if (!nhichAnh(x * s, y * s) && bv.chon.size) suaChon((h) => ({ ...h, dang: doi(h.dang, x * s, y * s) })); }
   else return;
   e.preventDefault();
+});
+// Ctrl+V: trong bộ nhớ tạm có ảnh thì đặt ảnh lên bản vẽ, không thì dán hình đã chép trong app.
+let henDan = 0;
+function choDan() { clearTimeout(henDan); henDan = window.setTimeout(() => void danBang(), 200); } // trình duyệt không báo gì thì vẫn dán hình
+addEventListener('paste', (e) => {
+  if (!oVe || $<HTMLDialogElement>('#hoi').open || tam.hinh || dangGo() || (e.target as Element).matches?.('input, select, textarea')) return;
+  const anh = [...(e.clipboardData?.files ?? [])].filter(laAnh), dangCho = henDan;
+  clearTimeout(henDan); henDan = 0;
+  e.preventDefault();
+  if (anh.length) { datCongCu('chon'); void themAnh(anh); } else if (dangCho || e.isTrusted) void danBang();
 });
 addEventListener('keyup', (e) => {
   if (e.key !== ' ' || !oVe) return;
@@ -283,8 +297,8 @@ addEventListener('drop', async (e) => {
   if (!oVe || $<HTMLDialogElement>('#hoi').open || tam.hinh) return;
   const f = e.dataTransfer.files[0], muc = [...e.dataTransfer.items].find((i) => i.kind === 'file') as (DataTransferItem & { getAsFileSystemHandle?(): Promise<FileSystemHandle | null> }) | undefined;
   const xin = muc?.getAsFileSystemHandle?.().catch(() => null); // phải xin ngay trong lúc thả
-  const anh = tepAnh(e.dataTransfer.files);
-  if (anh) { roi(); return void manAnhNet(manVe, { anh, ten: anh.name }); }
+  const anh = [...e.dataTransfer.files].filter(laAnh), o = $('#khung').getBoundingClientRect(), trong = e.clientX > o.left && e.clientX < o.right && e.clientY > o.top && e.clientY < o.bottom;
+  if (anh.length) { datCongCu('chon'); return void themAnh(anh, trong ? mm({ x: e.clientX - o.left, y: e.clientY - o.top }) : undefined); }
   if (!f || !/\.(svg|dxf|cdr)$/i.test(f.name)) return bao('Chỉ mở được file .svg, .dxf, .cdr hoặc ảnh.');
   if (e.dataTransfer.files.length > 1) bao(`Mỗi lần mở một file, đang mở ${f.name}.`);
   const h = await xin;

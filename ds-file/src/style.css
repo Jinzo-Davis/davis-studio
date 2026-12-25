@@ -57,6 +57,9 @@ p { margin: 0; }
 .congcu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #khung { flex: 1; min-width: 0; position: relative; overflow: hidden; touch-action: none; }
 #khung > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+#khung > .lop-anh { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lop-anh img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; }
+.lop-anh img.mat { background: repeating-linear-gradient(45deg, #f1f1f0 0 20px, #e4e4e2 20px 40px); }
 #khung text { font-family: inherit; }
 .cot { flex: none; width: 324px; overflow: auto; background: #fff; border-left: 1px solid var(--vien); }
 .cot section { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-bottom: 1px solid var(--vien); }
@@ -474,3 +477,5 @@ dialog:has(.thay-font) { width: min(720px, 94vw); max-width: none; }
 dialog label.o:not(.o2 > *), dialog .o2 { margin-top: 14px; }
 .nv [data-vai] { width: 124px; }
 .nv:not(.don-bang) td:nth-last-child(2) { overflow-wrap: normal; }
+#atile { width: 100%; }
+#anet { width: 100%; }

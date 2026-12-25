@@ -1,9 +1,10 @@
 // Ảnh thành nét khắc: cắt ảnh, bỏ chỗ thừa, tách thành nét rồi đưa vào bản vẽ.
 import { dauMan } from './dau';
-import { khungCua, khungDuong, nhanDuong, chuoiD, type Diem, type Khung } from '../../loi/hinh-hoc';
+import { khungCua, khungDuong, mtXoay, nhanDuong, chuoiD, type Diem, type Khung } from '../../loi/hinh-hoc';
 import { toCo, type AnhTho, type KetQuaNet, type TuyChonNet } from '../../loi/tach-net';
 import { bv, them } from './ban-ve';
 import { $, bao, docSo, soVn } from './chung';
+import type { AnhNen } from './kho-anh';
 
 /** Ảnh lớn hơn thì thu lại cho nhẹ; đủ nét cho khổ khắc của xưởng. */
 const CANH = 2400, HOAN_TAC = 20;
@@ -13,6 +14,8 @@ interface Phien {
   /** Độ giữ lại từng điểm ảnh, 0 là đã bỏ. */
   lop: Uint8Array; cu: Uint8Array[]; cat: Khung;
   mau: [number, number, number] | null; so: { dam: number; min: number; day: number; bo: number; rong: number }; co: number; mm: number;
+  /** Ảnh đang nằm trên bản vẽ: nét đặt đúng chỗ và cỡ của nó, tới khi người dùng tự nhập cỡ khác. */
+  cho?: Pick<AnhNen, 'x' | 'y' | 'w' | 'h' | 'quay'>;
 }
 const SO0 = { dam: 50, min: 30, day: 0, bo: 10, rong: 40 };
 /** Giữ ảnh đang làm để quay lại bản vẽ rồi vào tiếp không mất. */
@@ -28,12 +31,12 @@ export async function docAnh(t: Blob, ten: string): Promise<Phien> {
   for (let i = 0; i < lop.length; i++) { lop[i] = data[i * 4 + 3]; data[i * 4 + 3] = 255; }
   return { ten, w, h, data, lop, cu: [], cat: { x: 0, y: 0, w, h }, mau: null, so: { ...SO0 }, co: 4, mm: 60 };
 }
-const laAnh = (f: File) => /^image\/(?!svg)/.test(f.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name);
+export const laAnh = (f: File) => /^image\/(?!svg)/.test(f.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name);
 export const tepAnh = (ds: Iterable<File>) => [...ds].find(laAnh);
 
-export async function manAnhNet(veLai: () => void, vao?: { anh: Blob; ten: string }) {
+export async function manAnhNet(veLai: () => void, vao?: { anh: Blob; ten: string; cho?: AnhNen }) {
   if (vao) {
-    try { const m = await docAnh(vao.anh, vao.ten); phien = m; } catch (e) { bao((e as Error).message); }
+    try { const m = await docAnh(vao.anh, vao.ten); phien = { ...m, cho: vao.cho }; } catch (e) { bao((e as Error).message); }
   }
   const go = new AbortController(), nghe = { signal: go.signal };
   let net: Worker | null = null;
@@ -118,6 +121,7 @@ export async function manAnhNet(veLai: () => void, vao?: { anh: Blob; ten: strin
       if (cho) { cho = false; return chay(); }
       kq = d.kq ?? null;
       bien = kq && khungDuong(kq.duong);
+      if (f.cho && bien) f.mm = (f.cho.w / f.w) * bien.w;
       $('#ttn').textContent = d.loi ? 'Chưa tách được. Tải lại trang rồi thử lại.' : kq!.duong.length ? `${kq!.duong.length} đường, ${kq!.soDiem} điểm` : 'Chưa thấy nét nào. Tăng độ đậm hoặc chọn màu khác.';
       sv.setAttribute('viewBox', `0 0 ${f.cat.w} ${f.cat.h}`);
       sv.innerHTML = kq ? `<path fill="#1b1e21" fill-rule="evenodd" d="${chuoiD(kq.duong)}"/>` : '';
@@ -127,7 +131,7 @@ export async function manAnhNet(veLai: () => void, vao?: { anh: Blob; ten: strin
     };
     const oR = $<HTMLInputElement>('#mmr'), oC = $<HTMLInputElement>('#mmc');
     const datMm = () => { oR.value = soVn(f.mm); oC.value = bien ? soVn((f.mm * bien.h) / bien.w) : ''; };
-    const doiMm = (o: HTMLInputElement, ra: (v: number) => number) => { o.onchange = () => { const v = docSo(o.value), r = ra(v); if (bien && v >= 1 && r >= 1 && r <= 1500 && (r * bien.h) / bien.w <= 1500) f.mm = r; else bao('Kích thước từ 1 đến 1500 mm.'); datMm(); }; };
+    const doiMm = (o: HTMLInputElement, ra: (v: number) => number) => { o.onchange = () => { const v = docSo(o.value), r = ra(v); if (bien && v >= 1 && r >= 1 && r <= 1500 && (r * bien.h) / bien.w <= 1500) { if (Math.abs(r - f.mm) > 0.006) f.cho = undefined; f.mm = r; } else bao('Kích thước từ 1 đến 1500 mm.'); datMm(); }; };
     doiMm(oR, (v) => v);
     doiMm(oC, (v) => (bien ? (v * bien.w) / bien.h : 0));
 
@@ -162,11 +166,11 @@ export async function manAnhNet(veLai: () => void, vao?: { anh: Blob; ten: strin
     }, nghe);
     $('#dua').onclick = () => {
       if (!kq || !bien || ban) return bao('Đang tách nét, chờ một chút.');
-      const k = f.mm / bien.w, co = khungCua(bv.hinh.filter((h) => !h.an)), x = co ? co.x + co.w + 10 : 10, y = co ? co.y : 10, d = nhanDuong(kq.duong, [k, 0, 0, k, x - bien.x * k, y - bien.y * k]);
+      const c = f.cho, k = c ? c.w / f.w : f.mm / bien.w, co = khungCua(bv.hinh.filter((h) => !h.an)), x = co ? co.x + co.w + 10 : 10, y = co ? co.y : 10, d = c ? nhanDuong(nhanDuong(kq.duong, [k, 0, 0, k, c.x + f.cat.x * k, c.y + f.cat.y * k]), mtXoay(c.quay, { x: c.x + c.w / 2, y: c.y + c.h / 2 })) : nhanDuong(kq.duong, [k, 0, 0, k, x - bien.x * k, y - bien.y * k]);
       roi();
       veLai();
       them('Nét từ ảnh', { loai: 'duong', duong: d }, 'xanh', 'xanh');
-      bao(`Đã đưa vào bản vẽ, rộng ${soVn(f.mm)} mm.`);
+      bao(c ? 'Đã đặt nét khắc đúng chỗ của ảnh. Vướng mắt thì ẩn ảnh trong danh sách Đối tượng.' : `Đã đưa vào bản vẽ, rộng ${soVn(f.mm)} mm.`);
     };
 
     // ---- Chuột

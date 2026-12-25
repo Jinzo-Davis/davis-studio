@@ -4,6 +4,7 @@ import { bv, cungNhom, dan, dangChon, lam, ngatGop, sua, suaDuoc, xoayThem } fro
 import { soVn } from '../chung';
 import { suaChu, truot } from './chu';
 import { dangGo, lopGo, moGo } from './go-chu';
+import { anhBo, anhKeo, anhTha, anhXuong, chonAnh, dangDo, lopChonAnh } from '../anh-nen';
 import { batDiem, batKhoi, chonMot, congCu, datTam, goTay, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, trungDuoi, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' | 'quay' | 'tam' | 'truot' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
@@ -47,6 +48,7 @@ congCu.chon = {
   xuong(p, ev, bam) {
     p0 = p; kieu = ''; qua = false; datNhan(false); choBam = undefined; chonTruoc = khoaChon();
     if (chonMot.f) { chonMot.f(trung(p, bv.chon)); return; }
+    if (anhXuong(p, bam, false)) return;
     const num = bam.getAttribute('data-num'), b = khungCua(dangChon());
     if (num === 'truot') { if (suaDuoc()) { ngatGop(); kieu = 'truot'; } return; }
     if ((num === 'quay' || num === 'tam') && b) {
@@ -59,7 +61,8 @@ congCu.chon = {
     if (ev.altKey) { const d = trungDuoi(p); if (d) bv.chon = new Set(cungNhom(d).filter((q) => !q.an).map((q) => q.id)); lam(); return; }
     const h = trung(p);
     if (b && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !(h && daChon(h)) && trongChon(p)) { choBam = h ?? null; cu = b; kieu = 'doi'; moc = mocKhoi(dangChon(), b, p); return; }
-    if (!h) { if (!ev.shiftKey) bv.chon.clear(); kieu = 'quet'; lam(); return; }
+    if (!h) { if (!ev.shiftKey) { bv.chon.clear(); if (anhXuong(p, bam, true)) return; } kieu = 'quet'; lam(); return; }
+    chonAnh('');
     // Giữ Ctrl để chọn riêng một hình trong nhóm.
     const ds = ev.ctrlKey || ev.metaKey ? [h] : cungNhom(h).filter((q) => !q.an);
     if (ev.shiftKey) { const co = ds.every(daChon); ds.forEach((q) => { bv.chon.delete(q.id); if (!co) bv.chon.add(q.id); }); }
@@ -69,6 +72,7 @@ congCu.chon = {
     if (k && !ev.shiftKey && !dangChon().some((q) => q.khoa)) { cu = k; kieu = 'doi'; moc = mocKhoi(dangChon(), k, p); }
   },
   keo(p, ev) {
+    if (anhKeo(p, ev)) return;
     if (!qua && Math.hypot(p.x - p0.x, p.y - p0.y) * nhin.k < 4) return;
     qua = true;
     if (kieu === 'quet') { quet = { x: Math.min(p.x, p0.x), y: Math.min(p.y, p0.y), w: Math.abs(p.x - p0.x), h: Math.abs(p.y - p0.y) }; veKhung(); return; }
@@ -121,7 +125,7 @@ congCu.chon = {
   },
   giu: trongChon,
   di(p) {
-    const c = chonMot.f ? 'crosshair' : goTay.cho?.(p) ? 'text' : !dangGo() && dangChon().length && trongChon(p) ? 'move' : 'default';
+    const c = chonMot.f || dangDo() ? 'crosshair' : goTay.cho?.(p) ? 'text' : !dangGo() && dangChon().length && trongChon(p) ? 'move' : 'default';
     if (c !== this.contro) { this.contro = c; veKhung(); }
   },
   nhan() {
@@ -131,6 +135,7 @@ congCu.chon = {
     if (c) this.keo!(...c); else veKhung();
   },
   tha() {
+    if (anhTha()) return;
     const t = tam.hinh, q = quet, sao = nhanBan, k0 = kieu;
     datNhan(false);
     tam.hinh = null; quet = null; kieu = '';
@@ -157,13 +162,13 @@ congCu.chon = {
     }
     lam();
   },
-  bo() { datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
+  bo() { anhBo(); datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
   dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); void moGo(h.id, p); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
   lop() {
     if (dangGo()) return lopGo();
     if (quet) { const a = px(quet); return `<rect x="${a.x}" y="${a.y}" width="${quet.w * nhin.k}" height="${quet.h * nhin.k}" fill="#1a5fd0" fill-opacity=".07" stroke="#1a5fd0"/>`; }
     const ds = (tam.hinh ? tam.hinh.slice(nhanBan ? bv.hinh.length : 0) : bv.hinh).filter((h) => daChon(h) && !h.an), b = khungCua(ds);
-    if (!b) return '';
+    if (!b) return lopChonAnh();
     const a = px(b), r = { ...a, w: b.w * nhin.k, h: b.h * nhin.k }, khoa = ds.some((h) => h.khoa);
     if (dangXoay() && !khoa) {
       const c = px(tamCua()), xoayMot = kieu === 'quay' && !!tam.hinh, m = px(chuotO);

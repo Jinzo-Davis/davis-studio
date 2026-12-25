@@ -10,6 +10,7 @@ import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenH
 import { ganLop, ganPhoi, htmlLop, htmlPhoi } from './phoi-hinh';
 import { capNhatDien, ganDien, htmlAnh, htmlDanhDau, htmlDien, khoaDien } from './dien';
 import { tam, veKhung } from './khung-ve';
+import { anhChon, capNhatAnhNen, dongAnh, ganAnhNen, htmlAnhNen, khoaCotAnh } from './anh-nen';
 
 /** Bảng đang mở khi bấm Song song hoặc Rải lỗ. Số để trống: xưởng tự nhập, app không đặt sẵn. */
 let bang: null | { loai: 'song' | 'lo'; id: string; mm: string; phia: 'ngoai' | 'trong'; chi: boolean; dai: string; dia: string; buoc: string; cach: string; loi: string } = null;
@@ -138,13 +139,14 @@ export function veCot() {
   if (bang && bang.id !== maChon()) dongBang();
   const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo') && (ds.every(laChi) || !ds.some(laChi)), chi = lo && laChi(ds[0]);
   const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
-  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, bang?.chi, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, hoDangChon().length, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.anh, h.dang.loai])]);
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, bang?.chi, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), khoaCotAnh(), mot?.dien, hoDangChon().length, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.anh, h.dang.loai])]);
   const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
   if (khoa === khoaCot && cot.childElementCount) {
     cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });
     for (const h of bv.hinh) if (h.dang.loai === 'chu') { const e = cot.querySelector(`[data-dong="h:${CSS.escape(h.id)}"] span`); if (e) e.textContent = tenHien(h); }
     veLo();
     capNhatDien(cot);
+    capNhatAnhNen(cot);
     capNhatChu(ds);
     veBang();
     return;
@@ -170,6 +172,8 @@ export function veCot() {
   else if (lo) html += `<section><h2>${chi ? 'Đường chỉ demo' : 'Lỗ khâu'}</h2><div class="${chi ? 'o4' : 'o3'}">${chi ? o('chi', 'Dài mũi') + o('dia', 'Rộng mũi') + o('buoc', 'Bước mũi') : o('dia', 'Đường kính') + o('buoc', 'Bước lỗ')}${o('cach', 'Cách viền')}</div><div id="kql"></div></section>`;
   if (chi) html += `<section><h2>Màu chỉ</h2>${daiMau(ds, bi)}</section>`;
   else html += `<section><h2>${ds.length ? 'Màu viền, máy chạy theo màu này' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div>${daiMau(ds, bi)}</section>`;
+  const anh = ds.length ? undefined : anhChon();
+  if (anh) html = htmlAnhNen(anh);
   html += `<section><div class="hang"><h2>Đối tượng</h2><span class="mo nho">Giữ Shift để chọn nhiều</span></div>${danhSach()}</section>`;
   cot.innerHTML = html;
   cot.scrollTop = cuon;
@@ -178,6 +182,7 @@ export function veCot() {
   veBang();
   gan(cot);
   ganDien(cot);
+  ganAnhNen(cot);
   cot.querySelector('#noikin')?.addEventListener('click', noiKinHet);
   ganPhoi(cot);
   ganLop(cot);
@@ -208,7 +213,7 @@ function datVien(m: MauId) {
   if (bv.chon.size) suaChon((h) => (laChi(h) ? { ...h, to: m } : { ...h, mau: m })); else lam();
 }
 function danhSach(): string {
-  if (!bv.hinh.length) return '<p class="mo">Chưa có hình nào.</p>';
+  if (!bv.hinh.length && !bv.anh.length) return '<p class="mo">Chưa có hình nào.</p>';
   const dong = (ma: string, ten: string, ds: Hinh[], g: boolean, con: boolean) => {
     const L = ds.every((h) => h.khoa), A = ds.every((h) => h.an), mo = g && moNhom(ma, ds);
     return `<li class="${con ? 'con' : ''}${A ? ' an' : ''}">${g ? `<button class="gap" data-gap="${thoat(ma)}" aria-expanded="${mo}" aria-label="${mo ? 'Thu gọn' : 'Mở'} ${thoat(ten)}">${mo ? '▾' : '▸'}</button>` : ''}<button class="ten1" data-dong="${thoat(ma)}" data-giu="d-${thoat(ma)}" aria-pressed="${ds.every((h) => bv.chon.has(h.id))}">${g ? '' : `<i style="background:${mauCua(laChi(ds[0]) ? ds[0].to ?? MAU_CHI : ds[0].mau).hex}"></i>`}<span>${thoat(ten)}${g ? ` (${ds.length})` : ''}</span>${!g && (laChi(ds[0]) || (ds[0].dang.loai === 'chu' && ds[0].dang.ghiChu)) ? '<em>Không cắt</em>' : ''}</button><button class="phu${L ? ' bat' : ''}" data-khoa="${thoat(ma)}" data-giu="k-${thoat(ma)}" aria-label="${L ? 'Mở khóa' : 'Khóa'} ${thoat(ten)}">${L ? 'Đã khóa' : 'Khóa'}</button><button class="phu" data-an="${thoat(ma)}" data-giu="a-${thoat(ma)}" aria-label="${A ? 'Hiện' : 'Ẩn'} ${thoat(ten)}">${A ? 'Hiện' : 'Ẩn'}</button></li>`;
@@ -222,7 +227,7 @@ function danhSach(): string {
     ra.push(dong(ma, h.nhom, ds, true, false));
     if (moNhom(ma, ds)) ra.push(...ds.map((q) => dong(`h:${q.id}`, tenHien(q), [q], false, true)));
   }
-  return `<ul class="ds">${ra.join('')}</ul>`;
+  return `<ul class="ds">${ra.join('')}${dongAnh()}</ul>`;
 }
 /** Nhóm nhiều hình (như lỗ nhập từ file cũ) thì thu gọn sẵn. */
 const moNhom = (ma: string, ds: Hinh[]) => gapNhom.get(ma) ?? ds.length <= 12;
