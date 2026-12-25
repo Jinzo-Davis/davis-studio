@@ -165,6 +165,45 @@ await chan('tạo đơn kèm phần khách', tao(nv, 'A1010', don('nv', { web: {
 await duoc('đổi trạng thái khi có phần khách', doi(nv2, 'A1002', 'nv2', { tt: 'dacat', thang: '2026-12' }));
 await duoc('gỡ phần khách khi đã xử lý', doi(nv2, 'A1002', 'nv2', { tt: 'cansua', thang: '', web: deleteField() }));
 await duoc('admin xóa đơn', deleteDoc(doc(ql, 'dsDon/A1002')));
+// Lưu đè phải giữ bản cũ trong cùng một lần ghi
+const cuNang = Bytes.fromUint8Array(new Uint8Array(880000).fill(7)), moiNang = Bytes.fromUint8Array(new Uint8Array(880000).fill(8));
+for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv', () => demo('nv')], ['dsDon', 'V100', 'cat', nv, 'nv', null]]) {
+  const cha = `${kho}/${id}`, nd1 = `${cha}/noiDung/${phan}`, vetMoi = { sua: uid, tenSua: 'NV', luc: serverTimestamp() };
+  if (chaMoi) await ca(nv, id, chaMoi()); else await tao(nv, id, don('nv'));
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), nd1), { b: cuNang }));
+  const luc = async () => (await getDoc(doc(d, cha))).data().luc;
+  // bo: thứ đổi khác đi trong bản cũ; khoa: tên tài liệu khác; khongGiu: không chép bản cũ
+  const de = async (ai, uid2, moi, { bo = {}, khoa, khongGiu } = {}) => {
+    const c = (await getDoc(doc(d, cha))).data(), n1 = (await getDoc(doc(d, nd1))).data(), w = writeBatch(ai);
+    w.update(doc(ai, cha), { ...vetMoi, sua: uid2 });
+    if (!khongGiu) w.set(doc(ai, `${cha}/banCu/${khoa ?? `${phan}-${c.luc.toMillis()}`}`), { phan, b: n1.b, tenSua: n1.tenSua ?? c.tenSua, luc: n1.luc ?? c.luc, de: uid2, tenDe: 'NV', giu: serverTimestamp(), ...bo });
+    w.set(doc(ai, nd1), { b: moi, tenSua: 'NV', luc: serverTimestamp() });
+    return w.commit();
+  };
+  await chan(`${kho}: lưu đè không giữ bản cũ`, de(nv, 'nv', moiNang, { khongGiu: true }));
+  await chan(`${kho}: ghi thẳng nội dung`, setDoc(doc(nv, nd1), { b: moiNang }));
+  await chan(`${kho}: bản cũ giả nội dung`, de(nv, 'nv', moiNang, { bo: { b } }));
+  await chan(`${kho}: bản cũ giả người lưu`, de(nv, 'nv', moiNang, { bo: { tenSua: 'Người khác' } }));
+  await chan(`${kho}: bản cũ sai chỗ`, de(nv, 'nv', moiNang, { khoa: `${phan}-1` }));
+  await chan(`${kho}: giả người lưu đè`, de(nv, 'nv', moiNang, { bo: { de: 'ql' } }));
+  await duoc(`${kho}: lưu đè đúng cách, bản nặng`, de(nv, 'nv', moiNang));
+  await duoc(`${kho}: lưu đè lần nữa`, de(nv, 'nv', b));
+  await luc();
+  const k = (await getDocs(collection(nv, `${cha}/banCu`))).docs.map((x) => x.id);
+  if (k.length !== 2) { console.error('SAI, phải có 2 bản cũ:', kho, k.length); process.exitCode = 1; }
+  await chan(`${kho}: sửa bản cũ`, updateDoc(doc(nv, `${cha}/banCu/${k[0]}`), { b: moiNang }));
+  await chan(`${kho}: nhân viên xóa bản cũ`, deleteDoc(doc(nv, `${cha}/banCu/${k[0]}`)));
+  await chan(`${kho}: admin xóa riêng bản cũ`, deleteDoc(doc(ql, `${cha}/banCu/${k[0]}`)));
+  await chan(`${kho}: admin xóa nội dung để né giữ bản cũ`, deleteDoc(doc(ql, nd1)));
+  for (const [t, x] of [['khách', la], ['tự đăng ký', tu], ['bị khóa', khoa]]) await chan(`${kho}: ${t} đọc bản cũ`, getDocs(collection(x, `${cha}/banCu`)));
+  if (kho === 'dsDon') {
+    await chan('đọc bản cũ đơn người khác', getDocs(collection(nv2, `${cha}/banCu`)));
+    const w = writeBatch(ql);
+    for (const x of ['noiDung/demo', 'noiDung/cat', ...k.map((y) => `banCu/${y}`)]) w.delete(doc(ql, `${cha}/${x}`));
+    w.delete(doc(ql, cha));
+    await duoc('admin xóa cả đơn kèm bản cũ', w.commit());
+  }
+}
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();
 process.exit();

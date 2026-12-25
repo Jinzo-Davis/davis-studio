@@ -54,6 +54,13 @@ service cloud.firestore {
         allow delete: if laQuanLy();
       }
     }
+    // Nội dung bản vẽ: `tenSua`, `luc` ghi ai lưu, lúc nào.
+    function noiDungOk() {
+      return request.resource.data.keys().hasOnly(['b', 'tenSua', 'luc'])
+        && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000
+        && (!('tenSua' in request.resource.data) || (request.resource.data.tenSua is string && request.resource.data.tenSua.size() <= 200))
+        && (!('luc' in request.resource.data) || request.resource.data.luc == request.time);
+    }
     // Thư viện demo: nhân viên đọc, thêm, sửa; admin xoá
     match /dsDemo/{id} {
       allow read: if laNhanVien();
@@ -66,12 +73,32 @@ service cloud.firestore {
         && request.resource.data.sua == request.auth.uid
         && request.resource.data.luc == request.time;
       allow delete: if laQuanLy();
+      function cha() { return get(/databases/$(database)/documents/dsDemo/$(id)).data; }
+      function banDang(phan) { return get(/databases/$(database)/documents/dsDemo/$(id)/noiDung/$(phan)).data; }
+      function khoaCu(phan) { return phan + '-' + string(cha().luc.toMillis()); }
+      // Ghi đè bản vẽ thì bản trước phải được chép vào banCu ngay trong cùng một lần ghi.
+      function daGiuBanCu(phan, truoc, sau) {
+        return sau.b == truoc.b || getAfter(/databases/$(database)/documents/dsDemo/$(id)/banCu/$(khoaCu(phan))).data.b == truoc.b;
+      }
+      // Các bản trước khi bị lưu đè. Không ai sửa được.
+      match /banCu/{k} {
+        allow read: if laNhanVien();
+        allow create: if laNhanVien()
+          && request.resource.data.keys().hasOnly(['phan', 'b', 'tenSua', 'luc', 'de', 'tenDe', 'giu'])
+          && request.resource.data.phan == 'svg' && k == khoaCu(request.resource.data.phan)
+          && request.resource.data.b == banDang(request.resource.data.phan).b
+          && request.resource.data.tenSua == banDang(request.resource.data.phan).get('tenSua', cha().tenSua)
+          && request.resource.data.luc == banDang(request.resource.data.phan).get('luc', cha().luc)
+          && request.resource.data.de == request.auth.uid
+          && request.resource.data.tenDe is string && request.resource.data.tenDe.size() <= 200
+          && request.resource.data.giu == request.time;
+        allow delete: if isAdmin();
+      }
       match /noiDung/{phan} {
         allow read: if laNhanVien();
-        allow create, update: if laNhanVien() && phan == 'svg'
-          && request.resource.data.keys().hasOnly(['b'])
-          && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
-        allow delete: if laQuanLy();
+        allow create: if laNhanVien() && phan == 'svg' && noiDungOk();
+        allow update: if laNhanVien() && phan == 'svg' && noiDungOk() && daGiuBanCu(phan, resource.data, request.resource.data);
+        allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDemo/$(id));
       }
     }
     // Đơn demo của khách. Mã tài liệu là mã đơn. Nhân viên chỉ thấy đơn được giao cho mình, admin thấy hết.
@@ -106,16 +133,36 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['web']) || !('web' in request.resource.data))
         && (laQuanLy() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['giao', 'tenGiao']));
       allow delete: if laQuanLy();
+      function cha() { return get(/databases/$(database)/documents/dsDon/$(ma)).data; }
+      function banDang(phan) { return get(/databases/$(database)/documents/dsDon/$(ma)/noiDung/$(phan)).data; }
+      function khoaCu(phan) { return phan + '-' + string(cha().luc.toMillis()); }
+      // Ghi đè bản vẽ thì bản trước phải được chép vào banCu ngay trong cùng một lần ghi.
+      function daGiuBanCu(phan, truoc, sau) {
+        return sau.b == truoc.b || getAfter(/databases/$(database)/documents/dsDon/$(ma)/banCu/$(khoaCu(phan))).data.b == truoc.b;
+      }
+      // Các bản trước khi bị lưu đè. Không ai sửa được.
+      match /banCu/{k} {
+        allow read: if cua(cha());
+        allow create: if cua(cha())
+          && request.resource.data.keys().hasOnly(['phan', 'b', 'tenSua', 'luc', 'de', 'tenDe', 'giu'])
+          && request.resource.data.phan in ['demo', 'cat'] && k == khoaCu(request.resource.data.phan)
+          && request.resource.data.b == banDang(request.resource.data.phan).b
+          && request.resource.data.tenSua == banDang(request.resource.data.phan).get('tenSua', cha().tenSua)
+          && request.resource.data.luc == banDang(request.resource.data.phan).get('luc', cha().luc)
+          && request.resource.data.de == request.auth.uid
+          && request.resource.data.tenDe is string && request.resource.data.tenDe.size() <= 200
+          && request.resource.data.giu == request.time;
+        allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDon/$(ma)); // chỉ khi xoá cả đơn
+      }
       match /noiDung/{phan} {
         function don() { return get(/databases/$(database)/documents/dsDon/$(ma)).data; }
         function donSau() { return getAfter(/databases/$(database)/documents/dsDon/$(ma)).data; }
         allow read: if cua(don());
         // Khách đã chốt thì bản demo khoá lại; muốn sửa phải chuyển đơn về "Khách cần sửa".
-        allow create, update: if phan in ['demo', 'cat'] && cua(donSau())
-          && (phan == 'cat' || !(donSau().tt in ['dachot', 'dacat']))
-          && request.resource.data.keys().hasOnly(['b'])
-          && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
-        allow delete: if laQuanLy();
+        function ghiDuoc() { return phan in ['demo', 'cat'] && cua(donSau()) && (phan == 'cat' || !(donSau().tt in ['dachot', 'dacat'])) && noiDungOk(); }
+        allow create: if ghiDuoc();
+        allow update: if ghiDuoc() && daGiuBanCu(phan, resource.data, request.resource.data);
+        allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDon/$(ma));
       }
       // Lịch sử khách gửi yêu cầu và xác nhận: chỉ máy chủ ghi, không ai sửa được.
       match /lichSu/{id} {

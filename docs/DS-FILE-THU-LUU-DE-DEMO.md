@@ -6,4 +6,4 @@
 4. Lưu trùng mã và tên với mẫu có sẵn: app cho chọn **Lưu đè mẫu đó** hoặc **Lưu thêm**.
 5. Có người vừa sửa mẫu đó thì app cảnh báo trước khi ghi đè.
 
-Lưu đè thì mẫu cũ mất, không lấy lại được. Bản sao đã điền tên khách thì chọn file riêng hoặc tạo đơn.
+Lưu đè nhầm thì lấy lại ở nút **Bản cũ** (xem DS-FILE-THU-BAN-CU.md). Bản sao đã điền tên khách thì chọn file riêng hoặc tạo đơn.

@@ -4,7 +4,7 @@ import type { SuaKhach } from '../../loi/sua-khach';
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
-import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
+import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentReference, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
 /** Email quản trị, giống firebase/firestore.rules. Quyền thật do quy tắc trên máy chủ quyết định. */
@@ -101,13 +101,45 @@ export const taiDemo = (id: string) => chay(async () => {
   if (!b) throw loiDs('Mẫu này đã bị xóa khỏi thư viện.');
   return giaiNen(b);
 });
+
+// ---- Bản cũ: mỗi lần lưu đè, bản trước được giữ lại. Quy tắc trên máy chủ bắt buộc như vậy.
+export interface BanTruoc { k: string; phan: string; svg: string; tenSua: string; luc: number; tenDe: string; giu: number }
+const giongNhau = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+/** Ghi bản vẽ, chép bản đang có sang `banCu` trong cùng một lần. Trả false nếu chưa giữ được bản cũ vì quy tắc mới chưa dán. */
+async function ghiDe(cha: DocumentReference, phan: string, b: Bytes, n: Nguoi, ghiCha: (t: Transaction | WriteBatch) => void): Promise<boolean> {
+  const nd = doc(cha, 'noiDung', phan);
+  let co = false;
+  try {
+    await runTransaction(db, async (t) => {
+      const [c, cu] = await Promise.all([t.get(cha), t.get(nd)]), truoc = cu.get('b') as Bytes | undefined;
+      co = false;
+      ghiCha(t);
+      if (truoc && giongNhau(truoc.toUint8Array(), b.toUint8Array())) return;
+      co = !!truoc;
+      if (truoc) t.set(doc(cha, 'banCu', `${phan}-${(c.get('luc') as Timestamp).toMillis()}`), { phan, b: truoc, tenSua: cu.get('tenSua') ?? c.get('tenSua'), luc: cu.get('luc') ?? c.get('luc'), de: n.uid, tenDe: n.ten, giu: serverTimestamp() });
+      t.set(nd, { b, tenSua: n.ten, luc: serverTimestamp() });
+    });
+    return true;
+  } catch (e) {
+    if (ma(e) !== 'permission-denied') throw e;
+    // Quy tắc cũ chưa biết `banCu`: lưu như trước. Quy tắc mới thì lần ghi này cũng bị chặn.
+    const w = writeBatch(db);
+    ghiCha(w);
+    w.set(nd, { b });
+    await w.commit();
+    return !co;
+  }
+}
+/** Mới bị thay nhất đứng đầu. */
+export const dsBanCu = (kho: 'dsDemo' | 'dsDon', id: string, so: number) => chay(async () => Promise.all((await getDocs(query(collection(db, kho, id, 'banCu'), orderBy('giu', 'desc'), limit(so)))).docs.map(async (d): Promise<BanTruoc> => {
+  const t = (k: string) => (d.get(k) as Timestamp).toMillis();
+  return { k: d.id, phan: String(d.get('phan')), svg: await giaiNen(d.get('b') as Bytes), tenSua: String(d.get('tenSua')), luc: t('luc'), tenDe: String(d.get('tenDe')), giu: t('giu') };
+})));
 /** Ghi thông tin và nội dung cùng một lần: không bao giờ có mẫu dở dang. */
 export const ghiDemo = (id: string, m: { ma: string; ten: string; anh: Uint8Array; svg: string }, nguoi: Nguoi) => chay(async () => {
   const b = await nenLai(m.svg);
-  const w = writeBatch(db);
-  w.set(doc(db, 'dsDemo', id), { ma: m.ma, ten: m.ten, anh: Bytes.fromUint8Array(m.anh), sua: nguoi.uid, tenSua: nguoi.ten, luc: serverTimestamp() });
-  w.set(doc(db, 'dsDemo', id, 'noiDung', 'svg'), { b });
-  await w.commit();
+  const r = doc(db, 'dsDemo', id);
+  return ghiDe(r, 'svg', b, nguoi, (w) => void (w as WriteBatch).set(r, { ma: m.ma, ten: m.ten, anh: Bytes.fromUint8Array(m.anh), ...vet(nguoi) }));
 });
 export const xoaDemo = (id: string) => chay(async () => { const w = writeBatch(db); w.delete(doc(db, 'dsDemo', id, 'noiDung', 'svg')); w.delete(doc(db, 'dsDemo', id)); await w.commit(); });
 
@@ -146,10 +178,8 @@ export const taoDon = (id: string, t: TinDon, anh: Uint8Array, svg: string, n: N
 });
 /** Lưu bản vẽ của đơn. Ảnh nhỏ chỉ đổi theo bản demo. */
 export const ghiBanVe = (id: string, phan: PhanDon, svg: string, anh: Uint8Array | null, n: Nguoi) => chay(async () => {
-  const b = await nenLai(svg), w = writeBatch(db);
-  w.update(doc(db, 'dsDon', id), { ...(anh ? { anh: Bytes.fromUint8Array(anh) } : {}), ...(phan === 'cat' ? { coCat: true } : {}), ...(phan === 'demo' ? { web: deleteField() } : {}), ...vet(n) });
-  w.set(doc(db, 'dsDon', id, 'noiDung', phan), { b });
-  await w.commit();
+  const b = await nenLai(svg), r = doc(db, 'dsDon', id);
+  return ghiDe(r, phan, b, n, (w) => void (w as WriteBatch).update(r, { ...(anh ? { anh: Bytes.fromUint8Array(anh) } : {}), ...(phan === 'cat' ? { coCat: true } : {}), ...(phan === 'demo' ? { web: deleteField() } : {}), ...vet(n) }));
 });
 export const suaTinDon = (id: string, t: TinDon, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { ...t, ...vet(n) }));
 /** Đổi màu da của đơn, khách vào Xem demo thấy ngay. Khách đã chốt thì không đổi. Trả về lần sửa ngay trước đó. */
@@ -174,7 +204,13 @@ export const demCanLam = (n: Nguoi) => chay(async () => (await getCount(query(co
 let mauDa: Promise<MauDa[]> | null = null;
 /** Bảng màu da anh đã đưa lên Studio. */
 export const dsMauDa = () => (mauDa ??= chay(async () => docMauDa((await getDoc(doc(db, 'davisStudio', 'catalog'))).get('leathers'))).catch((e) => { mauDa = null; throw e; }));
-export const xoaDon = (id: string) => chay(async () => { const ls = await getDocs(collection(db, 'dsDon', id, 'lichSu')), w = writeBatch(db); ls.docs.forEach((d) => w.delete(d.ref)); for (const p of ['demo', 'cat', 'khach', 'anhKhach']) w.delete(doc(db, 'dsDon', id, 'noiDung', p)); w.delete(doc(db, 'dsDon', id)); await w.commit(); });
+export const xoaDon = (id: string) => chay(async () => {
+  const doc1 = async (c: string) => (await getDocs(collection(db, 'dsDon', id, c))).docs.map((d) => d.ref), ls = await doc1('lichSu');
+  // Mã đơn có thể dùng lại, nên bản cũ phải xóa theo đơn. Quy tắc cũ chưa cho đọc thì cũng chưa có bản cũ nào.
+  const cu = await doc1('banCu').catch((e) => { if (ma(e) === 'permission-denied') return []; throw e; });
+  const ds = [doc(db, 'dsDon', id), ...['demo', 'cat', 'khach', 'anhKhach'].map((p) => doc(db, 'dsDon', id, 'noiDung', p)), ...ls, ...cu];
+  for (let i = 0; i < ds.length; i += 400) { const w = writeBatch(db); ds.slice(i, i + 400).forEach((r) => w.delete(r)); await w.commit(); }
+});
 
 // ---- Kho font chung
 export async function maFont(b: ArrayBuffer): Promise<string> {

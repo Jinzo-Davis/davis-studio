@@ -16,7 +16,7 @@ export interface CuaDon { ma: string; phan: 'demo' | 'cat'; luc: number }
 export const noiDon = { luu: async (): Promise<boolean> => false };
 /** Ghi bản đang mở vào mẫu gốc của nó; man-demo.ts gắn vào. */
 export const noiMau = { luu: async (): Promise<boolean> => false };
-interface Nhap { don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; tuMau?: MauGoc; daLuu?: boolean; bo?: boolean }
+interface Nhap { don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; tuMau?: MauGoc; daLuu?: boolean; bo?: boolean; /** Nội dung file trên NAS ngay trước khi bị lưu đè. */ de?: boolean }
 
 export const bv = {
   hinh: [] as Hinh[],
@@ -207,10 +207,10 @@ export async function donCu() {
     if (Date.now() - luc > GIU_NGAY || n > 6 || ++tong > 60) await khoXoa(k);
   }
 }
-export interface BanCu { k: string; luc: number; ten: string; bo: boolean }
+export interface BanCu { k: string; luc: number; ten: string; bo: boolean; de: boolean }
 export async function dsCu(): Promise<BanCu[]> {
   const ra: BanCu[] = [];
-  for (const { k, luc } of await khoaCu()) { const n = await khoDoc<Nhap>(k); if (n) ra.push({ k, luc, ten: tenBan(n), bo: !!n.bo }); }
+  for (const { k, luc } of await khoaCu()) { const n = await khoDoc<Nhap>(k); if (n) ra.push({ k, luc, ten: tenBan(n), bo: !!n.bo, de: !!n.de }); }
   return ra;
 }
 /** Mở một bản tự lưu cũ. Bản lỡ bỏ thì nối lại với file hoặc đơn cũ; mốc cũ của bản khác thì mở thành bản rời để không lưu đè. */
@@ -472,7 +472,7 @@ export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle
   return moBan({ hinh, ten: ten.replace(/\.svg$/i, ''), tep, goc: chu, giong: docGiong(chu), daLuu: true }, san, !!san && san.goc !== chu);
 }
 /** Hình nhập từ file ngoài là bản vẽ mới: không giữ liên kết để không ghi đè file gốc. */
-export const moNhapNgoai = (ten: string, hinh: Hinh[]) => moBan({ hinh, ten, goc: null, giong: { d: [], n: [] }, daLuu: false });
+export const moNhapNgoai = (ten: string, hinh: Hinh[], giong: Giong = { d: [], n: [] }, daLuu = false) => moBan({ hinh, ten, goc: null, giong, daLuu });
 
 /** Mở một mẫu demo: `saoChep` là lấy bản sao để làm việc khác, không thì sửa chính mẫu đó. */
 export async function moDemo(ten: string, chu: string, goc: MauGoc, saoChep = false) {
@@ -536,6 +536,7 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
       bv.ten = ten;
     } else {
       let tep = banMoi ? undefined : bv.tep;
+      let deLen: string | null = null;
       if (tep) {
         if (!(await xinQuyen(tep, 'readwrite'))) { bao('Chưa lưu: Chrome chưa được phép ghi vào file này.'); return false; }
         let hienTai: string | null = null;
@@ -549,9 +550,12 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
           if (c === 0) tep = undefined;
           else if (hienTai === null || c !== 1) return false;
         }
+        if (tep && hienTai !== svg) deLen = hienTai;
       }
       tep ??= await chonLuu(bv.ten + '.svg', 'svg', bv.tep);
       doDang = null;
+      // Giữ nội dung cũ của file trong máy này để lấy lại nếu lưu đè nhầm. Không giữ được thì vẫn lưu.
+      if (deLen) { const luc = Date.now(), n: Nhap = { luc, ten: bv.ten, svg: deLen, goc: null, de: true }; await xepGhi(async () => { await khoGhiChac(`cu:${luc}:de-${dangO}`, n); await donCu(); }).catch(() => {}); }
       try { await ghi(tep, svg); } catch (e) {
         doDang = await tep.getFile().then((f) => f.text()).catch(() => null);
         throw e;
