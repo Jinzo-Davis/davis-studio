@@ -1,4 +1,5 @@
 import { xuatAi8 } from '../../loi/ai8';
+import { TU_DEMO } from '../../loi/dua-khac';
 import { xuatDxf } from '../../loi/dxf';
 import { khongCat } from '../../loi/anh-demo';
 import { chuaDien } from './dien';
@@ -10,8 +11,8 @@ import { sauXuat } from './man-don';
 import { chonLuu, daHuy, ghi, ghiThang, taiXuong } from './tep';
 
 type Pham = 'chon' | 'het';
-/** Xưởng thường bày nhiều bộ trên một bản vẽ rồi chọn một cụm để xuất. Chọn đúng một hình thường là hình vừa vẽ, nên vẫn xuất cả bản vẽ. */
-export function manXuat(veLai: () => void, pham: Pham = dangChon().length > 1 ? 'chon' : 'het', giuO: { ten?: string; kieu?: 'ai' | 'dxf' } = {}) {
+/** Xưởng thường bày nhiều bộ trên một bản vẽ rồi chọn một cụm để xuất. Chọn đúng một hình thường là hình vừa vẽ, nên vẫn xuất cả bản vẽ; phần khắc vừa đưa từ demo vào cũng vậy. */
+export function manXuat(veLai: () => void, pham: Pham = dangChon().length > 1 && !dangChon().every((h) => h.id.startsWith(TU_DEMO)) ? 'chon' : 'het', giuO: { ten?: string; kieu?: 'ai' | 'dxf' } = {}) {
   const cat = bv.hinh.filter((h) => !h.an && !khongCat(h)), daChon = cat.filter((h) => bv.chon.has(h.id));
   if (!daChon.length || daChon.length === cat.length) pham = 'het';
   const motPhan = pham === 'chon', ds = motPhan ? daChon : cat, thuoc = (h: Hinh) => !motPhan || bv.chon.has(h.id);

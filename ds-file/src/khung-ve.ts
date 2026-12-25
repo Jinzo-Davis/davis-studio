@@ -144,7 +144,6 @@ export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boole
 }
 export const boBat = () => { dau = null; };
 
-/** Bấm gần nét thì chọn hình đó; bấm bên trong thì chọn hình kín nhỏ nhất chứa điểm. */
 /** Hình ở chỗ bấm. Hai nét sát nhau thì lấy lớp trên; hình đã tô thì che các hình bên dưới. `bo`: các hình bỏ qua. */
 export function trung(p: Diem, bo?: Set<string>): Hinh | undefined {
   const d = 6 / nhin.k, dc = 14 / nhin.k;
@@ -154,7 +153,9 @@ export function trung(p: Diem, bo?: Set<string>): Hinh | undefined {
     if (h.an || h.khoa || bo?.has(h.id) || p.x < k.x - d || p.y < k.y - d || p.x > k.x + k.w + d || p.y > k.y + k.h + d) continue;
     const net = netGay(h.dang), lo = h.dang.loai === 'lo' ? h.dang.dia / 2 : 0;
     let nho = Infinity;
-    for (const q of net) { const x = ganNhat(p, q.diem).d - lo; nho = Math.min(nho, x); if (x < kc - (gan && gan !== h ? 1.5 / nhin.k : 0)) { kc = x; gan = h; } }
+    // Dãy lỗ, đường chỉ có bề rộng: nằm dưới một nét vừa bấm trúng thì không được giành với nét đó.
+    const nhuong = lo > 0 && gan && kc <= 4 / nhin.k;
+    for (const q of net) { const x = Math.max(0, ganNhat(p, q.diem).d - lo); nho = Math.min(nho, x); if (!nhuong && x < kc - (gan && gan !== h ? 1.5 / nhin.k : 0)) { kc = x; gan = h; } }
     const phu = !lo && net.filter((q) => q.kin && trongDaGiac(p, q.diem)).length % 2 === 1;
     // Chữ: bấm vào khe giữa các nét cũng trúng.
     if (h.dang.loai === 'chu' && nho < dc && k.w * k.h < dt) { trong = h; dt = k.w * k.h; }
