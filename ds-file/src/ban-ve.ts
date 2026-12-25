@@ -6,7 +6,7 @@ import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bao, hoi, soVn } from './chung';
-import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoKhoa, khoXoa, taiXuong, xinQuyen } from './tep';
+import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoGhiChac, khoKhoa, khoXoa, taiXuong, xinQuyen } from './tep';
 
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
 export interface MauGoc { id: string; ma: string; ten: string; luc: number }
@@ -14,7 +14,7 @@ export interface MauGoc { id: string; ma: string; ten: string; luc: number }
 export interface CuaDon { ma: string; phan: 'demo' | 'cat'; luc: number }
 /** Phần lưu vào đơn nằm ở man-don.ts, nối vào đây để hai file không gọi vòng nhau. */
 export const noiDon = { luu: async (): Promise<boolean> => false };
-interface Nhap { don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc }
+interface Nhap { don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; daLuu?: boolean; bo?: boolean }
 
 export const bv = {
   hinh: [] as Hinh[],
@@ -43,7 +43,10 @@ let veMan = () => {};
 export const khiDoi = (f: () => void) => { veMan = f; };
 export const lam = () => { chonCu = new Set(bv.chon); veMan(); };
 
-export const daSua = () => moc === null || ((bv.hinh !== moc.hinh || bv.giong !== moc.giong) && noiDung() !== noiDung(moc));
+/** Mốc không đổi nội dung nên chỉ cần ghi ra chữ một lần. */
+const nhoMoc = new WeakMap<object, string>(), noiDungMoc = (m: { hinh: Hinh[]; giong: Giong }) => { let s = nhoMoc.get(m); if (s === undefined) nhoMoc.set(m, (s = noiDung(m))); return s; };
+const khacMoc = (b: { hinh: Hinh[]; giong: Giong }, m: typeof moc) => m === null || ((b.hinh !== m.hinh || b.giong !== m.giong) && noiDung(b) !== noiDungMoc(m));
+export const daSua = () => khacMoc(bv, moc);
 /** Hình đang chọn, theo đúng thứ tự chọn. */
 export const dangChon = () => [...bv.chon].map((id) => bv.hinh.find((h) => h.id === id)).filter((h) => h !== undefined);
 export const coTruoc = () => truoc.length > 0;
@@ -64,16 +67,155 @@ const maTab: Promise<string> = (async () => {
   await giuTab(moi, 0);
   return moi;
 })();
-let hen = 0;
-async function ghiNhap() {
-  const k = 'nhap:' + (await maTab);
-  await (daSua() ? khoGhi(k, { luc: Date.now(), ten: bv.ten, svg: noiDung(), tep: bv.tep, goc: bv.goc, demo: bv.demo, don: bv.don } satisfies Nhap) : khoXoa(k));
+
+// ---- Nhiều bản vẽ trong một cửa sổ: bản đang mở nằm trong `bv`, các bản còn lại cất ở đây.
+interface Ban extends Pick<typeof bv, 'hinh' | 'giong' | 'chon' | 'ten' | 'tep' | 'goc' | 'luc' | 'demo' | 'don'> { id: string; truoc: Moc[]; sau: Moc[]; moc: { hinh: Hinh[]; giong: Giong } | null; doDang: string | null; sua: boolean; nhin: unknown }
+const TOI_DA_TAB = 20;
+let thuTu = [crypto.randomUUID() as string], dangO = thuTu[0];
+const cat = new Map<string, Ban>();
+/** Nối với màn hình: dọn công cụ đang dở trước khi rời bản vẽ, nhớ và trả lại chỗ đang nhìn. */
+export const noiMan = { roi: () => {}, layNhin: (): unknown => null, datNhin: (_: unknown) => {}, nhap: () => {} };
+const lay = (): Ban => ({ id: dangO, hinh: bv.hinh, giong: bv.giong, chon: new Set(bv.chon), ten: bv.ten, tep: bv.tep, goc: bv.goc, luc: bv.luc, demo: bv.demo, don: bv.don, truoc, sau, moc, doDang, sua: daSua(), nhin: noiMan.layNhin() });
+const cua1 = (id: string) => (id === dangO ? lay() : cat.get(id));
+/** Nhớ thứ tự tab ở cả hai chỗ: tải lại trang thì đọc sessionStorage, sập máy thì đọc trong kho. */
+const nhoThuTu = () => { const ds = thuTu; void xepGhi(async () => khoGhi(`nhapthu:${await maTab}`, ds)).catch(() => {}); try { sessionStorage.setItem('ds-tabs', JSON.stringify({ ds: thuTu, dang: dangO })); } catch { /* máy không cho nhớ */ } };
+function nap(b: Ban) {
+  const { hinh, giong, ten, tep, goc, luc, demo, don } = b;
+  Object.assign(bv, { hinh, giong, ten, tep, goc, luc, demo, don, chon: new Set(b.chon) });
+  ({ truoc, sau, moc, doDang } = b);
+  dangO = b.id;
+  ngatGop();
+  cat.delete(b.id);
+  noiMan.datNhin(b.nhin);
+  nhoThuTu();
 }
+/** Cất bản đang mở để mở bản khác. */
+function catDi() { ghiNgay(); cat.set(dangO, lay()); }
+export const maBan = () => dangO;
+export interface TabMo { id: string; ten: string; sua: boolean; dang: boolean }
+export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc } = bv) => (b.don ? `${b.don.phan === 'demo' ? 'Demo' : 'File cắt'} đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.ten);
+export const dsTab = (suaNay = daSua()): TabMo[] => thuTu.map((id) => { const b = cat.get(id); return { id, ten: tenBan(b ?? bv), sua: b ? b.sua : suaNay, dang: id === dangO }; });
+export const coSua = () => dsTab().some((t) => t.sua);
+
+// Việc đang chờ (lưu, tải font) phải ghi vào đúng bản vẽ đã bấm, nên trong lúc đó không cho đổi tab.
+let ban = 0;
+export async function giuBan<T>(f: () => Promise<T>): Promise<T> { ban++; try { return await f(); } finally { ban--; } }
+/** Chốt thao tác đang dở rồi mới xem có việc nào còn chờ không. */
+const dangBan = () => { noiMan.roi(); if (ban) bao('Đang làm dở một việc, chờ xong rồi đổi tab.'); return ban > 0; };
+async function hetBan() { if (ban) bao('Đang lưu, chờ một chút…'); while (ban) await new Promise((r) => setTimeout(r, 40)); }
+
+export function chuyenTab(id: string): boolean {
+  if (id === dangO) return true;
+  if (!cat.has(id) || dangBan()) return false;
+  catDi();
+  nap(cat.get(id)!);
+  lam();
+  return true;
+}
+const TRONG = (ten: string): Ban => { const hinh: Hinh[] = [], giong: Giong = { d: [], n: [] }; return { id: crypto.randomUUID(), hinh, giong, chon: new Set(), ten, tep: undefined, goc: null, luc: '', demo: undefined, don: undefined, truoc: [], sau: [], moc: { hinh, giong }, doDang: null, sua: false, nhin: null }; };
+const tenTrong = () => { const co = new Set(thuTu.map((id) => (cat.get(id) ?? bv).ten)); let i = 1, t = 'Chưa đặt tên'; while (co.has(t)) t = `Chưa đặt tên ${++i}`; return t; };
+const dayTab = () => { if (thuTu.length < TOI_DA_TAB) return false; bao(`Đang mở ${TOI_DA_TAB} tab rồi. Đóng bớt tab đã xong rồi mở tiếp.`); return true; };
+/** Mở thêm một bản trống, đứng ngay sau bản đang mở. */
+export function themTab(): boolean {
+  if (dangBan() || dayTab()) return false;
+  const b = TRONG(tenTrong());
+  catDi();
+  thuTu.splice(thuTu.indexOf(dangO) + 1, 0, b.id);
+  nap(b);
+  lam();
+  return true;
+}
+export async function dongTab(id = dangO): Promise<boolean> {
+  if (dangBan()) return false;
+  const b = cua1(id);
+  if (!b) return false;
+  if (b.sua) {
+    if (!chuyenTab(id)) return false;
+    const c = await hoi('Lưu bản đang vẽ?', `"${bv.ten}" có thay đổi chưa lưu. Nếu bấm Không lưu thì trong 7 ngày vẫn lấy lại được ở máy này: bấm Mở, rồi "Bản tự lưu".`, ['Lưu', 'Không lưu', 'Ở lại']);
+    if (c === 0 ? !(await luu()) : c !== 1) return false;
+    if (c === 1) await ghiCu(lay(), true).catch(() => {});
+  }
+  if (id === dangO) { clearTimeout(hen); hen = 0; }
+  const i = thuTu.indexOf(id);
+  thuTu = thuTu.filter((x) => x !== id);
+  cat.delete(id);
+  xoaNhap(id);
+  if (id === dangO) {
+    const ke = thuTu[Math.min(i, thuTu.length - 1)], b2 = ke ? cat.get(ke)! : TRONG('Chưa đặt tên');
+    if (!ke) thuTu = [b2.id];
+    nap(b2);
+  }
+  nhoThuTu();
+  lam();
+  return true;
+}
+
+// ---- Tự lưu bản nháp vào ổ cứng của máy, mỗi bản vẽ một chỗ
+let hen = 0, dauHen = 0, hangGhi: Promise<unknown> = Promise.resolve();
+const lucNhap = new Map<string, number | 'loi'>(), lucCu = new Map<string, number>();
+/** Lần tự lưu gần nhất của bản đang mở; 'loi' là máy không cho lưu nháp. */
+export const nhapLuc = () => lucNhap.get(dangO);
+const thanhNhap = (b: Ban, luc = Date.now()): Nhap => ({ luc, ten: b.ten, svg: noiDung(b), tep: b.tep, goc: b.goc, demo: b.demo, don: b.don });
+/** Các lần ghi, xóa nháp chạy lần lượt để lần cũ không đè lần mới. */
+const xepGhi = <T>(f: () => Promise<T>): Promise<T> => { const p = hangGhi.then(f); hangGhi = p.catch(() => {}); return p; };
+const laTrong = (b: Ban) => !b.sua && !b.hinh.length && !b.tep && !b.don && !b.demo;
+function ghiNhap(b = lay()): Promise<void> {
+  const n: Nhap | null = laTrong(b) ? null : { ...thanhNhap(b), daLuu: !b.sua };
+  return xepGhi(async () => {
+    const k = `nhap:${await maTab}:${b.id}`;
+    try {
+      if (n) await khoGhiChac(k, n); else await khoXoa(k);
+      if (b.sua) lucNhap.set(b.id, n!.luc!); else lucNhap.delete(b.id);
+    } catch (e) {
+      lucNhap.set(b.id, 'loi');
+      throw e;
+    } finally { noiMan.nhap(); }
+    if (!lucCu.has(b.id)) lucCu.set(b.id, Date.now());
+    if (b.sua && Date.now() - lucCu.get(b.id)! > 5 * 60_000) await ghiCu(b).catch(() => {});
+  });
+}
+const xoaNhap = (id: string) => void xepGhi(async () => { await khoXoa(`nhap:${await maTab}:${id}`); lucNhap.delete(id); lucCu.delete(id); }).catch(() => {});
+const ghiVaBao = () => { hen = 0; ghiNhap().catch(() => bao('Không lưu được bản nháp trong trình duyệt. Nhớ bấm Lưu thường xuyên.')); };
+/** Ngừng tay 0,4 giây thì lưu; đang làm liên tục thì cứ 3 giây cũng lưu một lần. */
 function luuNhap() {
-  clearTimeout(hen);
-  hen = window.setTimeout(() => {
-    ghiNhap().catch(() => bao('Không lưu được bản nháp trong trình duyệt. Nhớ bấm Lưu thường xuyên.'));
-  }, 400);
+  const nay = Date.now();
+  if (hen) clearTimeout(hen); else dauHen = nay;
+  hen = window.setTimeout(ghiVaBao, Math.max(0, Math.min(400, dauHen + 3000 - nay)));
+}
+/** Lưu nháp ngay, không chờ: lúc đổi tab, ẩn cửa sổ hoặc đóng trình duyệt. */
+export function ghiNgay() { if (hen) { clearTimeout(hen); ghiVaBao(); } }
+
+// Các bản tự lưu cũ hơn: giữ 7 ngày, mỗi bản vẽ tối đa 6 mốc, cả máy tối đa 60.
+const GIU_NGAY = 7 * 86_400_000;
+async function ghiCu(b: Ban, bo = false) {
+  const luc = Date.now();
+  lucCu.set(b.id, luc);
+  await khoGhiChac(`cu:${luc}:${b.id}`, { ...thanhNhap(b, luc), ...(bo ? { bo } : {}) } satisfies Nhap);
+  await donCu();
+}
+const khoaCu = async () => ((await khoKhoa()) as string[]).flatMap((k) => { const m = /^cu:(\d+):(.+)$/.exec(k); return m ? [{ k, luc: +m[1], id: m[2] }] : []; }).sort((a, b) => b.luc - a.luc);
+export async function donCu() {
+  const dem = new Map<string, number>();
+  let tong = 0;
+  for (const { k, luc, id } of await khoaCu()) {
+    const n = (dem.get(id) ?? 0) + 1;
+    dem.set(id, n);
+    if (Date.now() - luc > GIU_NGAY || n > 6 || ++tong > 60) await khoXoa(k);
+  }
+}
+export interface BanCu { k: string; luc: number; ten: string; bo: boolean }
+export async function dsCu(): Promise<BanCu[]> {
+  const ra: BanCu[] = [];
+  for (const { k, luc } of await khoaCu()) { const n = await khoDoc<Nhap>(k); if (n) ra.push({ k, luc, ten: tenBan(n), bo: !!n.bo }); }
+  return ra;
+}
+/** Mở một bản tự lưu cũ. Bản lỡ bỏ thì nối lại với file hoặc đơn cũ; mốc cũ của bản khác thì mở thành bản rời để không lưu đè. */
+export async function moCu(k: string): Promise<boolean> {
+  const n = await khoDoc<Nhap>(k);
+  if (!n) { bao('Bản này không còn trong máy.'); return false; }
+  const hinh = docSvg(n.svg), noi = !!n.bo && !(await timTab((b) => (n.don ? cungDon(b.don, n.don) : n.demo ? b.demo?.id === n.demo.id : cungTep(b.tep, n.tep))));
+  const gio = new Date(n.luc!).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  return moBan({ hinh, giong: docGiong(n.svg), daLuu: false, ...(noi ? { ten: n.ten, tep: n.tep, goc: n.goc, demo: n.demo, don: n.don } : { ten: `${n.ten} (bản ${gio})`, goc: null }) });
 }
 
 function dat(ds: Hinh[]) {
@@ -280,40 +422,56 @@ export function sotLai(ds: Hinh[]): Hinh[] {
 export const chuCanXem = () => bv.hinh.filter((h) => h.xem && !h.an);
 
 // ---- Mở, lưu
-function thay(hinh: Hinh[], ten: string, tep: FileSystemFileHandle | undefined, goc: string | null, giong: Giong, daLuu: boolean) {
-  Object.assign(bv, { demo: undefined, don: undefined, giong, ten, tep, goc, luc: '', chon: new Set() });
+interface DeMo { hinh: Hinh[]; ten: string; giong: Giong; goc: string | null; daLuu: boolean; tep?: FileSystemFileHandle; demo?: MauGoc; don?: CuaDon }
+function thay(m: DeMo) {
+  Object.assign(bv, { demo: m.demo, don: m.don, giong: m.giong, ten: m.ten, tep: m.tep, goc: m.goc, luc: '', chon: new Set() });
   ngatGop();
-  truoc = []; sau = []; doDang = null; moc = daLuu ? { hinh, giong } : null;
-  dat(hinh);
+  truoc = []; sau = []; doDang = null; moc = m.daLuu ? { hinh: m.hinh, giong: m.giong } : null;
+  lucCu.delete(dangO);
+  dat(m.hinh);
+}
+/** Mở vào tab mới; bản đang mở còn trống thì dùng luôn tab đó. */
+function moTab(m: DeMo): boolean {
+  if (!laTrong(lay())) { if (!themTab()) return false; } else noiMan.roi();
+  thay(m);
+  return true;
+}
+const cungDon = (a: CuaDon | undefined, b: CuaDon) => a?.ma === b.ma && a.phan === b.phan;
+const cungTep = async (a?: FileSystemFileHandle, b?: FileSystemFileHandle) => !!a && !!b && !!a.isSameEntry && a.isSameEntry(b).catch(() => false);
+async function timTab(khop: (b: Ban) => boolean | Promise<boolean>): Promise<Ban | undefined> { for (const id of thuTu) { const b = cua1(id); if (b && (await khop(b))) return b; } }
+/** `san` là tab đang mở đúng file hoặc đơn này; `cuHon` là nội dung trong tab đó đã cũ hơn bản vừa đọc. */
+async function moBan(m: DeMo, san?: Ban, cuHon = false): Promise<boolean> {
+  await hetBan();
+  if (!san || !thuTu.includes(san.id)) return moTab(m);
+  const ve = () => { if (!chuyenTab(san.id)) return false; bao(`"${tenBan(san)}" đang mở sẵn ở tab này.`); return true; };
+  if (!cuHon) return ve();
+  if (!cua1(san.id)!.sua) { if (!chuyenTab(san.id)) return false; noiMan.roi(); thay(m); return true; }
+  const c = await hoi('Bản này đang mở dở', `"${tenBan(san)}" đang mở ở tab khác và có thay đổi chưa lưu, còn bản vừa mở thì mới hơn.`, ['Về tab đang vẽ dở', 'Mở bản mới hơn ở tab riêng', 'Hủy']);
+  return c === 0 ? ve() : c === 1 && moTab(m);
 }
 /** Hỏi trước khi bỏ bản đang vẽ dở. */
-export async function duocBo(): Promise<boolean> {
+async function duocBo(): Promise<boolean> {
   if (!daSua()) return true;
-  const c = await hoi('Lưu bản đang vẽ?', `"${bv.ten}" có thay đổi chưa lưu.`, ['Lưu', 'Không lưu', 'Ở lại']);
+  const c = await hoi('Lưu bản đang vẽ?', `"${bv.ten}" có thay đổi chưa lưu. Đăng xuất thì bản nháp trong máy này cũng bị xóa.`, ['Lưu', 'Không lưu', 'Ở lại']);
   return c === 0 ? luu() : c === 1;
 }
-export async function taoMoi() { if (!(await duocBo())) return false; thay([], 'Chưa đặt tên', undefined, null, { d: [], n: [] }, true); return true; }
-export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle) {
-  const hinh = docSvg(chu); // đọc được rồi mới hỏi bỏ bản cũ
-  if (!(await duocBo())) return false;
-  thay(hinh, ten.replace(/\.svg$/i, ''), tep, chu, docGiong(chu), true);
+/** Trước khi đăng xuất: hỏi lần lượt từng tab chưa lưu. */
+export async function duocThoat(): Promise<boolean> {
+  for (const t of dsTab()) if (t.sua && (!chuyenTab(t.id) || !(await duocBo()))) return false;
   return true;
+}
+export async function taoMoi() { await hetBan(); return laTrong(lay()) || themTab(); }
+export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle) {
+  const hinh = docSvg(chu), san = tep && (await timTab((b) => cungTep(b.tep, tep)));
+  return moBan({ hinh, ten: ten.replace(/\.svg$/i, ''), tep, goc: chu, giong: docGiong(chu), daLuu: true }, san, !!san && san.goc !== chu);
 }
 /** Hình nhập từ file ngoài là bản vẽ mới: không giữ liên kết để không ghi đè file gốc. */
-export async function moNhapNgoai(ten: string, hinh: Hinh[]) {
-  if (!(await duocBo())) return false;
-  thay(hinh, ten, undefined, null, { d: [], n: [] }, false);
-  return true;
-}
+export const moNhapNgoai = (ten: string, hinh: Hinh[]) => moBan({ hinh, ten, goc: null, giong: { d: [], n: [] }, daLuu: false });
 
 /** Mở một mẫu demo: mặc định là bản sao, `goc` là sửa chính mẫu đó. */
 export async function moDemo(ten: string, chu: string, goc?: MauGoc) {
-  const hinh = docSvg(chu);
-  if (!(await duocBo())) return false;
-  thay(hinh, ten, undefined, null, docGiong(chu), true);
-  bv.demo = goc;
-  lam();
-  return true;
+  const san = goc && (await timTab((b) => b.demo?.id === goc.id));
+  return moBan({ hinh: docSvg(chu), ten, goc: null, giong: docGiong(chu), daLuu: true, demo: goc }, san, !!san && san.demo!.luc < goc!.luc);
 }
 /** Vừa lưu vào thư viện: không nhắc lưu nữa, trừ khi đang sửa một file trên máy. */
 export function daLuuDemo(goc: MauGoc, hinh: Hinh[], giong: Giong) {
@@ -325,12 +483,15 @@ export function daLuuDemo(goc: MauGoc, hinh: Hinh[], giong: Giong) {
 
 /** Mở bản vẽ của một đơn. */
 export async function moCuaDon(ten: string, chu: string, don: CuaDon, daLuu = true) {
-  const hinh = docSvg(chu);
-  if (!(await duocBo())) return false;
-  thay(hinh, ten, undefined, null, docGiong(chu), daLuu);
-  bv.don = don;
-  lam();
-  return true;
+  const san = await timTab((b) => cungDon(b.don, don));
+  return moBan({ hinh: docSvg(chu), ten, goc: null, giong: docGiong(chu), daLuu, don }, san, !!san && san.don!.luc < don.luc);
+}
+/** Đơn vừa đổi trên máy chủ: ghi mốc mới vào đúng bản vẽ đã gọi, kể cả khi đã sang tab khác. */
+export function datLucDon(id: string, luc: number) {
+  const b = id === dangO ? bv : cat.get(id);
+  if (!b?.don) return;
+  b.don = { ...b.don, luc };
+  void ghiNhap(cua1(id)).catch(() => {});
 }
 /** Vừa lưu vào đơn: không nhắc lưu nữa. */
 export function daLuuDon(don: CuaDon, ten: string, hinh: Hinh[], giong: Giong) {
@@ -341,7 +502,8 @@ export function daLuuDon(don: CuaDon, ten: string, hinh: Hinh[], giong: Giong) {
   lam();
 }
 
-export async function luu(banMoi = false): Promise<boolean> {
+export const luu = (banMoi = false) => giuBan(() => luuBan(banMoi));
+async function luuBan(banMoi: boolean): Promise<boolean> {
   if (bv.don && !banMoi) {
     if (dangLuu) return false;
     dangLuu = true;
@@ -400,27 +562,40 @@ export async function luu(banMoi = false): Promise<boolean> {
   }
 }
 
-/** Hỏi mở lại các bản vẽ dở của tab này và của những tab đã đóng. */
-export async function moNhap() {
-  const cua = 'nhap:' + (await maTab);
-  const giu = new Set((await navigator.locks?.query().catch(() => undefined))?.held?.map((l) => l.name?.replace('ds-tab-', 'nhap:')));
-  const khoa = ((await khoKhoa().catch(() => [])) as string[]).filter((k) => k === cua || k === 'nhap' || (k.startsWith('nhap:') && !giu.has(k)));
-  const ds = (await Promise.all(khoa.map(async (k) => ({ k, n: await khoDoc<Nhap>(k).catch(() => undefined) })))).filter((x): x is { k: string; n: Nhap } => !!x.n);
-  ds.sort((a, b) => Number(b.k === cua) - Number(a.k === cua) || (b.n.luc ?? 0) - (a.n.luc ?? 0));
-  for (const [i, { k, n }] of ds.entries()) {
-    try {
-      const hinh = docSvg(n.svg), con = ds.length - i - 1;
-      if ((await hoi('Mở lại bản đang vẽ dở?', `"${n.ten}" chưa kịp lưu ở lần trước.${con ? ` Còn ${con} bản dở khác: mở thêm tab mới để lấy lại.` : ''}`, ['Mở lại', 'Bỏ bản này'])) !== 1) {
-        thay(hinh, n.ten, n.tep, n.goc, docGiong(n.svg), false);
-        bv.demo = n.demo;
-        bv.don = n.don;
-        if (k !== cua) { await ghiNhap(); await khoXoa(k); }
-        lam();
-        return;
-      }
-    } catch { /* bản nháp hỏng: bỏ */ }
-    await khoXoa(k).catch(() => {});
+/** Mở lại các bản vẽ dở của cửa sổ này và của những cửa sổ đã đóng. Trả về số bản chưa lưu đã mở lại. */
+export async function moNhap(): Promise<number> {
+  const cuaToi = await maTab, giu = new Set((await navigator.locks?.query().catch(() => undefined))?.held?.map((l) => l.name));
+  let nho: { ds?: string[]; dang?: string } = {};
+  try { nho = JSON.parse(sessionStorage.getItem('ds-tabs') ?? '{}') ?? {}; } catch { /* coi như chưa nhớ */ }
+  const ds: { k: string; id: string; cho: number; toi: boolean; n: Nhap }[] = [];
+  const cu: string[] = [], choCua = async (tab: string, id: string) => { const i = ((tab && (await khoDoc<string[]>(`nhapthu:${tab}`).catch(() => undefined))) || []).indexOf(id); return i < 0 ? 1e9 : i; };
+  for (const k of (await khoKhoa().catch(() => [])) as string[]) {
+    const [dau, tab, id] = String(k).split(':'), toi = tab === cuaToi;
+    if (dau === 'nhapthu' && !toi && !giu.has('ds-tab-' + tab)) { cu.push(k); continue; }
+    if (dau !== 'nhap' || (!toi && tab && giu.has('ds-tab-' + tab))) continue;
+    const n = await khoDoc<Nhap>(k).catch(() => undefined);
+    if (!n) continue;
+    if (n.daLuu && !toi) await khoXoa(k).catch(() => {}); else ds.push({ k, id: (toi && id) || crypto.randomUUID(), cho: await choCua(tab, id), toi, n });
   }
+  for (const k of cu) await khoXoa(k).catch(() => {});
+  ds.sort((a, b) => Number(b.toi) - Number(a.toi) || a.cho - b.cho || (b.n.luc ?? 0) - (a.n.luc ?? 0));
+  const mo: Ban[] = [];
+  for (const { k, id, toi, n } of ds) {
+    try {
+      const hinh = docSvg(n.svg), giong = docGiong(n.svg), sua = !n.daLuu;
+      const b: Ban = { ...TRONG(n.ten), id, hinh, giong, tep: n.tep, goc: n.goc, demo: n.demo, don: n.don, moc: sua ? null : { hinh, giong }, sua };
+      // Quá nhiều bản dở thì bản cũ chuyển sang "Bản tự lưu", không bỏ.
+      if (mo.length >= TOI_DA_TAB) { await khoGhiChac(`cu:${n.luc ?? Date.now()}:${id}`, { ...n, luc: n.luc ?? Date.now(), bo: true } satisfies Nhap); await khoXoa(k); continue; }
+      mo.push(b);
+      if (!toi || k !== `nhap:${cuaToi}:${id}`) { await ghiNhap(b); await khoXoa(k); } else if (sua && n.luc) lucNhap.set(id, n.luc);
+    } catch { /* bản nháp không đọc được: để nguyên trong máy, không xóa */ }
+  }
+  if (!mo.length || !laTrong(lay())) return 0;
+  thuTu = mo.map((b) => b.id);
+  mo.forEach((b) => cat.set(b.id, b));
+  nap(cat.get(nho.dang ?? '') ?? mo[0]);
+  lam();
+  return mo.filter((b) => b.sua).length;
 }
 
 export const tenXuat = () => khongDau(bv.ten).replace(/[\\/:*?"<>|]/g, '-') || 'file-cat';

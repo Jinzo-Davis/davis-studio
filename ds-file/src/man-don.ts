@@ -4,7 +4,7 @@ import { docGiong, docSvg, ghiSvg } from '../../loi/svg';
 import { timMauDa } from '../../loi/mau-da';
 import { apSua, KHOA_THEM } from '../../loi/sua-khach';
 import { dung } from './cong-cu/chu';
-import { bv, daLuuDon, daSua, luu, moCuaDon, noiDon } from './ban-ve';
+import { bv, daLuuDon, daSua, datLucDon, giuBan, luu, maBan, moCuaDon, noiDon } from './ban-ve';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuDemo } from './man-anh';
@@ -18,7 +18,7 @@ const gon = (s: string) => khongDau(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 export const chuanMa = (s: string) => khongDau(s).toUpperCase().replace(/[^A-Z0-9-]+/g, '').replace(/^-+/, '');
 export const chuanSdt = (s: string) => s.replace(/^\s*(\+|00)84/, '0').replace(/[^0-9]/g, '');
 const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Khu đơn demo chưa mở: chưa dán quy tắc mới vào Firebase (xem docs/DS-FILE-FIREBASE.md).' : s);
-const tenBan = (d: { ma: string; khach: string }, phan: mc.PhanDon) => `${d.ma} ${d.khach}`.trim() + (phan === 'cat' ? ' - file cat' : '');
+const tenDon = (d: { ma: string; khach: string }, phan: mc.PhanDon) => `${d.ma} ${d.khach}`.trim() + (phan === 'cat' ? ' - file cat' : '');
 const ngay = (l: number) => { const d = new Date(l), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }); };
 const anhCua = async (ds: Hinh[]) => new Uint8Array(await (await anhNho(ds, kieuDemo())).arrayBuffer());
 /** Bản demo kèm phần khách đã chỉnh trên Studio (nếu có). */
@@ -56,7 +56,8 @@ async function hoiTin(tieuDe: string, nut: string, cu: Partial<mc.TinDon> & { ma
   }
 }
 /** Tạo đơn mới từ bản đang vẽ. */
-export async function taoDon(): Promise<boolean> {
+export const taoDon = () => giuBan(taoDon1);
+async function taoDon1(): Promise<boolean> {
   const { hinh, giong } = bv;
   if (!coHinh(hinh)) { bao('Vẽ hoặc mở mẫu demo trước, rồi tạo đơn.'); return false; }
   return hoiTin('Tạo đơn demo', 'Tạo đơn', {}, true, async (ma, t) => {
@@ -64,7 +65,7 @@ export async function taoDon(): Promise<boolean> {
     if (co) return co === 'khac' ? `Mã đơn ${ma} đã có, người khác đang phụ trách.` : `Mã đơn ${ma} đã có trong khu chờ chốt. Đơn có nhiều món thì thêm đuôi, ví dụ ${ma}-2.`;
     await mc.taoDon(ma, t, await anhCua(hinh), ghiSvg(hinh, giong), toi!);
     const d = await mc.docDon(ma);
-    daLuuDon({ ma, phan: 'demo', luc: d && d !== 'khac' ? d.luc : 0 }, tenBan({ ma, khach: t.khach }, 'demo'), hinh, giong);
+    daLuuDon({ ma, phan: 'demo', luc: d && d !== 'khac' ? d.luc : 0 }, tenDon({ ma, khach: t.khach }, 'demo'), hinh, giong);
     bao(`Đã tạo đơn ${ma}. Từ giờ bấm Lưu là lưu vào đơn này.`);
   });
 }
@@ -102,21 +103,23 @@ async function sanGui(ma: string): Promise<boolean> {
 }
 /** Chọn da thật trong ảnh gửi khách thì đơn đang mở đổi màu theo. */
 export async function doiMauDon(mau: string) {
-  const d = bv.don;
+  const d = bv.don, ban = maBan();
   if (!d) return;
   const truoc = await mc.doiMauDa(d.ma, mau, toi!);
   // Đơn đã bị người khác hoặc khách sửa trước đó thì giữ mốc cũ, để lúc lưu vẫn còn lời nhắc.
   if (truoc !== d.luc) return;
   const s = await mc.docDon(d.ma);
-  if (s && s !== 'khac' && bv.don?.ma === d.ma) bv.don = { ...bv.don, luc: s.luc };
+  if (s && s !== 'khac') datLucDon(ban, s.luc);
 }
 /** Sau khi gửi ảnh cho khách hoặc xuất file cắt: đổi trạng thái đơn đang mở. */
-export async function danhDau(tt: mc.TrangThai): Promise<boolean> {
-  const d = bv.don;
+export const danhDau = (tt: mc.TrangThai) => giuBan(() => danhDau1(tt));
+async function danhDau1(tt: mc.TrangThai): Promise<boolean> {
+  const d = bv.don, ban = maBan();
   if (!d || (daSua() && !(await luu()))) return false;
-  try { if ((tt === 'dagui' || tt === 'thietke') && !(await sanGui(d.ma))) return false; await mc.datTrangThai(d.ma, tt, toi!); const s = await mc.docDon(d.ma); if (s && s !== 'khac') bv.don = { ...bv.don!, luc: s.luc }; bao(`Đơn ${d.ma}: ${TT[tt]}.`); return true; } catch (e) { bao((e as Error).message); return false; }
+  try { if ((tt === 'dagui' || tt === 'thietke') && !(await sanGui(d.ma))) return false; await mc.datTrangThai(d.ma, tt, toi!); const s = await mc.docDon(d.ma); if (s && s !== 'khac') datLucDon(ban, s.luc); bao(`Đơn ${d.ma}: ${TT[tt]}.`); return true; } catch (e) { bao((e as Error).message); return false; }
 }
-export async function sauXuat() {
+export const sauXuat = () => giuBan(sauXuat1);
+async function sauXuat1() {
   const d = bv.don;
   if (!d) return;
   if (d.phan === 'demo') return void hoi('Đây là bản demo', 'File vừa xuất lấy từ bản demo, không phải file cắt trải phẳng. Mở "File cắt" của đơn này để xuất cho xưởng.', ['Đã hiểu']);
@@ -201,7 +204,7 @@ export async function manDon(veLai: () => void) {
   async function mo(d: mc.Don, phan: mc.PhanDon) {
     const don = { ma: d.ma, phan, luc: d.luc };
     if (phan === 'demo' || d.coCat) {
-      if (await moCuaDon(tenBan(d, phan), phan === 'demo' ? (await docDemo(d)).chu : await mc.taiDon(d.ma, phan), don, phan === 'cat' || !d.web?.coSua)) { veLai(); if (phan === 'demo' && (d.tt === 'dachot' || d.tt === 'dacat')) bao('Khách đã chốt bản này. Muốn sửa thì chuyển đơn về "Khách cần sửa".'); else if (phan === 'demo' && d.web?.coSua) bao('Đang hiện bản khách đã chỉnh. Kiểm tra rồi bấm Lưu.'); }
+      if (await moCuaDon(tenDon(d, phan), phan === 'demo' ? (await docDemo(d)).chu : await mc.taiDon(d.ma, phan), don, phan === 'cat' || !d.web?.coSua)) { veLai(); if (phan === 'demo' && (d.tt === 'dachot' || d.tt === 'dacat')) bao('Khách đã chốt bản này. Muốn sửa thì chuyển đơn về "Khách cần sửa".'); else if (phan === 'demo' && d.web?.coSua) bao('Đang hiện bản khách đã chỉnh. Kiểm tra rồi bấm Lưu.'); }
       return;
     }
     const dangCo = coHinh(bv.hinh) && !bv.don;
@@ -209,12 +212,14 @@ export async function manDon(veLai: () => void) {
     if (c === 0) {
       const khac = (await docDemo(d)).hinh.filter((h) => !h.an && !laChi(h) && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu)).map((h) => ({ ...h, khoa: undefined, dien: undefined }));
       if (!khac.length) return loi('Bản demo chưa có phần khắc nào (chữ, hoặc hình màu xanh lá).');
-      if (await moCuaDon(tenBan(d, 'cat'), ghiSvg(khac, docGiong('<svg/>')), don, false)) { veLai(); bao(`Có ${khac.length} hình khắc từ demo. Mở file mẫu ở tab mới, chép miếng cắt rồi dán vào đây.`); }
+      if (await moCuaDon(tenDon(d, 'cat'), ghiSvg(khac, docGiong('<svg/>')), don, false)) { veLai(); bao(`Có ${khac.length} hình khắc từ demo. Mở file mẫu (nằm ở tab khác), chép miếng cắt rồi dán vào đây.`); }
     } else if (dangCo && c === 1) {
-      const { hinh, giong } = bv;
-      await mc.ghiBanVe(d.ma, 'cat', ghiSvg(hinh, giong), null, toi!);
-      const s = await mc.docDon(d.ma);
-      daLuuDon({ ...don, luc: s && s !== 'khac' ? s.luc : 0 }, tenBan(d, 'cat'), hinh, giong);
+      await giuBan(async () => {
+        const { hinh, giong } = bv;
+        await mc.ghiBanVe(d.ma, 'cat', ghiSvg(hinh, giong), null, toi!);
+        const s = await mc.docDon(d.ma);
+        daLuuDon({ ...don, luc: s && s !== 'khac' ? s.luc : 0 }, tenDon(d, 'cat'), hinh, giong);
+      });
       veLai();
       bao(`Đã lưu bản đang vẽ làm file cắt của đơn ${d.ma}.`);
     }

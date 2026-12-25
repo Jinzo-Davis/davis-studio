@@ -1,18 +1,29 @@
 import { docSvg } from '../../loi/svg';
-import { $, anhXem, bao, hoi, thoat } from './chung';
+import { dsCu, moCu } from './ban-ve';
+import { $, anhXem, bao, hoi, hoiForm, thoat } from './chung';
 import { daHuy, docTep, khoDoc, khoGhi, laCdr, xinQuyen, type TepMo } from './tep';
 
 interface Noi { veLai(): void; moTep(f?: TepMo): Promise<void>; moi(): Promise<void> }
 interface The { ten: string; chu: string; tep: FileSystemFileHandle; luc: number }
 const TOI_DA = 200;
 
+/** Danh sách bản tự lưu trong máy này: bản lỡ bấm "Không lưu" và các mốc cũ hơn. */
+async function hoiCu(): Promise<boolean> {
+  const ds = await dsCu(), luc = (l: number) => new Date(l).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  const cho = hoiForm('Bản tự lưu trong máy này', ds.length ? `<ul class="ds cu">${ds.map((b, i) => `<li><button data-cu="${i + 1}"><span>${thoat(b.ten)}</span><em>${b.bo ? 'Đã đóng, không lưu' : 'Mốc tự lưu'}, ${luc(b.luc)}</em></button></li>`).join('')}</ul><p class="mo nho">Bấm một bản để mở ra tab riêng. App giữ các bản này trong 7 ngày.</p>` : '<p>Chưa có bản nào. App tự giữ một mốc mỗi 5 phút lúc đang vẽ, và giữ bản đóng mà không lưu.</p>', ['Đóng']);
+  document.querySelectorAll<HTMLElement>('#hoi [data-cu]').forEach((b) => { b.onclick = () => $<HTMLDialogElement>('#hoi').close(b.dataset.cu); });
+  const c = await cho;
+  return c > 0 && moCu(ds[c - 1].k);
+}
+
 export async function manMo(noi: Noi) {
   let goc: FileSystemDirectoryHandle | undefined, con: FileSystemDirectoryHandle[] = [], dang: FileSystemDirectoryHandle | undefined;
   let the: The[] = [], loi = 0, thua = 0, dangDoc = false, can = false, luot = 0;
 
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Mở file</span></div><button id="ve">Quay lại bản vẽ</button><button id="doikho">Đổi kho .cdr</button><button id="chon1">Chọn một file</button><button id="moi" class="chinh">Tạo file mới</button></header>
+  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Mở file</span></div><button id="ve">Quay lại bản vẽ</button><button id="cu">Bản tự lưu</button><button id="doikho">Đổi kho .cdr</button><button id="chon1">Chọn một file</button><button id="moi" class="chinh">Tạo file mới</button></header>
 <div class="than"><nav class="muc" aria-label="Thư mục trên NAS"></nav><main class="mo-file"><div class="hang"><h1 id="td">Mở file</h1><input type="search" id="tim" placeholder="Tìm theo tên file" aria-label="Tìm theo tên file"></div><div id="nd"></div></main></div>`;
   $('#ve').onclick = noi.veLai;
+  $('#cu').onclick = async () => { try { if (await hoiCu()) noi.veLai(); } catch (e) { await hoi('Không mở được bản này', (e as Error).message, ['Đóng']); } };
   $('#chon1').onclick = () => void noi.moTep();
   $('#doikho').onclick = async () => (await import('./man-doi-kho')).manDoiKho({ veLai: noi.veLai, moTep: noi.moTep });
   $('#moi').onclick = () => void noi.moi();

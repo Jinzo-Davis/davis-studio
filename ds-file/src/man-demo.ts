@@ -1,7 +1,7 @@
 // Thư viện demo: mẫu lưu sẵn theo mã sản phẩm, dùng chung cho cả xưởng.
 import { khongDau } from '../../loi/hinh-hoc';
 import { ghiSvg } from '../../loi/svg';
-import { bv, daLuuDemo, moDemo } from './ban-ve';
+import { bv, daLuuDemo, giuBan, moDemo } from './ban-ve';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuGoc, thanhAnh } from './man-anh';
@@ -69,7 +69,8 @@ export async function manDemo(veLai: () => void) {
   }
 }
 
-export async function luuDemo() {
+export const luuDemo = () => giuBan(luuDemo1);
+async function luuDemo1() {
   const { hinh, giong } = bv, cu = bv.demo;
   if (!hinh.some((h) => !h.an)) return bao('Bản vẽ chưa có hình nào.');
   let ma = cu?.ma ?? '', ten = cu?.ten ?? '', nhac = '';

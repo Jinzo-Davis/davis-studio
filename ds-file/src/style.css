@@ -298,3 +298,23 @@ a.nut { text-decoration: none; color: inherit; display: inline-flex; align-items
 .lop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .lop .nut { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; font-size: 12px; line-height: 1.2; }
 .lop .nut svg { width: 22px; height: 22px; stroke-width: 1.5; }
+
+.tabs { flex: none; display: flex; align-items: flex-end; gap: 4px; height: 40px; padding: 4px 16px 0; background: #33383c; }
+.day-tab { flex: 0 1 auto; display: flex; gap: 4px; min-width: 0; height: 36px; overflow-x: auto; scrollbar-width: none; }
+.tab1 { flex: 0 1 auto; width: 210px; min-width: 110px; display: flex; border-radius: 8px 8px 0 0; background: #474d52; color: #e4e7e9; }
+.tab1:hover { background: #565d63; }
+.tab1 button { border: 0; background: none; font-size: 14px; }
+.tab1 .chon-tab { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 2px 0 12px; text-align: left; }
+.tab1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab1 i { flex: none; display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dong); }
+.tab1.sua i { display: block; }
+.tab1 .dong-tab { flex: none; width: 30px; font-size: 18px; line-height: 1; border-radius: 8px; }
+.tab1 .dong-tab:hover { background: rgb(128 128 128 / .35); }
+.tab1:has([aria-selected=true]) { background: #fff; color: var(--muc); font-weight: 600; }
+.tabs :focus-visible { outline-offset: -3px; }
+.tabs #tab { flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: #fff; font-size: 22px; line-height: 1; }
+.tabs #tab:hover { background: #474d52; }
+.tabs #cuaso { flex: none; margin-left: auto; align-self: center; color: #d5d8db; font-size: 13px; }
+.ds.cu { max-height: 50vh; overflow: auto; }
+.ds.cu button { display: flex; justify-content: space-between; gap: 16px; width: 100%; }
+.ds.cu em { flex: none; font-style: normal; color: var(--mo); font-size: 13px; }

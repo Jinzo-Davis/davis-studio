@@ -25,7 +25,7 @@ export function moBang(loai: 'song' | 'lo') {
   lam();
   $<HTMLInputElement>('.cot [data-b]')?.focus();
 }
-const dongBang = () => { bang = null; tam.xem = null; lamMoiCot(); };
+export const dongBang = () => { bang = null; tam.xem = null; lamMoiCot(); };
 
 function tinhBang(): { h: Hinh; dang: Hinh['dang'] }[] | null {
   if (!bang) return null;

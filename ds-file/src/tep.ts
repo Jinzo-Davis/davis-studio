@@ -97,13 +97,13 @@ export async function luuAnh(ten: string, anh: Blob): Promise<void> {
 }
 
 // ---- Kho nhỏ trong trình duyệt: bản nháp và thư mục NAS đã chọn
-function kho<T>(mode: IDBTransactionMode, viec: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function kho<T>(mode: IDBTransactionMode, viec: (s: IDBObjectStore) => IDBRequest<T>, ben?: IDBTransactionOptions): Promise<T> {
   return new Promise((xong, loi) => {
     const mo = indexedDB.open('ds-file', 1);
     mo.onupgradeneeded = () => mo.result.createObjectStore('kho');
     mo.onerror = () => loi(mo.error);
     mo.onsuccess = () => {
-      const t = mo.result.transaction('kho', mode);
+      const t = mo.result.transaction('kho', mode, ben);
       const r = viec(t.objectStore('kho'));
       t.oncomplete = () => { mo.result.close(); xong(r.result); };
       t.onabort = () => { mo.result.close(); loi(t.error); };
@@ -112,5 +112,7 @@ function kho<T>(mode: IDBTransactionMode, viec: (s: IDBObjectStore) => IDBReques
 }
 export const khoDoc = <T>(k: string) => kho<T | undefined>('readonly', (s) => s.get(k));
 export const khoGhi = (k: string, v: unknown) => kho('readwrite', (s) => s.put(v, k));
+/** Ghi và chờ xuống hẳn ổ cứng, để sập nguồn ngay sau đó vẫn còn. */
+export const khoGhiChac = (k: string, v: unknown) => kho('readwrite', (s) => s.put(v, k), { durability: 'strict' });
 export const khoKhoa = () => kho('readonly', (s) => s.getAllKeys());
 export const khoXoa = (k: string) => kho('readwrite', (s) => s.delete(k));

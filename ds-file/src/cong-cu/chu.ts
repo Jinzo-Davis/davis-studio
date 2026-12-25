@@ -1,7 +1,7 @@
 // Công cụ Chữ và phần chữ ở cột bên phải.
 import { doiCho, khungDuong, thanhDuong, type DangChu, type Hinh, type MaTran, type XepChu } from '../../../loi/hinh-hoc';
 import { vienDaDoi } from '../../../loi/song-song';
-import { bv, dangChon, lam, ngatGop, sua, suaDuoc, them } from '../ban-ve';
+import { bv, giuBan, dangChon, lam, ngatGop, sua, suaDuoc, them } from '../ban-ve';
 import { bao, soVn, thoat } from '../chung';
 import { fontDaCo, kieuGan, layFont, moiFont, THAY_ARIAL, timFont, timTheoTen } from '../kho-font';
 import { batDiem, congCu, trung, ve, veKhung } from '../khung-ve';
@@ -44,7 +44,9 @@ export async function suaChu(f: (d: DangChu) => DangChu, gop = '', giuTam = fals
     if (dangCho || choTai) {
       const truoc = hang;
       dangCho++;
-      hang = new Promise((r) => { xong = r; });
+      const h2 = new Promise<void>((r) => { xong = r; });
+      hang = h2;
+      void giuBan(() => h2);
       await truoc;
     }
     if (!tinh || can.some((c) => !fontDaCo(c.id))) {
@@ -67,7 +69,8 @@ export async function suaChu(f: (d: DangChu) => DangChu, gop = '', giuTam = fals
   } catch (e) { bao((e as Error).message); lam(); } finally { if (xong) { dangCho--; xong(); } }
 }
 /** Kho vừa có thêm font: dựng lại mọi chữ đang giữ chỗ bằng font đó. */
-async function dungLaiChu() {
+const dungLaiChu = () => giuBan(dungLai1);
+async function dungLai1() {
   try {
     const { dungLai } = await import('../../../loi/nhap-cdr'), { dungChu } = await import('../../../loi/chu'), moi = new Map<string, DangChu>(), can = dangChon()[0];
     if (!can || !laChu(can)) return;
@@ -91,7 +94,7 @@ congCu.chu = {
     const o = batDiem(p);
     dangTao = true;
     try {
-      const d = await dung({ loai: 'chu', nd: NHAC, ...kieuCu(), xep: { kieu: 'thang' }, mt: [1, 0, 0, 1, o.x, o.y], duong: [] });
+      const d = await giuBan(() => dung({ loai: 'chu', nd: NHAC, ...kieuCu(), xep: { kieu: 'thang' }, mt: [1, 0, 0, 1, o.x, o.y], duong: [] }));
       ve.congCu = 'chon';
       them('Chữ', d, 'xanh');
       void moGo([...bv.chon][0]);

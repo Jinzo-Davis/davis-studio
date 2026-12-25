@@ -3,7 +3,7 @@ import { khongCat, laCho } from '../../loi/anh-demo';
 import { doanMau, thanhHinh } from '../../loi/nhap';
 import { doiCho, khungCua, khungDang, thanhDuong, type DangChu, type Hinh } from '../../loi/hinh-hoc';
 import { docSvg, FileNgoai } from '../../loi/svg';
-import { bv, ngatGop, sua, suaDuoc } from './ban-ve';
+import { bv, giuBan, ngatGop, sua, suaDuoc } from './ban-ve';
 import { bao, soVn, thoat } from './chung';
 import { suaChu } from './cong-cu/chu';
 import { chonMo, daHuy, type TepMo } from './tep';
@@ -57,7 +57,8 @@ function docHinh({ ten, chu, byte }: TepMo): Promise<Hinh[]> | Hinh[] {
     return thanhHinh(kq, 1, (m) => doanMau(m) ?? 'xanh');
   })();
 }
-async function dienHinh(nhan: string) {
+const dienHinh = (nhan: string) => giuBan(() => dienHinh1(nhan));
+async function dienHinh1(nhan: string) {
   try {
     const f = await chonMo();
     if (!f) return;
