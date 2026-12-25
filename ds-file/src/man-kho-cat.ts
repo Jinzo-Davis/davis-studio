@@ -1,4 +1,5 @@
 // Kho file cắt của ba nơi: người thiết kế gửi vào, thợ lấy ra cắt. Thợ chỉ thấy màn này.
+import { dauKhu, dauMan } from './dau';
 import { khongDau, type Hinh } from '../../loi/hinh-hoc';
 import { bv, daSua, datLucDon, giuBan, luu, maBan } from './ban-ve';
 import { $, anhXem, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
@@ -135,8 +136,8 @@ const LOC: Record<Loc, string> = { cho: 'Chờ cắt', dangcat: 'Đang cắt', d
 let hen = 0;
 /** `veLai` trống là tài khoản thợ: không có bản vẽ để quay lại. */
 export async function manKhoCat(veLai?: () => void) {
-  const kho = toi!.kho;
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Kho file cắt</span></div>${veLai ? '<button id="ve">Quay lại bản vẽ</button>' : ''}${khoGui().length ? '<button id="kgui" class="chinh">Gửi file có sẵn</button>' : ''}${veLai ? '' : menuToi()}</header>
+  const kho = toi!.kho, nutGui = khoGui().length ? '<button id="kgui" class="chinh">Gửi file có sẵn</button>' : '';
+  $('#app').innerHTML = `${veLai ? dauKhu('kho', nutGui) : dauMan('Kho cắt', nutGui + menuToi(), '')}
 <div class="than"><main class="mo-file don"><div class="hang"><h1 id="ktd">Kho cắt</h1><input type="search" id="tim" placeholder="Tìm mã đơn, màu da" aria-label="Tìm file cắt"></div>
 ${kho.length > 1 ? `<div class="loc-tt" id="kkho" role="group" aria-label="Chọn kho">${kho.map((k) => `<button class="nut" data-kho="${k}">${mc.KHO[k]}</button>`).join('')}</div>` : ''}
 <div class="loc-tt" id="kloc" role="group" aria-label="Lọc theo việc"></div><div class="hang loc2" id="othang" hidden><label class="ngang">Tháng <input type="month" id="thang" value="${thangNay()}"></label></div>

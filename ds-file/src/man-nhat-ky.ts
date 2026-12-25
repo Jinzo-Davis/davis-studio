@@ -1,4 +1,5 @@
 // Nhật ký Kho thiết kế, chỉ chủ xưởng xem: ai mở, sửa, xuất, chuyển, xóa file nào.
+import { dauMan } from './dau';
 import { $, thoat } from './chung';
 import * as kho from './may-chu-kho';
 
@@ -9,7 +10,7 @@ const gio = (l: number) => new Date(l).toLocaleString('vi-VN', { hour: '2-digit'
 
 export async function manNhatKy(quayLai: () => void) {
   const nay = ngayMay(new Date());
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Nhật ký kho</span></div><button id="ve">Về Kho thiết kế</button></header>
+  $('#app').innerHTML = `${dauMan('Nhật ký kho', '', 'Kho thiết kế')}
 <div class="than"><main class="mo-file nhat-ky"><div class="hang"><h1>Nhật ký kho</h1><div class="loc-nk"><label>Từ ngày <input type="date" id="tu" value="${nay}" max="${nay}"></label><label>Đến ngày <input type="date" id="den" value="${nay}" max="${nay}"></label><label>Người <select id="ng"><option value="">Tất cả</option></select></label><label>Việc <select id="vc"><option value="">Tất cả</option>${Object.entries(kho.VIEC).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label></div></div><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
   $('#ve').onclick = quayLai;
   const nd = $('#nd'), tu = $<HTMLInputElement>('#tu'), den = $<HTMLInputElement>('#den'), ng = $<HTMLSelectElement>('#ng'), vc = $<HTMLSelectElement>('#vc');

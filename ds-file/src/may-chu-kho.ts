@@ -7,7 +7,7 @@ export const GOC = { mau: 'Mẫu gốc', don: 'Đơn cũ' } as const;
 export interface ThuMuc { id: string; ten: string; cha: string; xoa: boolean; luc: number }
 export interface Tk {
   id: string; ten: string; tm: string; ban: string; /** Việc cần xem lại sau khi đổi từ file khác; trống là không có. */ xem: string;
-  nguon: string; tenSua: string; suaLuc: number; xoa: '' | 'rac' | 'han'; tenXoa: string; xoaLuc: number; luc: number;
+  nguon: string; /** Mã người lưu gần nhất. */ sua: string; tenSua: string; suaLuc: number; xoa: '' | 'rac' | 'han'; tenXoa: string; xoaLuc: number; luc: number;
   /** Bản trước lần sửa gần nhất, bản cũ duy nhất được giữ. */ truoc?: string;
 }
 export type Viec = 'mo' | 'tao' | 'sua' | 'xuat' | 'chuyen' | 'xem' | 'xoa' | 'khoiphuc' | 'xoahan' | 'thumuc';
@@ -16,7 +16,7 @@ export const VIEC: Record<Viec, string> = { mo: 'Mở', tao: 'Đưa vào kho', s
 const cTk = collection(db, 'dsTk'), cTm = collection(db, 'dsThuMuc'), cNk = collection(db, 'dsNhatKy');
 const l = (v: unknown) => (v as Timestamp | undefined)?.toMillis() ?? 0, s = (v: unknown) => String(v ?? '');
 type Tl = QueryDocumentSnapshot;
-const thanhTk = (d: Tl): Tk => ({ id: d.id, ten: s(d.get('ten')), tm: s(d.get('tm')), ban: s(d.get('ban')), xem: s(d.get('xem')), nguon: s(d.get('nguon')), tenSua: s(d.get('tenSua')), suaLuc: l(d.get('suaLuc')), xoa: d.get('xoa') as Tk['xoa'], tenXoa: s(d.get('tenXoa')), xoaLuc: l(d.get('xoaLuc')), luc: l(d.get('luc')), truoc: s(d.get('truoc')) });
+const thanhTk = (d: Tl): Tk => ({ id: d.id, ten: s(d.get('ten')), tm: s(d.get('tm')), ban: s(d.get('ban')), xem: s(d.get('xem')), nguon: s(d.get('nguon')), sua: s(d.get('sua')), tenSua: s(d.get('tenSua')), suaLuc: l(d.get('suaLuc')), xoa: d.get('xoa') as Tk['xoa'], tenXoa: s(d.get('tenXoa')), xoaLuc: l(d.get('xoaLuc')), luc: l(d.get('luc')), truoc: s(d.get('truoc')) });
 const thanhTm = (d: Tl): ThuMuc => ({ id: d.id, ten: s(d.get('ten')), cha: s(d.get('cha')), xoa: d.get('xoa') === true, luc: l(d.get('luc')) });
 
 /** Chỉ hỏi phần đổi từ mốc cũ, lùi 10 giây phòng hai máy ghi cùng lúc. Không có gì bị xóa hẳn khỏi danh sách nên không cần đếm lại. */

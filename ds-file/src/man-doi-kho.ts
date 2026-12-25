@@ -1,4 +1,5 @@
 // Đổi cả thư mục .cdr sang .svg. Không sửa file gốc, không ghi đè file đã có.
+import { dauMan } from './dau';
 import { ghiSvg } from '../../loi/svg';
 import { $, bao, thoat } from './chung';
 import { docHetCdr } from './doi-tep';
@@ -52,7 +53,7 @@ async function doiMot(n: Nguon, dich: FileSystemDirectoryHandle): Promise<Dong> 
 export function manDoiKho(noi: { veLai(): void; moTep(f: TepMo): Promise<void> }) {
   let nguon: FileSystemDirectoryHandle | undefined, dich: FileSystemDirectoryHandle | undefined, chay = false, dung = false, xong = 0, tong = 0, dang = '';
   let kq: Dong[] = [];
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Đổi kho .cdr</span></div><button id="ve">Quay lại bản vẽ</button></header>
+  $('#app').innerHTML = `${dauMan('Đổi kho .cdr')}
 <div class="than"><main class="mo-file doi-kho"><h1>Đổi kho .cdr sang .svg</h1><p>App đọc từng file .cdr rồi lưu thành .svg cùng tên, giữ nguyên các thư mục con. File .cdr gốc giữ nguyên, file .svg đã có thì bỏ qua.</p><div id="nd"></div></main></div>`;
   const con = () => !!document.querySelector('.doi-kho');
   // Đang đổi mà rời trang thì dừng sau file đang làm.

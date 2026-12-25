@@ -13,4 +13,4 @@ Máy chủ bắt buộc giữ bản trước mỗi lần lưu đè. Admin xóa h
 
 1. Nhân viên tạo đơn: không còn ô số điện thoại.
 2. Admin mở **Chờ chốt demo**, bấm **Nhập số điện thoại** ngay dưới tên khách. Chưa có số thì khách chưa xem được demo.
-3. Admin bấm **Chuyển người** dưới tên người thiết kế, chọn người làm tiếp. Muốn chuyển nhiều đơn: chọn người ở ô **Người thiết kế**, tích ô trên cùng, rồi **Chuyển đơn**.
+3. Admin bấm vào tên ở cột **Người thiết kế**, chọn người khác là đơn chuyển ngay. Muốn chuyển nhiều đơn: chọn người ở ô **Người thiết kế** phía trên, tích ô trên cùng, rồi **Chuyển đơn**.

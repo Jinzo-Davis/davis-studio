@@ -1,4 +1,5 @@
 // Ảnh thành nét khắc: cắt ảnh, bỏ chỗ thừa, tách thành nét rồi đưa vào bản vẽ.
+import { dauMan } from './dau';
 import { khungCua, khungDuong, nhanDuong, chuoiD, type Diem, type Khung } from '../../loi/hinh-hoc';
 import { toCo, type AnhTho, type KetQuaNet, type TuyChonNet } from '../../loi/tach-net';
 import { bv, them } from './ban-ve';
@@ -37,7 +38,7 @@ export async function manAnhNet(veLai: () => void, vao?: { anh: Blob; ten: strin
   const go = new AbortController(), nghe = { signal: go.signal };
   let net: Worker | null = null;
   const roi = () => { go.abort(); net?.terminate(); };
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Ảnh thành nét khắc</span><span class="nho" id="tena"></span></div><button id="khac">Chọn ảnh khác</button><button id="ve">Quay lại bản vẽ</button></header><div class="than" id="than"></div><input type="file" id="tepa" accept="image/*" hidden>`;
+  $('#app').innerHTML = `${dauMan('Ảnh thành nét khắc', '<button id="khac">Chọn ảnh khác</button>', 'Quay lại', '<span class="nho" id="tena"></span>')}<div class="than" id="than"></div><input type="file" id="tepa" accept="image/*" hidden>`;
   $('#ve').onclick = () => { roi(); veLai(); };
   const chon = $<HTMLInputElement>('#tepa');
   $('#khac').onclick = () => chon.click();

@@ -1,4 +1,5 @@
 // Thư viện demo: mẫu lưu sẵn theo mã sản phẩm, dùng chung cho cả xưởng.
+import { dauMan } from './dau';
 import { khongDau } from '../../loi/hinh-hoc';
 import { ghiSvg } from '../../loi/svg';
 import { bv, daLuuDemo, giuBan, moDemo, noiMau, type MauGoc } from './ban-ve';
@@ -23,7 +24,7 @@ async function noiDung(m: mc.Demo): Promise<string> {
 }
 
 export async function manDemo(veLai: () => void) {
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Thư viện demo</span></div><button id="ve">Quay lại bản vẽ</button></header>
+  $('#app').innerHTML = `${dauMan('Thư viện demo')}
 <div class="than"><main class="mo-file"><div class="hang"><h1>Thư viện demo</h1><input type="search" id="tim" placeholder="Tìm theo mã hoặc tên" aria-label="Tìm theo mã hoặc tên"></div><p class="canh" id="dloi" hidden></p><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
   $('#ve').onclick = veLai;
   const nd = $('#nd'), tim = $<HTMLInputElement>('#tim'), loi = (s: string) => { if (nd.isConnected) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
@@ -42,7 +43,7 @@ export async function manDemo(veLai: () => void) {
         try { await f(ds!.find((m) => m.id === b.dataset[s])!); } catch (e) { loi((e as Error).message); } finally { ban = false; }
       };
     });
-    bam('mo', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m), { id: m.id, ma: m.ma, ten: m.ten, luc: m.luc }, true)) { veLai(); bao('Đây là bản sao. Sửa xong muốn lưu đè mẫu gốc thì bấm Lưu.'); } });
+    bam('mo', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m), { id: m.id, ma: m.ma, ten: m.ten, luc: m.luc }, true)) { veLai(); bao('Đây là bản sao. Sửa xong muốn thay mẫu gốc thì bấm Lưu, chọn Lưu đè mẫu demo.'); } });
     bam('sua', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m), { id: m.id, ma: m.ma, ten: m.ten, luc: m.luc })) { veLai(); bao('Đang sửa mẫu gốc. Xong thì bấm Lưu.'); } });
     bam('cu', async (m) => (await import('./man-ban-cu')).manBanCu({ kho: 'dsDemo', id: m.id }, () => void manDemo(veLai), veLai));
     bam('xoa', async (m) => {

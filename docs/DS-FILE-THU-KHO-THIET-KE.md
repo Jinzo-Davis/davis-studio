@@ -22,9 +22,9 @@ Bốn kiểu hiện ở góc phải: **Biểu tượng**, **Danh sách**, **Cộ
 ## 3. Dùng hằng ngày
 | Muốn | Bấm |
 |---|---|
-| Làm đơn từ mẫu có sẵn | **Mở**, thêm phần của khách, rồi **Demo**, **Tạo đơn demo**. Từ đó bản vẽ thuộc về đơn, file trong kho không đổi |
-| Sửa chính mẫu đó | **Mở**, sửa, bấm **Lưu** |
-| Lưu thành mẫu khác | **Lưu thành file mới** (admin: **Lưu vào…**) |
+| Làm đơn từ mẫu có sẵn | **Mở**, thêm phần của khách, rồi **Lưu**, **Lưu vào đơn demo**. Từ đó bản vẽ thuộc về đơn, file trong kho không đổi |
+| Sửa chính mẫu đó | Admin: **Mở**, sửa, **Lưu**, **Lưu vào Kho thiết kế**. Nhân viên chỉ lưu đè được file do chính mình lưu gần nhất |
+| Lưu thành mẫu khác | **Lưu**, **Lưu thành file mới** |
 | Lưu bản mới vẽ | **Lưu**, đặt tên, chọn thư mục |
 | Lấy lại bản trước khi lưu đè | **Khác**, rồi **Lấy lại bản trước** |
 | Đổi tên, chuyển thư mục | **Khác**, rồi **Đổi tên, chuyển thư mục** |
@@ -38,7 +38,7 @@ Kho giữ **một** bản trước cho mỗi file. Một người bấm Lưu nhi
 | Việc | Thợ cắt | Người thiết kế | Admin | Chủ xưởng |
 |---|---|---|---|---|
 | Xem, mở, sửa, lưu vào kho | Không | Được | Được | Được |
-| Đưa file từ máy hoặc NAS vào, mở và lưu ra máy hoặc NAS | Không | Không | Được | Được |
+| Đưa file từ máy tính (kể cả ổ NAS) vào, mở và lưu ra máy tính | Không | Không | Được | Được |
 | Xuất file cho RDWorks | Không | Được | Được | Được |
 | Bỏ vào và lấy lại từ thùng rác | Không | Được | Được | Được |
 | Đổi tên, chuyển, xóa thư mục trống | Không | Không | Được | Được |

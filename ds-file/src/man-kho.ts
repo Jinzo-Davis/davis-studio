@@ -1,4 +1,5 @@
 // Kho thiết kế chung: cây thư mục, tìm, mở bản sao, sửa file gốc, bản cũ, thùng rác, đưa file vào.
+import { dauKhu, dauMan } from './dau';
 import { khongDau } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bv, daLuuKho, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
@@ -88,7 +89,7 @@ noiKho.luu = async () => {
         if (con && c === 1) { tu = n.ban; continue; }
         if (c !== 0) return false;
         const ten = `${k.ten} (${toi!.ten})`.slice(0, 200);
-        daLuuKho({ ...(await kho.themTk({ ten, tm: n?.tm ?? 'mau' }, nd, toi!)), ten }, hinh, giong);
+        daLuuKho({ ...(await kho.themTk({ ten, tm: n?.tm ?? 'mau' }, nd, toi!)), ten, cua: true }, hinh, giong);
         bao(`Đã lưu thành file mới "${ten}", cùng thư mục với file cũ.`);
         return true;
       }
@@ -97,6 +98,7 @@ noiKho.luu = async () => {
 };
 let mucGan = 'mau';
 noiKho.duocNas = () => !!toi?.quanLy;
+noiKho.duocDe = (k) => !!toi?.quanLy || !!k.cua;
 noiKho.moi = async (): Promise<boolean> => {
   if (!coHinh()) return false;
   const { hinh, giong } = bv;
@@ -111,17 +113,18 @@ noiKho.moi = async (): Promise<boolean> => {
     const cu = trungTen(c, tm, ten);
     let de = false;
     if (cu) {
-      const h = await hoi('Thư mục này đã có file cùng tên', `"${cu.ten}", ${cu.tenSua} lưu lúc ${gioNgay(cu.suaLuc)}. Lưu đè thì vẫn lấy lại được bản trước.`, ['Đặt tên khác', 'Lưu đè file đó', 'Hủy']);
+      const duocDe = toi!.quanLy || cu.sua === toi!.uid;
+      const h = await hoi('Thư mục này đã có file cùng tên', `"${cu.ten}", ${cu.tenSua} lưu lúc ${gioNgay(cu.suaLuc)}. ${duocDe ? 'Lưu đè thì vẫn lấy lại được bản trước.' : 'Đặt tên khác để giữ file đó nguyên.'}`, duocDe ? ['Đặt tên khác', 'Lưu đè file đó', 'Hủy'] : ['Đặt tên khác', 'Hủy']);
       if (h === 0) { nhac = 'Đặt tên khác cho file này.'; continue; }
-      if (h !== 1) return false;
+      if (h !== 1 || !duocDe) return false;
       de = true;
     }
     try {
       bao('Đang lưu vào kho…');
-      const nd = await noiDung(hinh, giong), k: CuaKho = de ? { id: cu!.id, ten: cu!.ten, ban: await kho.luuTk(cu!.id, cu!.ban, nd, toi!) } : { ...(await kho.themTk({ ten, tm }, nd, toi!)), ten };
+      const nd = await noiDung(hinh, giong), k: CuaKho = de ? { id: cu!.id, ten: cu!.ten, cua: true, ban: await kho.luuTk(cu!.id, cu!.ban, nd, toi!) } : { ...(await kho.themTk({ ten, tm }, nd, toi!)), ten, cua: true };
       mucGan = tm;
       daLuuKho(k, hinh, giong);
-      bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Từ giờ bấm Lưu là lưu vào file này trong kho.'}`);
+      bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Sửa tiếp thì bấm Ctrl+S là lưu vào file này.'}`);
       return true;
     } catch (e) {
       nhac = e instanceof kho.LechBan ? 'File đó vừa có người khác đổi. Bấm lưu lại để xem bản mới nhất.' : `Chưa lưu được. ${nhacQuyen((e as Error).message)}`;
@@ -143,7 +146,7 @@ async function anhCua(t: { id: string; ban: string }): Promise<Blob | null> {
 
 /** Bản trước lần sửa gần nhất: xem, hoặc lấy lại. */
 export async function manBanKho(t: { id: string; ten: string }, quayLai: () => void, veLai: () => void) {
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Bản trước</span></div><button id="ve">Quay lại</button></header>
+  $('#app').innerHTML = `${dauMan('Bản trước', '', 'Kho thiết kế')}
 <div class="than"><main class="mo-file"><div class="hang"><h1>Bản trước: ${thoat(t.ten)}</h1></div><p class="mo">App giữ một bản trước lần sửa gần nhất. Một người lưu nhiều lần trong ngày vẫn tính là một lần sửa.</p><p class="canh" id="dloi" hidden></p><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
   $('#ve').onclick = quayLai;
   const nd = $('#nd'), loi = (s: string) => { if (nd.isConnected) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
@@ -188,7 +191,7 @@ const nhoKieu = () => { try { localStorage.setItem('ds-kho-kieu', JSON.stringify
 const theoXep = (a: Tk, b: Tk) => (xep.k === 'luc' ? (a.xoa ? a.xoaLuc - b.xoaLuc : a.suaLuc - b.suaLuc) : xep.k === 'ai' ? soTen.compare(a.xoa ? a.tenXoa : a.tenSua, b.xoa ? b.tenXoa : b.tenSua) : 0) * (xep.xuoi ? 1 : -1) || theoTen(a, b) * (xep.k === 'ten' && !xep.xuoi ? -1 : 1);
 
 export async function manKho(veLai: () => void) {
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Kho thiết kế</span></div><button id="ve">Quay lại bản vẽ</button>${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}${toi!.quanLy ? '<button id="vao" class="chinh">Đưa file vào kho</button>' : ''}</header>
+  $('#app').innerHTML = `${dauKhu('khotk', `${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}${toi!.quanLy ? '<button id="vao" class="chinh">Đưa file vào kho</button>' : ''}`)}
 <div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="hang"><div class="nhom" id="vmuc"></div><div class="hien"><label>Xếp <select id="xep">${Object.entries(XEP).map(([k, s]) => `<option value="${k}">${s}</option>`).join('')}</select></label><div class="kieu-hien" role="group" aria-label="Kiểu hiện">${(Object.keys(KIEU) as Kieu[]).map((k) => `<button data-kieu="${k}" title="${KIEU[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIEU[k][1]}"/></svg><span>${KIEU[k][0]}</span></button>`).join('')}</div></div></div><p class="canh" id="dloi" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div id="nd"></div></main></div>`;
   $('#ve').onclick = veLai;
   const nd = $('#nd'), con = () => nd.isConnected, loi = (s: string) => { if (con()) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
@@ -365,9 +368,9 @@ export async function manKho(veLai: () => void) {
       const nay = await kho.docTk(t.id);
       if (!nay || nay.xoa) { await lamMoi().catch(() => {}); ve(); throw new Error('File này không còn trong kho.'); }
       const svg = await kho.moTk(nay, nay.ban, toi!);
-      if (!(await moCuaKho(svg, { id: nay.id, ten: nay.ten, ban: nay.ban }))) return;
+      if (!(await moCuaKho(svg, { id: nay.id, ten: nay.ten, ban: nay.ban, cua: nay.sua === toi!.uid }))) return;
       veLai();
-      bao(`Đã mở "${nay.ten}". Làm cho khách thì bấm Demo, Tạo đơn demo. Bấm Lưu là lưu đè vào kho.`);
+      bao(`Đã mở "${nay.ten}". Làm cho khách thì bấm Lưu, chọn Lưu vào đơn demo.`);
       return hoiThayFont();
     }
     if (v === 'khac') {
@@ -429,7 +432,7 @@ async function manVao(ds: File[], tm: string, lai: () => void) {
   if (ds.length > TOI_DA_VAO) return void (await hoi('Nhiều file quá', `Mỗi lần đưa vào tối đa ${TOI_DA_VAO} file, đang chọn ${ds.length} file.`, ['Đã hiểu']));
   try { await lamMoi(); } catch (e) { return void (await hoi('Chưa đưa vào kho được', nhacQuyen((e as Error).message), ['Đã hiểu'])); }
   const cay = dungCay(), bo = (s: string) => s.replace(/\.(cdr|svg|dxf)$/i, '');
-  if ((await hoiForm(`Đưa ${ds.length} file vào kho`, `<label class="o">Vào thư mục<select id="ktm">${chonMuc(cay, tm)}</select></label><p class="mo nho">File gốc trên máy hoặc NAS giữ nguyên. Ảnh chụp dán trong file không vào kho.</p>`, ['Đưa vào kho', 'Hủy'])) !== 0) return;
+  if ((await hoiForm(`Đưa ${ds.length} file vào kho`, `<label class="o">Vào thư mục<select id="ktm">${chonMuc(cay, tm)}</select></label><p class="mo nho">File gốc trên máy giữ nguyên. Ảnh chụp dán trong file không vào kho.</p>`, ['Đưa vào kho', 'Hủy'])) !== 0) return;
   tm = mucGan = $<HTMLSelectElement>('#ktm').value;
   const trung = ds.filter((f) => trungTen(cay, tm, bo(f.name)));
   let boQua = false;
@@ -442,7 +445,7 @@ async function manVao(ds: File[], tm: string, lai: () => void) {
   const TEN: Record<Loai, string> = { loi: 'Không đưa vào được', xem: 'Đã vào kho, cần xem lại', tot: 'Đã vào kho', qua: 'Trùng tên, bỏ qua' };
   const kq: { ten: string; loai: Loai; chu: string }[] = [], co = new Set(tep!.filter((t) => !t.xoa && cuaMuc(cay, t) === tm).map((t) => gon(t.ten)));
   let dung = false, chay = true, xong = 0;
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Đưa file vào kho</span></div><button id="ve">Về Kho thiết kế</button></header><div class="than"><main class="mo-file dua-vao"><h1>Đưa file vào ${thoat(chuDuong(cay, tm))}</h1><div id="nd"></div></main></div>`;
+  $('#app').innerHTML = `${dauMan('Đưa file vào kho', '', 'Kho thiết kế')}<div class="than"><main class="mo-file dua-vao"><h1>Đưa file vào ${thoat(chuDuong(cay, tm))}</h1><div id="nd"></div></main></div>`;
   const nd = $('#nd'), giu = (e: BeforeUnloadEvent) => { if (chay) e.preventDefault(); };
   addEventListener('beforeunload', giu);
   $('#ve').onclick = () => { dung = true; dangO = tm; che = 'muc'; chuTim = ''; lai(); };

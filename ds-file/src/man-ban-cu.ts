@@ -1,4 +1,5 @@
 // Bản trước của một mẫu demo hoặc một đơn: xem và khôi phục bản vừa bị lưu đè. Chỉ admin dùng.
+import { dauMan } from './dau';
 import { docGiong, docSvg } from '../../loi/svg';
 import { giuBan, moDemo, moNhapNgoai } from './ban-ve';
 import { $, bao, gioNgay, hoi, thoat } from './chung';
@@ -11,7 +12,7 @@ const PHAN: Record<string, string> = { demo: 'Phần demo', cat: 'Phần cắt' 
 
 export async function manBanCu(cua: { kho: 'dsDemo' | 'dsDon'; id: string }, quayLai: () => void, veLai: () => void) {
   const laDemo = cua.kho === 'dsDemo';
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Bản trước</span></div><button id="ve">Quay lại</button></header>
+  $('#app').innerHTML = `${dauMan('Bản trước')}
 <div class="than"><main class="mo-file"><div class="hang"><h1 id="td">Bản trước</h1></div><p class="mo">App giữ một bản trước lần sửa gần nhất. Một người lưu nhiều lần trong ngày vẫn tính là một lần sửa.</p><p class="canh" id="dloi" role="alert" hidden></p><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
   $('#ve').onclick = quayLai;
   const nd = $('#nd'), loi = (s: string) => { if (nd.isConnected) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };

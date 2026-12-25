@@ -69,7 +69,7 @@ export async function ghi(tep: FileSystemFileHandle, chu: string): Promise<void>
 
 /** Trình duyệt không cho web chọn thư mục: hỏi tên và nói rõ file sẽ nằm ở đâu. Trả tên, hoặc null nếu hủy. */
 export async function hoiTai(ten: string, kieu: Kieu): Promise<string | null> {
-  const c = await hoiForm('Tải file về máy', `<label class="o">Tên file (.${kieu})<input type="text" id="tentai" value="${thoat(ten)}"></label><p>File sẽ vào thư mục Tải về.</p><p class="mo">Trình duyệt này không cho trang web chọn thư mục lưu. Muốn chọn chỗ lưu và ghi thẳng vào NAS, mở DS File bằng Chrome hoặc Edge trên máy tính.</p>`, ['Tải về', 'Hủy']);
+  const c = await hoiForm('Tải file về máy', `<label class="o">Tên file (.${kieu})<input type="text" id="tentai" value="${thoat(ten)}"></label><p>File sẽ vào thư mục Tải về.</p><p class="mo">Trình duyệt này không cho trang web chọn thư mục lưu. Muốn chọn chỗ lưu và ghi thẳng vào đó, mở DS File bằng Chrome hoặc Edge trên máy tính.</p>`, ['Tải về', 'Hủy']);
   if (c !== 0) return null;
   return $<HTMLInputElement>('#tentai').value.trim().replace(/[\\/:*?"<>|]/g, '-').replace(new RegExp(`\\.${kieu}$`, 'i'), '') || ten;
 }

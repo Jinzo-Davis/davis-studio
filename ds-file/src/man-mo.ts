@@ -1,3 +1,4 @@
+import { dauMan } from './dau';
 import { docSvg } from '../../loi/svg';
 import { dsCu, moCu } from './ban-ve';
 import { $, anhXem, bao, hoi, hoiForm, thoat } from './chung';
@@ -20,8 +21,8 @@ export async function manMo(noi: Noi) {
   let goc: FileSystemDirectoryHandle | undefined, con: FileSystemDirectoryHandle[] = [], dang: FileSystemDirectoryHandle | undefined;
   let the: The[] = [], loi = 0, thua = 0, dangDoc = false, can = false, luot = 0;
 
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Mở file</span></div><button id="ve">Quay lại bản vẽ</button><button id="cu">Bản tự lưu</button><button id="doikho">Đổi kho .cdr</button><button id="chon1">Chọn một file</button><button id="moi" class="chinh">Tạo file mới</button></header>
-<div class="than"><nav class="muc" aria-label="Thư mục trên NAS"></nav><main class="mo-file"><div class="hang"><h1 id="td">Mở file</h1><input type="search" id="tim" placeholder="Tìm theo tên file" aria-label="Tìm theo tên file"></div><div id="nd"></div></main></div>`;
+  $('#app').innerHTML = `${dauMan('Mở file', '<button id="cu">Bản tự lưu</button><button id="doikho">Đổi kho .cdr</button><button id="chon1">Chọn một file</button><button id="moi" class="chinh">Tạo file mới</button>')}
+<div class="than"><nav class="muc" aria-label="Thư mục trên máy"></nav><main class="mo-file"><div class="hang"><h1 id="td">Mở file</h1><input type="search" id="tim" placeholder="Tìm theo tên file" aria-label="Tìm theo tên file"></div><div id="nd"></div></main></div>`;
   $('#ve').onclick = noi.veLai;
   $('#cu').onclick = async () => { try { if (await hoiCu()) noi.veLai(); } catch (e) { await hoi('Không mở được bản này', (e as Error).message, ['Đóng']); } };
   $('#chon1').onclick = () => void noi.moTep();
@@ -34,13 +35,13 @@ export async function manMo(noi: Noi) {
     if (!conO()) return;
     const nd = $('#nd'), q = $<HTMLInputElement>('#tim').value.trim().toLowerCase();
     $('#td').textContent = dang?.name ?? 'Mở file';
-    $('.muc').innerHTML = goc && !can ? `<h2>Thư mục trên NAS</h2><ul class="ds">${[goc, ...con].map((d, i) => `<li><button data-i="${i}" aria-pressed="${d === dang}">${thoat(d.name.replace(/\\/g, "") || "Ổ gốc")}</button></li>`).join('')}</ul><br><button class="nut" id="doi">Đổi thư mục</button>` : '';
+    $('.muc').innerHTML = goc && !can ? `<h2>Thư mục trên máy</h2><ul class="ds">${[goc, ...con].map((d, i) => `<li><button data-i="${i}" aria-pressed="${d === dang}">${thoat(d.name.replace(/\\/g, "") || "Ổ gốc")}</button></li>`).join('')}</ul><br><button class="nut" id="doi">Đổi thư mục</button>` : '';
     document.querySelectorAll<HTMLElement>('.muc [data-i]').forEach((b) => { b.onclick = () => void doc([goc!, ...con][+b.dataset.i!]); });
     $('#doi')?.addEventListener('click', chonGoc);
     if (!window.showDirectoryPicker) {
       nd.innerHTML = '<div class="trong"><p>Trình duyệt này không mở được cả thư mục. Bấm "Chọn một file" ở trên, hoặc dùng Chrome/Edge trên máy tính.</p></div>';
     } else if (!goc || can) {
-      nd.innerHTML = `<div class="trong"><p>${can ? `Chrome cần anh chị cho phép lại để đọc thư mục "${thoat(goc!.name)}".` : 'Chọn thư mục file cắt một lần: ổ RaiDrive hoặc thư mục Synology Drive trên máy này.'}</p><button class="nut chinh" id="cg">${can ? 'Cho phép đọc thư mục' : 'Chọn thư mục trên NAS'}</button>${can ? '<button class="nut" id="doi2">Chọn thư mục khác</button>' : ''}</div>`;
+      nd.innerHTML = `<div class="trong"><p>${can ? `Chrome cần anh chị cho phép lại để đọc thư mục "${thoat(goc!.name)}".` : 'Chọn thư mục file cắt một lần: ổ RaiDrive hoặc thư mục Synology Drive trên máy này.'}</p><button class="nut chinh" id="cg">${can ? 'Cho phép đọc thư mục' : 'Chọn thư mục'}</button>${can ? '<button class="nut" id="doi2">Chọn thư mục khác</button>' : ''}</div>`;
       $('#cg').onclick = () => void (can ? quyen() : chonGoc());
       $('#doi2')?.addEventListener('click', chonGoc);
     } else if (dangDoc) nd.innerHTML = '<p class="mo">Đang đọc thư mục…</p>';

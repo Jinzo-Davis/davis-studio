@@ -1,3 +1,4 @@
+import { dauMan } from './dau';
 import { xuatAi8 } from '../../loi/ai8';
 import { xuatDxf } from '../../loi/dxf';
 import { khongCat } from '../../loi/anh-demo';
@@ -26,7 +27,7 @@ export function manXuat(veLai: () => void, pham: Pham = dangChon().length > 1 ? 
   const dem = (m: MauId) => { const q = ds.filter((h) => h.mau === m), g = q.filter(ghiChu).length, c = q.filter(chu).length, l = q.reduce((a, h) => a + lo(h), 0), k = q.filter((h) => !lo(h) && h.dang.loai !== 'chu').length; return [c && `${c} dòng chữ`, g && `${g} ghi chú (không cắt)`, l && `${l} lỗ khâu`, k && `${k} hình`].filter(Boolean).join(', '); };
   const ngoai = [...new Set(ds.map((h) => h.mau))].filter((m) => !laQuyUoc(m));
   const dong = [...MAU_IDS, ...ngoai].map((m) => ({ m: mauCua(m), n: dem(m) })).filter((d) => d.n);
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Xuất cho RDWorks</span></div><button id="ve">Quay lại bản vẽ</button></header>
+  $('#app').innerHTML = `${dauMan('Xuất cho RDWorks')}
 <div class="than"><main class="xem"><h1>${thoat(bv.ten)}</h1><p class="mo">Hình thợ sẽ thấy khi mở bằng RDWorks. Cả khối rộng <b id="kt">${soVn(khung.w)} × ${soVn(khung.h)} mm</b>.</p>${anhXem(ds.map((h) => ({ ...h, to: undefined })), 'Hình sẽ xuất')}</main>
 <aside class="cot">${daChon.length && !giong ? `<section><h2>Xuất phần nào</h2>
 <label class="kieu"><input type="radio" name="pham" value="chon"${motPhan ? ' checked' : ''}><span><b>Chỉ ${daChon.length} hình đang chọn</b><span class="nho mo">${tat.length - daChon.length} hình khác không có trong file.</span></span></label>

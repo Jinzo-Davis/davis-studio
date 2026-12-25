@@ -1,6 +1,6 @@
 # Thử lưu đè mẫu trong Thư viện demo
 
-1. **Demo**, **Thư viện demo**, bấm vào hình mẫu: app mở bản sao. Sửa rồi bấm **Lưu**, chọn **Lưu đè mẫu gốc** hoặc **Lưu thành file riêng**.
+1. **Demo**, **Thư viện demo**, bấm vào hình mẫu: app mở bản sao. Sửa rồi bấm **Lưu**, chọn **Lưu đè mẫu gốc** hoặc **Lưu thành file mới**.
 2. Bấm **Sửa mẫu gốc** dưới hình mẫu: sửa thẳng mẫu đó, bấm **Lưu** là ghi vào thư viện, không hỏi thêm.
 3. Muốn đổi mã, đổi tên hoặc lưu thành mẫu khác: **Demo**, **Lưu vào thư viện**.
 4. Lưu trùng mã và tên với mẫu có sẵn: app cho chọn **Lưu đè mẫu đó** hoặc **Lưu thêm**.

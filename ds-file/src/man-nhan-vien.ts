@@ -1,4 +1,5 @@
 // Trang Nhân viên: chỉ quản trị thấy.
+import { dauMan } from './dau';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import * as mc from './may-chu';
@@ -10,7 +11,7 @@ const oQuyen = (q: mc.Quyen, ten: string) => `<div class="quyen" role="group" ar
 const docQuyen = (e: Element): mc.Quyen => { const co = (k: string) => e.querySelector<HTMLInputElement>(`[data-q=${k}]`)!.checked; return { thietKe: co('tk'), kho: mc.KHO_IDS.filter(co) }; };
 
 export async function manNhanVien(veLai: () => void) {
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Nhân viên</span></div><button id="ve">Quay lại bản vẽ</button></header>
+  $('#app').innerHTML = `${dauMan('Nhân viên')}
 <div class="than"><main class="mo-file"><h1>Tài khoản đang có</h1><div id="nvds"><p class="mo">Đang tải…</p></div></main>
 <aside class="cot"><section><h2>Thêm nhân viên</h2><label class="o">Tên<input type="text" id="nten" maxlength="60" autocomplete="off"></label><label class="o">Email<input type="email" id="nem" autocomplete="off"></label>
 <label class="o">Quyền<select id="nvai"><option value="nv">Nhân viên</option><option value="ad">Admin</option></select></label><div class="o" id="nquyen">Được vào${oQuyen({ thietKe: true, kho: [] }, 'Quyền của nhân viên mới')}</div>

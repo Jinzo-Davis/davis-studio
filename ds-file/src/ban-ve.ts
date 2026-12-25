@@ -12,7 +12,7 @@ import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoGhiChac, khoK
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
 export interface MauGoc { id: string; ma: string; ten: string; luc: number }
 /** File trong Kho thiết kế; `ban` là bản lúc mở, để biết người khác đã lưu đè chưa. */
-export interface CuaKho { id: string; ten: string; ban: string }
+export interface CuaKho { id: string; ten: string; ban: string; /** File do chính người này lưu gần nhất. */ cua?: boolean }
 /** Bản vẽ đang mở thuộc một đơn khách, gồm cả demo lẫn phần cắt. Lưu là lưu vào đơn. */
 export interface CuaDon {
   ma: string; luc: number;
@@ -24,11 +24,11 @@ export interface CuaDon {
   phan?: 'demo' | 'cat';
 }
 /** Phần lưu vào đơn nằm ở man-don.ts, nối vào đây để hai file không gọi vòng nhau. */
-export const noiDon = { luu: async (): Promise<boolean> => false };
+export const noiDon = { luu: async (): Promise<boolean> => false, /** Tạo đơn mới từ bản đang vẽ. */ tao: async (): Promise<boolean> => false };
 /** Ghi bản đang mở vào mẫu gốc của nó; man-demo.ts gắn vào. */
 export const noiMau = { luu: async (): Promise<boolean> => false };
 /** Lưu đè vào Kho thiết kế và ghi nhật ký đưa ra ngoài; man-kho.ts gắn vào. */
-export const noiKho = { luu: async (): Promise<boolean> => false, /** Lưu thành file mới trong kho. */ moi: async (): Promise<boolean> => false, /** Người này được dùng file trên máy và NAS. */ duocNas: () => true, xuat: (_: string) => {} };
+export const noiKho = { luu: async (): Promise<boolean> => false, /** Lưu thành file mới trong kho. */ moi: async (): Promise<boolean> => false, /** Người này được dùng file trên máy và NAS. */ duocNas: () => true, /** Nhân viên chỉ lưu đè được file của chính mình. */ duocDe: (_k: CuaKho): boolean => true, xuat: (_: string) => {} };
 interface Nhap { kho?: CuaKho; tuKho?: CuaKho; don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; tuMau?: MauGoc; daLuu?: boolean; bo?: boolean; /** Nội dung file trên NAS ngay trước khi bị lưu đè. */ de?: boolean }
 
 export const bv = {
@@ -561,8 +561,10 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
   if (!bv.don && bv.kho && !banMoi) {
     if (dangLuu) return false;
     if (!daSua()) { bao('Chưa sửa gì nên không cần lưu.'); return true; }
+    const c = noiKho.duocDe(bv.kho) ? 2 : await hoi('Lưu vào đâu?', `"${bv.kho.ten}" là file chung trong kho nên được giữ nguyên.`, ['Lưu vào đơn demo', 'Lưu thành file mới', 'Hủy']);
+    if (c < 0 || (c === 2 && !noiKho.duocDe(bv.kho))) return false;
     dangLuu = true;
-    try { return await noiKho.luu(); } finally { dangLuu = false; }
+    try { return await (c === 0 ? noiDon.tao() : c === 1 ? noiKho.moi() : noiKho.luu()); } finally { dangLuu = false; }
   }
   if (!bv.don && !banMoi && (bv.demo || (bv.tuMau && !bv.tep))) {
     if (dangLuu) return false;
@@ -574,7 +576,7 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
     if (c !== 0) return false;
   }
   if (dangLuu) return false;
-  // Bản mới thì vào Kho thiết kế. Chỉ admin lưu ra máy hoặc NAS, và lưu tiếp vào file đã mở từ đó.
+  // Bản mới thì vào Kho thiết kế. Chỉ admin lưu ra máy, và lưu tiếp vào file đã mở từ đó.
   if (!noiKho.duocNas() || (!banMoi && !bv.tep)) {
     dangLuu = true;
     try { return await noiKho.moi(); } finally { dangLuu = false; }
