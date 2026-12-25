@@ -371,3 +371,56 @@ a.nut { text-decoration: none; color: inherit; display: inline-flex; align-items
 .loc-nk input { padding: 0 10px; border: 1px solid #8a9096; border-radius: 8px; font: inherit; }
 .dau > strong, .dau > button, .dau summary { white-space: nowrap; }
 @media (max-width: 1400px) { .dau { gap: 6px; } .dau > button, .dau > .menu > summary { padding-left: 9px; padding-right: 9px; font-size: 14px; } }
+
+.kho-tk .hien { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-left: auto; }
+.kho-tk .hien label { color: var(--mo); font-size: 13px; }
+.kho-tk .hien select { min-height: 40px; margin-left: 4px; }
+.kieu-hien { display: flex; border: 1px solid var(--vien); border-radius: 8px; overflow: hidden; background: #fff; }
+.kieu-hien button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-left: 1px solid var(--vien); background: none; font-size: 14px; }
+.kieu-hien button:first-child { border-left: 0; }
+.kieu-hien button:hover { background: #eef2f6; }
+.kieu-hien button[aria-pressed=true] { background: var(--muc); color: #fff; }
+.kieu-hien svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.than.khong-cay > .cay { display: none; }
+.kho-tk #nd img { object-fit: contain; }
+.kho-ds { max-width: 1300px; }
+.kho-ds .nv { max-width: none; }
+.kho-ds .nv td { padding: 6px 10px; vertical-align: middle; }
+.kho-ds th button { border: 0; padding: 0; background: none; font: inherit; color: inherit; }
+.kho-ds .ten-ds { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; text-align: left; }
+.kho-ds button.ten-ds:hover b { text-decoration: underline; }
+.kho-ds .ten-ds .hinh { flex: none; width: 64px; height: 44px; border: 1px solid var(--vien); border-radius: 4px; background: #fff; }
+.kho-ds .ten-ds img { display: block; width: 100%; height: 100%; }
+.kho-ds .viec { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.kho-ds .viec .nut { min-height: 36px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.kho-tk:has(.kho-cot, .kho-tv) { overflow: hidden; }
+.kho-cot, .kho-tv { flex: 1; min-height: 0; display: flex; border: 1px solid var(--vien); border-radius: 8px; background: #fff; }
+.kho-cot { overflow-x: auto; }
+.kho-cot .cot1 { flex: none; width: 240px; overflow-y: auto; padding: 6px; border-right: 1px solid var(--vien); }
+.kho-tk ul { list-style: none; margin: 0; padding: 0; }
+.cot1 button { width: 100%; min-height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; text-align: left; overflow-wrap: anywhere; }
+.cot1 button[data-muc], .cot1 button[data-che] { font-weight: 600; }
+.cot1 button i { font-style: normal; color: var(--mo); }
+.cot1 button:hover, .dai-tv button:hover { background: #eef2f6; }
+.cot1 button[aria-pressed=true], .dai-tv button[aria-pressed=true] { background: var(--muc); color: #fff; }
+.cot1 button[aria-pressed=true] i { color: inherit; }
+.xem-to { flex: 1; min-width: 320px; min-height: 0; overflow: auto; padding: 16px; }
+.xem-to > div { height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.xem-to .hinh { flex: 1; min-height: 160px; position: relative; }
+.xem-to img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xem-to h2 { margin: 0; overflow-wrap: anywhere; }
+.xem-to .viec { display: flex; gap: 8px; margin-top: 12px; }
+.kho-tv { flex-direction: column; }
+.dai-tv { flex: none; display: flex; overflow-x: auto; padding: 8px; border-top: 1px solid var(--vien); }
+.dai-tv ul { display: flex; gap: 6px; }
+.dai-tv > div { flex: none; width: 1px; }
+.dai-tv button { width: 128px; padding: 6px; border: 0; border-radius: 6px; background: none; font-size: 13px; }
+.dai-tv button .hinh { display: block; height: 76px; border: 1px solid var(--vien); border-radius: 4px; background: #fff; }
+.dai-tv button img { width: 100%; height: 100%; }
+.dai-tv button > span:last-child { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog:has(.thay-font) { width: min(720px, 94vw); max-width: none; }
+.thay-font { list-style: none; margin: 16px 0 0; padding: 0; max-height: 55vh; overflow: auto; }
+.thay-font li { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--vien); }
+.thay-font li > div { min-width: 0; overflow-wrap: anywhere; }
+.thay-font span { display: block; }
+.thay-font svg { display: block; max-width: 100%; height: 40px; }

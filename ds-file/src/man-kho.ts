@@ -5,6 +5,7 @@ import { bv, daLuuKho, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from
 import { $, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { anhCat } from './man-kho-cat';
+import { hoiThayFont } from './man-thay-font';
 import * as kho from './may-chu-kho';
 import { khoDoc, khoGhi } from './tep';
 
@@ -14,6 +15,9 @@ const gon = (s: string) => khongDau(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const soTen = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' });
 const theoTen = (a: { ten: string }, b: { ten: string }) => soTen.compare(a.ten, b.ten);
 const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Kho thiết kế chưa mở: chưa dán quy tắc mới vào Firebase (xem docs/DS-FILE-THU-KHO-THIET-KE.md).' : s);
+/** Việc cần xem lại, trừ phần chữ: chữ và font thiếu được nhắc lúc mở file, không nhắc trong kho. */
+const boChu = (s: string) => s.split('; ').filter((x) => x && !/^(thiếu font |\d+ chữ dựng lại$)/.test(x)).join('; ');
+const canXem = (t: Tk) => (t.xem ? boChu(t.xem) : '');
 const coHinh = () => bv.hinh.some((h) => !h.an) || (bao('Bản vẽ chưa có hình nào.'), false);
 
 // ---- Danh sách nhớ trong máy, mỗi lần chỉ hỏi máy chủ phần vừa đổi
@@ -171,10 +175,19 @@ const MOI_LAN = 60, TOI_DA_VAO = 100;
 let dangO = 'mau', chuTim = '', moRong = new Set<string>(['mau', 'don']);
 type Che = 'muc' | 'rac' | 'xem';
 let che: Che = 'muc';
+/** Bốn kiểu hiện như Finder, nhớ theo máy. */
+type Kieu = 'bt' | 'ds' | 'cot' | 'tv';
+type XepTheo = 'ten' | 'ai' | 'luc';
+const KIEU: Record<Kieu, [string, string]> = { bt: ['Biểu tượng', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'], ds: ['Danh sách', 'M4 6h16M4 12h16M4 18h16'], cot: ['Cột', 'M4 4h16v16H4zM9.3 4v16M14.6 4v16'], tv: ['Thư viện', 'M4 4h16v10H4zM4 18h3M10.5 18h3M17 18h3'] };
+const XEP: Record<string, string> = { 'ten+': 'Tên A đến Z', 'ten-': 'Tên Z đến A', 'luc-': 'Mới nhất trước', 'luc+': 'Cũ nhất trước', 'ai+': 'Người sửa' };
+let kieu: Kieu = 'bt', xep: { k: XepTheo; xuoi: boolean } = { k: 'ten', xuoi: true }, chon = '';
+try { const k = JSON.parse(localStorage.getItem('ds-kho-kieu') ?? '{}'); if (k.kieu in KIEU) kieu = k.kieu; if (`${k.k}${k.xuoi ? '+' : '-'}` in XEP) xep = { k: k.k, xuoi: k.xuoi }; } catch { /* dùng kiểu mặc định */ }
+const nhoKieu = () => { try { localStorage.setItem('ds-kho-kieu', JSON.stringify({ kieu, ...xep })); } catch { /* máy không cho nhớ */ } };
+const theoXep = (a: Tk, b: Tk) => (xep.k === 'luc' ? (a.xoa ? a.xoaLuc - b.xoaLuc : a.suaLuc - b.suaLuc) : xep.k === 'ai' ? soTen.compare(a.xoa ? a.tenXoa : a.tenSua, b.xoa ? b.tenXoa : b.tenSua) : 0) * (xep.xuoi ? 1 : -1) || theoTen(a, b) * (xep.k === 'ten' && !xep.xuoi ? -1 : 1);
 
 export async function manKho(veLai: () => void) {
   $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Kho thiết kế</span></div><button id="ve">Quay lại bản vẽ</button>${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}<button id="vao" class="chinh">Đưa file vào kho</button></header>
-<div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="nhom" id="vmuc"></div><p class="canh" id="dloi" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div class="luoi-the" id="nd"></div><div id="cuoi"></div></main></div>`;
+<div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="hang"><div class="nhom" id="vmuc"></div><div class="hien"><label>Xếp <select id="xep">${Object.entries(XEP).map(([k, s]) => `<option value="${k}">${s}</option>`).join('')}</select></label><div class="kieu-hien" role="group" aria-label="Kiểu hiện">${(Object.keys(KIEU) as Kieu[]).map((k) => `<button data-kieu="${k}" title="${KIEU[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIEU[k][1]}"/></svg><span>${KIEU[k][0]}</span></button>`).join('')}</div></div></div><p class="canh" id="dloi" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div id="nd"></div></main></div>`;
   $('#ve').onclick = veLai;
   const nd = $('#nd'), con = () => nd.isConnected, loi = (s: string) => { if (con()) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
   const lai = () => void manKho(veLai);
@@ -189,25 +202,72 @@ export async function manKho(veLai: () => void) {
   })(); } }, { root: $('.kho-tk'), rootMargin: '300px' });
   const het = new IntersectionObserver((ds) => { if (ds.some((e) => e.isIntersecting)) them(); }, { root: $('.kho-tk'), rootMargin: '600px' });
 
-  function the(t: Tk): string {
-    const rac = che === 'rac';
-    return `<div class="the demo" data-id="${t.id}"><${rac ? 'div' : 'button data-v="sao" title="Mở bản sao"'} class="mo1"><span class="hinh"><img alt="" data-anh="${t.id}" data-ban="${t.ban}"></span><span class="chu"><b>${thoat(t.ten)}</b><span class="mo nho">${rac ? `${thoat(t.tenXoa)} bỏ lúc ${gioNgay(t.xoaLuc)}` : `${thoat(t.tenSua)}, ${gioNgay(t.suaLuc)}`}</span>${chuTim || che !== 'muc' ? `<span class="mo nho">${thoat(chuDuong(cay, cuaMuc(cay, t)))}</span>` : ''}${t.xem && !rac ? `<span class="can-xem">Cần xem lại: ${thoat(t.xem)}</span>` : ''}</span></${rac ? 'div' : 'button'}><div class="viec">${rac ? `<button class="nut" data-v="lay">Lấy lại</button>${toi!.quanTri ? '<button class="nut" data-v="han">Xóa hẳn</button>' : ''}` : '<button class="nut" data-v="sao">Mở bản sao</button><button class="nut" data-v="sua">Sửa file gốc</button><button class="nut" data-v="khac">Khác</button>'}</div></div>`;
+  const nutViec = (t: Tk) => (t.xoa ? `<button class="nut" data-v="lay">Lấy lại</button>${toi!.quanTri ? '<button class="nut" data-v="han">Xóa hẳn</button>' : ''}` : '<button class="nut" data-v="sao">Mở bản sao</button><button class="nut" data-v="sua">Sửa file gốc</button><button class="nut" data-v="khac">Khác</button>');
+  const img = (t: Tk) => `<img alt="" data-anh="${t.id}" data-ban="${t.ban}">`;
+  const aiLuc = (t: Tk) => (t.xoa ? `${thoat(t.tenXoa)} bỏ lúc ${gioNgay(t.xoaLuc)}` : `${thoat(t.tenSua)}, ${gioNgay(t.suaLuc)}`);
+  const nhac = (t: Tk) => (canXem(t) && !t.xoa ? `<span class="can-xem">Cần xem lại: ${thoat(canXem(t))}</span>` : '');
+  const hienMuc = () => !!chuTim || che !== 'muc', muc1 = (t: Tk) => thoat(chuDuong(cay, cuaMuc(cay, t)));
+  const muc2 = (t: Tk) => `<button data-v="chon" data-id="${t.id}" title="${thoat(t.ten)}" aria-pressed="${t.id === chon}">`;
+  /** Một file, theo kiểu hiện đang chọn. */
+  const VE1: Record<Kieu, (t: Tk) => string> = {
+    bt: (t) => `<div class="the demo" data-id="${t.id}"><${t.xoa ? 'div' : 'button data-v="sao" title="Mở bản sao"'} class="mo1"><span class="hinh">${img(t)}</span><span class="chu"><b>${thoat(t.ten)}</b><span class="mo nho">${aiLuc(t)}</span>${hienMuc() ? `<span class="mo nho">${muc1(t)}</span>` : ''}${nhac(t)}</span></${t.xoa ? 'div' : 'button'}><div class="viec">${nutViec(t)}</div></div>`,
+    ds: (t) => `<tr data-id="${t.id}"><td><${t.xoa ? 'span' : 'button data-v="sao" title="Mở bản sao"'} class="ten-ds"><span class="hinh">${img(t)}</span><span><b>${thoat(t.ten)}</b>${nhac(t)}</span></${t.xoa ? 'span' : 'button'}></td>${hienMuc() ? `<td class="mo">${muc1(t)}</td>` : ''}<td>${thoat(t.xoa ? t.tenXoa : t.tenSua)}</td><td>${gioNgay(t.xoa ? t.xoaLuc : t.suaLuc)}</td><td><div class="viec">${nutViec(t)}</div></td></tr>`,
+    cot: (t) => `<li>${muc2(t)}<span>${thoat(t.ten)}</span></button></li>`,
+    tv: (t) => `<li>${muc2(t)}<span class="hinh">${img(t)}</span><span>${thoat(t.ten)}</span></button></li>`,
+  };
+  /** Dựng khung cho kiểu đang chọn. `hop` là chỗ thêm từng file, `duoi` là phần tử mà điểm cuối đứng ngay sau. */
+  let hop: Element = nd, duoi: Element = nd;
+  const cuoi = document.createElement('div');
+  function dungKhung() {
+    nd.className = `kho-${kieu}${kieu === 'bt' ? ' luoi-the' : ''}`;
+    $('.than').classList.toggle('khong-cay', kieu === 'cot');
+    hop = duoi = nd;
+    if (kieu === 'bt') { nd.innerHTML = ''; return; }
+    if (kieu === 'ds') {
+      const dau = (k: XepTheo, ten: string) => `<th aria-sort="${xep.k === k ? (xep.xuoi ? 'ascending' : 'descending') : 'none'}"><button data-xep="${k}">${ten}${xep.k === k ? (xep.xuoi ? ' ▲' : ' ▼') : ''}</button></th>`;
+      nd.innerHTML = loc.length ? `<table class="nv"><thead><tr>${dau('ten', 'Tên')}${hienMuc() ? '<th>Thư mục</th>' : ''}${dau('ai', che === 'rac' ? 'Người bỏ' : 'Người sửa')}${dau('luc', che === 'rac' ? 'Bỏ lúc' : 'Sửa lúc')}<th></th></tr></thead><tbody></tbody></table>` : '';
+      hop = nd.querySelector('tbody') ?? nd; duoi = nd.firstElementChild ?? nd;
+    } else if (kieu === 'tv') {
+      nd.innerHTML = loc.length ? '<div class="xem-to"></div><div class="dai-tv"><ul></ul></div>' : '';
+      hop = duoi = nd.querySelector('ul') ?? nd;
+    } else {
+      const mucCot = (ds: string[], dang?: string) => ds.map((id) => `<li><button data-muc="${id}" aria-pressed="${id === dang}"><span>${thoat(tenMuc(cay, id))}</span><i aria-hidden="true">▸</i></button></li>`).join('');
+      const cheCot = (c: Che, ten: string) => `<li><button data-che="${c}" aria-pressed="${che === c && !chuTim}"><span>${ten}</span><i aria-hidden="true">▸</i></button></li>`;
+      const duong = che === 'muc' && !chuTim.trim() ? duongToi(cay, dangO) : [], cot = [`<ul>${mucCot(['mau', 'don'], duong[0])}${cheCot('xem', 'Cần xem lại')}${cheCot('rac', 'Thùng rác')}</ul>`];
+      duong.forEach((id, i) => {
+        const cuoiCung = i === duong.length - 1, tep1 = cuoiCung ? [] : tep!.filter((t) => !t.xoa && cuaMuc(cay, t) === id).sort(theoXep);
+        cot.push(`<ul>${mucCot((cay.con.get(id) ?? []).map((m) => m.id), duong[i + 1])}${tep1.slice(0, 300).map(VE1.cot).join('')}${tep1.length > 300 ? `<li class="mo nho">Còn ${tep1.length - 300} file, bấm vào thư mục để xem hết</li>` : ''}</ul>`);
+      });
+      if (!duong.length) cot.push('<ul></ul>');
+      nd.innerHTML = cot.map((c) => `<div class="cot1">${c}</div>`).join('') + '<div class="xem-to"></div>';
+      hop = duoi = nd.querySelectorAll('.cot1 > ul')[cot.length - 1];
+    }
+    duoi.after(cuoi);
   }
+  const ganAnh = (e: ParentNode) => e.querySelectorAll('img[data-anh]:not([src])').forEach((i) => nhin.observe(i));
   function them() {
     if (!con() || hien >= loc.length) return;
-    const ds = loc.slice(hien, hien + MOI_LAN), truoc = nd.childElementCount;
+    const ds = loc.slice(hien, hien + MOI_LAN), truoc = hop.childElementCount;
     hien += ds.length;
-    nd.insertAdjacentHTML('beforeend', ds.map(the).join(''));
-    for (let i = truoc; i < nd.childElementCount; i++) nhin.observe(nd.children[i].querySelector('img')!);
+    hop.insertAdjacentHTML('beforeend', ds.map(VE1[kieu]).join(''));
+    for (let i = truoc; i < hop.childElementCount; i++) ganAnh(hop.children[i]);
     // Màn hình cao còn chỗ trống thì gọi lại, vì điểm cuối vẫn đang nằm trong tầm nhìn.
-    het.unobserve($('#cuoi')); if (hien < loc.length) het.observe($('#cuoi'));
+    het.unobserve(cuoi); if (hien < loc.length) het.observe(cuoi);
+  }
+  /** Khung xem lớn của kiểu Cột và Thư viện. */
+  function veTo() {
+    const o = nd.querySelector('.xem-to'), t = tep!.find((x) => x.id === chon && x.xoa !== 'han');
+    nd.querySelectorAll<HTMLElement>('[data-v=chon]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === chon)));
+    if (!o) return;
+    o.innerHTML = t ? `<div data-id="${t.id}"><div class="hinh">${img(t)}</div><div class="tin"><h2>${thoat(t.ten)}</h2><p class="mo">${muc1(t)}. ${aiLuc(t)}</p>${nhac(t)}<div class="viec">${nutViec(t)}</div></div></div>` : '<p class="mo">Bấm một file để xem.</p>';
+    ganAnh(o);
   }
   function veCay() {
     const dem = new Map<string, number>(), song = tep!.filter((t) => !t.xoa);
     for (const t of song) dem.set(cuaMuc(cay, t), (dem.get(cuaMuc(cay, t)) ?? 0) + 1);
     const tong = (id: string): number => (dem.get(id) ?? 0) + (cay.con.get(id) ?? []).reduce((a, m) => a + tong(m.id), 0);
     const dong = (id: string): string => { const c = cay.con.get(id) ?? [], mo = moRong.has(id); return `<li><div class="dong-cay"><button class="gap" data-gap="${id}"${c.length ? ` aria-expanded="${mo}" aria-label="${mo ? 'Thu lại' : 'Mở ra'} ${thoat(tenMuc(cay, id))}"` : ' disabled aria-hidden="true"'}>${c.length ? (mo ? '▾' : '▸') : ''}</button><button class="ten-muc" data-muc="${id}" aria-pressed="${che === 'muc' && !chuTim && id === dangO}"><span>${thoat(tenMuc(cay, id))}</span><em>${tong(id) || ''}</em></button></div>${c.length && mo ? `<ul>${c.map((m) => dong(m.id)).join('')}</ul>` : ''}</li>`; };
-    const rac = tep!.filter((t) => t.xoa === 'rac').length, xem = song.filter((t) => t.xem).length;
+    const rac = tep!.filter((t) => t.xoa === 'rac').length, xem = song.filter(canXem).length;
     $('.cay').innerHTML = `<ul>${dong('mau')}${dong('don')}</ul><ul class="duoi-cay">${xem || che === 'xem' ? `<li><button class="ten-muc" data-che="xem" aria-pressed="${che === 'xem' && !chuTim}"><span>Cần xem lại</span><em>${xem}</em></button></li>` : ''}<li><button class="ten-muc" data-che="rac" aria-pressed="${che === 'rac'}"><span>Thùng rác</span><em>${rac || ''}</em></button></li></ul>`;
   }
   function ve() {
@@ -215,30 +275,49 @@ export async function manKho(veLai: () => void) {
     cay = dungCay();
     if (!laGoc(dangO) && !cay.ten.has(dangO)) dangO = 'mau';
     const q = chuTim.trim().split(/\s+/).map(gon).filter(Boolean), rac = che === 'rac';
-    loc = tep!.filter((t) => t.xoa === (rac ? 'rac' : '') && (q.length ? q.every((x) => tenGon(t).includes(x)) : che === 'muc' ? cuaMuc(cay, t) === dangO : rac || !!t.xem));
-    if (rac) loc.sort((a, b) => b.xoaLuc - a.xoaLuc); else loc.sort(theoTen);
+    loc = tep!.filter((t) => t.xoa === (rac ? 'rac' : '') && (q.length ? q.every((x) => tenGon(t).includes(x)) : che === 'muc' ? cuaMuc(cay, t) === dangO : rac || !!canXem(t)));
+    loc.sort(theoXep);
+    if (kieu === 'tv' && !loc.some((t) => t.id === chon)) chon = loc[0]?.id ?? '';
     anh.forEach(URL.revokeObjectURL); anh = [];
     nhin.disconnect(); het.disconnect();
-    nd.innerHTML = ''; hien = 0;
+    hien = 0;
+    dungKhung();
     veCay();
+    $<HTMLSelectElement>('#xep').value = xep.k + (xep.xuoi ? '+' : '-');
+    document.querySelectorAll<HTMLElement>('[data-kieu]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kieu === kieu)));
     $('#td').textContent = rac ? 'Thùng rác' : q.length ? 'Kết quả tìm' : che === 'xem' ? 'Cần xem lại' : tenMuc(cay, dangO);
     const trongMuc = che === 'muc' && !q.length;
     $('#vmuc').hidden = !trongMuc;
     $('#vmuc').innerHTML = `<span class="duong">${duongToi(cay, dangO).map((id) => `<button data-muc="${id}">${thoat(tenMuc(cay, id))}</button>`).join('<i aria-hidden="true">/</i>')}</span><button class="nut" data-tm="moi">Thư mục mới</button>${toi!.quanLy && !laGoc(dangO) ? '<button class="nut" data-tm="sua">Đổi tên, chuyển thư mục</button><button class="nut" data-tm="xoa">Xóa thư mục</button>' : ''}`;
     $('#dem').textContent = loc.length ? `${loc.length} file` : q.length ? 'Không có file nào khớp.' : rac ? 'Thùng rác trống.' : che === 'xem' ? 'Không còn file nào cần xem lại.' : cay.con.get(dangO)?.length ? 'Thư mục này chỉ có thư mục con.' : 'Thư mục này chưa có file nào.';
     them();
+    veTo();
+    if (kieu === 'cot') nd.scrollLeft = nd.scrollWidth;
   }
-  const di = (id: string) => { che = 'muc'; dangO = mucGan = id; chuTim = $<HTMLInputElement>('#tim').value = ''; for (const x of duongToi(cay, id)) moRong.add(x); ve(); $('.kho-tk').scrollTop = 0; };
+  const di = (id: string) => { che = 'muc'; dangO = mucGan = id; chon = ''; chuTim = $<HTMLInputElement>('#tim').value = ''; for (const x of duongToi(cay, id)) moRong.add(x); ve(); $('.kho-tk').scrollTop = 0; };
 
   const app = $('.than');
   app.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
     const d = b.dataset, t = d.v && tep!.find((x) => x.id === b.closest<HTMLElement>('[data-id]')!.dataset.id);
+    if (d.v === 'chon') { chon = d.id!; return veTo(); }
+    if (d.kieu) { kieu = d.kieu as Kieu; nhoKieu(); return ve(); }
+    if (d.xep) { xep = { k: d.xep as XepTheo, xuoi: xep.k === d.xep ? !xep.xuoi : d.xep !== 'luc' }; nhoKieu(); return ve(); }
     if (d.gap) { if (!moRong.delete(d.gap)) moRong.add(d.gap); veCay(); } else if (d.muc) di(d.muc);
     else if (d.che) { che = d.che as Che; chuTim = $<HTMLInputElement>('#tim').value = ''; ve(); }
     else if (d.tm) void lam(() => viecMuc(d.tm!));
     else if (t) void lam(() => viecTep(t, d.v!));
+  };
+  $<HTMLSelectElement>('#xep').onchange = (e) => { const s = (e.target as HTMLSelectElement).value; xep = { k: s.slice(0, -1) as XepTheo, xuoi: s.endsWith('+') }; nhoKieu(); ve(); };
+  nd.ondblclick = (e) => { const t = tep!.find((x) => x.id === (e.target as Element).closest<HTMLElement>('[data-v=chon]')?.dataset.id); if (t && !t.xoa) void lam(() => viecTep(t, 'sao')); };
+  // Mũi tên: đi sang file kế, như trong Finder.
+  nd.onkeydown = (e) => {
+    const o = (e.target as Element).closest<HTMLElement>('[data-v=chon]'), buoc = ({ tv: { ArrowLeft: -1, ArrowRight: 1 }, cot: { ArrowUp: -1, ArrowDown: 1 } } as Record<string, Record<string, number>>)[kieu]?.[e.key];
+    if (!o || !buoc) return;
+    e.preventDefault();
+    const k = (buoc > 0 ? o.parentElement!.nextElementSibling : o.parentElement!.previousElementSibling)?.querySelector<HTMLElement>('[data-v=chon]');
+    if (k) { k.focus(); chon = k.dataset.id!; veTo(); }
   };
   async function hoiMuc(tieu: string, ten: string, cha: string, tru: Set<string>, id: string): Promise<{ ten: string; cha: string } | null> {
     for (let nhac = ''; ;) {
@@ -286,10 +365,11 @@ export async function manKho(veLai: () => void) {
       const svg = await kho.moTk(nay, nay.ban, toi!, v === 'sao' ? 'Bản sao' : 'Sửa file gốc');
       if (!(await moCuaKho(svg, { id: nay.id, ten: nay.ten, ban: nay.ban }, v === 'sao'))) return;
       veLai();
-      return bao(v === 'sao' ? 'Đây là bản sao. Sửa thoải mái, file trong kho không đổi.' : 'Đang sửa file gốc. Bấm Lưu là lưu đè vào kho.');
+      bao(v === 'sao' ? 'Đây là bản sao. Sửa thoải mái, file trong kho không đổi.' : 'Đang sửa file gốc. Bấm Lưu là lưu đè vào kho.');
+      return hoiThayFont();
     }
     if (v === 'khac') {
-      const cho = hoiForm(t.ten, `<p class="mo nho">${thoat(chuDuong(cay, cuaMuc(cay, t)))}. ${thoat(t.tenSua)} lưu lúc ${gioNgay(t.suaLuc)}.${t.nguon ? ` Từ file ${thoat(t.nguon)}.` : ''}</p>${t.xem ? `<p class="canh">Cần xem lại: ${thoat(t.xem)}</p>` : ''}<ul class="ds">${[['ban', 'Xem các bản cũ'], ['ten', 'Đổi tên, chuyển thư mục'], ...(t.xem ? [['daxem', 'Đã xem lại, bỏ dấu nhắc']] : []), ['rac', 'Bỏ vào thùng rác']].map(([k, s]) => `<li><button data-k="${k}">${s}</button></li>`).join('')}</ul>`, ['Đóng']);
+      const cho = hoiForm(t.ten, `<p class="mo nho">${thoat(chuDuong(cay, cuaMuc(cay, t)))}. ${thoat(t.tenSua)} lưu lúc ${gioNgay(t.suaLuc)}.${t.nguon ? ` Từ file ${thoat(t.nguon)}.` : ''}</p>${canXem(t) ? `<p class="canh">Cần xem lại: ${thoat(canXem(t))}</p>` : ''}<ul class="ds">${[['ban', 'Xem các bản cũ'], ['ten', 'Đổi tên, chuyển thư mục'], ...(canXem(t) ? [['daxem', 'Đã xem lại, bỏ dấu nhắc']] : []), ['rac', 'Bỏ vào thùng rác']].map(([k, s]) => `<li><button data-k="${k}">${s}</button></li>`).join('')}</ul>`, ['Đóng']);
       let k = '';
       document.querySelectorAll<HTMLElement>('#hoi [data-k]').forEach((b) => { b.onclick = () => { k = b.dataset.k!; $<HTMLDialogElement>('#hoi').close(''); }; });
       await cho;
@@ -380,7 +460,7 @@ async function manVao(ds: File[], tm: string, lai: () => void) {
       if (boQua && trung.includes(f)) { kq.push({ ten: f.name, loai: 'qua', chu: '' }); xong++; continue; }
       let da = 0;
       try {
-        const { ban, nho } = await docHetTep(f), xem = [...nho].join('; ');
+        const { ban, nho } = await docHetTep(f), xem = boChu([...nho].join('; '));
         for (const b of ban) {
           const goc = (bo(f.name) + b.duoi).slice(0, 190);
           let ten = goc;

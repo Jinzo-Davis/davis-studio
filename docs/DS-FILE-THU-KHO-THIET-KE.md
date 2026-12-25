@@ -15,7 +15,9 @@ Quy tắc mới chỉ thêm phần cho Kho thiết kế, các phần đang chạ
 3. Bấm **Đưa file vào kho**, chọn các file `.cdr` (giữ Ctrl để chọn nhiều file, tối đa 100 file mỗi lần).
 4. Xong thì bấm **Về Kho thiết kế**. File có dấu vàng "Cần xem lại" cũng nằm trong mục **Cần xem lại** bên trái.
 
-Thêm font còn thiếu vào kho font **trước** khi đưa file vào, để khỏi phải đưa lại.
+Không cần thêm font trước. File thiếu font vẫn vào kho bình thường và kho không cảnh báo. Lúc mở file, app mới hiện bảng **File này thiếu font** để chọn font khác thay. App nhớ font đã chọn trên máy đó, file sau thiếu đúng font ấy thì điền sẵn. Chữ chưa thay font thì không xuất đi cắt.
+
+Bốn kiểu hiện ở góc phải: **Biểu tượng**, **Danh sách**, **Cột**, **Thư viện**. Ở Cột và Thư viện, bấm một lần để xem, bấm đúp để mở bản sao, phím mũi tên để sang file kế.
 
 ## 3. Dùng hằng ngày
 | Muốn | Bấm |

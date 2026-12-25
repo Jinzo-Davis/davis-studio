@@ -21,6 +21,7 @@ import { demLai, datVungDemo, manDon, nhanDon, taoDon } from './man-don';
 import { manKhoCat } from './man-kho-cat';
 import { luuVaoKho, manKho } from './man-kho';
 import { manMo } from './man-mo';
+import { coThieuFont, hoiThayFont } from './man-thay-font';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
 import { moTepNay } from './nhap-ngoai';
@@ -167,18 +168,19 @@ function capNhat() {
 /** Dòng dưới hàng nút: cảnh báo đường hở, tuỳ chọn của công cụ đang dùng. */
 let khoaNgu = '';
 function nguCanh() {
-  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id)]);
+  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id + h.xem)]);
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
   e.innerHTML = (ho.length ? `<span class="ho" role="status">${ho.length} chỗ hở dưới 1 mm: ${thoat(ten.slice(0, 2).join(', '))}${ten.length > 2 ? '…' : ''}</span><button class="nut" id="xemho">Xem</button>` : '')
-    + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span><button class="nut" id="xemchu">Xem</button>${xem.length > 1 && xem.some((h) => h.xem === 'lech') ? '<button class="nut" id="xemhet">Đã xem hết</button>' : ''}` : '')
+    + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span>${coThieuFont() ? '<button class="nut" id="thayfont">Thay font thiếu</button>' : ''}<button class="nut" id="xemchu">Xem</button>${xem.length > 1 && xem.some((h) => h.xem === 'lech') ? '<button class="nut" id="xemhet">Đã xem hết</button>' : ''}` : '')
     + (ve.congCu === 'dagiac' ? `<label class="ngang">Số cạnh <input type="text" inputmode="numeric" id="canh" value="${ve.canh}"></label>` : '')
     + (n?.cn ? '<button class="nut" id="ntach">Chỉnh từng điểm</button>' : n ? ([['nthem', 'Thêm điểm', n.doan], ['nxoa', 'Xóa điểm', n.nut], ['ncong', 'Uốn cong', n.doan], ['nthang', 'Làm thẳng', n.doan], ['nnhon', 'Góc nhọn', n.nut], ['nmem', 'Cong mềm', n.nut]] as const).map(([id, t, co]) => `<button class="nut" id="${id}"${co ? '' : ' disabled'}>${t}</button>`).join('') : '')
     + `<span class="mo nho giup" title="${giup}">${giup}</span>`;
   const gan = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
   let i = 0;
   gan('xemho', () => { const ds = duongHo(), o = ds[i++ % ds.length]; bv.chon = new Set([o.h.id]); ve.congCu = 'chon'; lam(); const c = o.p.dau, d = o.p.doan[o.p.doan.length - 1].d, r = Math.max(o.mm, 8); vuaKhung({ x: (c.x + d.x) / 2 - r, y: (c.y + d.y) / 2 - r, w: 2 * r, h: 2 * r }); });
+  gan('thayfont', () => void hoiThayFont());
   gan('xemchu', () => { const ds = chuCanXem(), h = ds[(ds.findIndex((q) => bv.chon.has(q.id)) + 1) % ds.length]; bv.chon = new Set([h.id]); ve.congCu = 'chon'; lam(); const k = khungCua([h])!, r = Math.max(k.w, k.h) * 0.6; vuaKhung({ x: k.x - r, y: k.y - r, w: k.w + 2 * r, h: k.h + 2 * r }); });
   gan('xemhet', () => sua(bv.hinh.map((h) => (h.xem === 'lech' && !h.an ? { ...h, xem: undefined } : h))));
   gan('nnhon', () => doiNut('nhon'));
