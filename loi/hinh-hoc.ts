@@ -148,6 +148,14 @@ export const muiChi = nho((d: DangLo): { tam: Diem[]; huong: Diem[]; buoc: numbe
   }
   return { tam, huong, buoc };
 });
+/** Tách đường chỉ demo ra từng mũi. Mỗi mũi vẫn là đường chỉ demo nên vẫn không bao giờ ra file cắt. */
+export function tachMui(d: DangLo): DangLo[] {
+  const { tam, huong } = muiChi(d), l = d.buoc / 2;
+  return tam.map((c, i) => {
+    const h = huong[i], tim: DuongCon[] = [{ dau: { x: c.x - h.x * l, y: c.y - h.y * l }, kin: false, doan: [{ loai: 'L', d: { x: c.x + h.x * l, y: c.y + h.y * l } }] }];
+    return { loai: 'lo', goc: tim, tim, dia: d.dia, buoc: d.buoc, cach: 0, chi: d.chi };
+  });
+}
 const muiThanhDuong = (d: DangLo): DuongCon[] => {
   const { tam, huong } = muiChi(d), l = d.chi! / 2, r = d.dia / 2;
   return tam.map((c, i) => {

@@ -154,7 +154,7 @@ export function veCot() {
   const b = (id: 'mm' | 'dai' | 'dia' | 'buoc' | 'cach', nhan: string) => `<label class="o">${nhan}<input type="text" inputmode="decimal" autocomplete="off" data-b="${id}" value="${thoat(bang![id])}" placeholder="mm"></label>`;
   let html = `<section><div class="hang"><h2>${mot ? 'Đang chọn' : nhom ? `Nhóm ${ds.length} hình` : ds.length ? `${ds.length} hình` : 'Chưa chọn hình'}</h2>${ds.length ? `<button class="nut" id="xoa"${bi ? ' disabled' : ''}>Xóa</button>` : ''}</div>`;
   if (mot || nhom) html += `<label class="o">Tên<input type="text" data-o="ten" data-giu="o-ten" autocomplete="off" maxlength="60" value="${thoat(nhom ?? mot!.ten)}"></label>`;
-  if (chi) html += '<p class="mo nho">Chỉ có trong ảnh demo và trang khách xem, không có trong file cắt.</p>';
+  if (chi) html += '<p class="mo nho">Chỉ có trong ảnh demo và trang khách xem, không có trong file cắt. Muốn xóa vài mũi: bấm Bỏ nhóm để tách ra từng mũi.</p>';
   else if (lo) html += '<p class="mo nho">Muốn xóa vài lỗ: bấm Bỏ nhóm để tách dãy ra từng lỗ.</p>';
   html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('w', 'Rộng', lo)}${o('h', 'Cao', lo)}</div><div class="o4">${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}${o('xoay', 'Xoay (°)')}</div>${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
     : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';

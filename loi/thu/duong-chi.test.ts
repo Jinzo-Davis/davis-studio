@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { xuatAi8 } from '../ai8';
 import { khongCat, svgDemo } from '../anh-demo';
 import { xuatDxf } from '../dxf';
-import { doiCho, khungDuong, muiChi, thanhDuong, type DangLo, type Hinh } from '../hinh-hoc';
+import { doiCho, khungDuong, muiChi, tachMui, thanhDuong, type DangLo, type Hinh } from '../hinh-hoc';
 import { coGian, raiLo } from '../song-song';
 import { cumKhac } from '../sua-khach';
 import { docSvg, ghiSvg } from '../svg';
@@ -53,4 +53,19 @@ test('co giãn, xoay: vẫn là đường chỉ, cỡ mũi giữ nguyên', () =>
   expect(D(r).chi).toBe(2.6); expect(thanhDuong(r.dang).length).toBeGreaterThan(110);
   const c = Math.SQRT1_2, x = doiCho(chi().dang, [c, c, -c, c, 0, 0]) as DangLo;
   expect(x.chi).toBe(2.6); expect(thanhDuong(x).length).toBe(76);
+});
+test('tách ra từng mũi: đúng chỗ, đúng cỡ, lưu mở lại được và vẫn không ra file cắt', () => {
+  for (const v of [cn(8), { ...cn(), dang: { loai: 'tron', x: 0, y: 0, w: 30, h: 30 } } as Hinh]) {
+    const goc = chi(v), le = tachMui(D(goc)), p = thanhDuong(goc.dang);
+    expect(le.length).toBe(p.length);
+    const hinh = le.map((dang, i): Hinh => ({ ...goc, id: `m${i}`, dang })), mo = docSvg(ghiSvg(hinh));
+    for (const bo of [hinh, mo]) bo.forEach((h, i) => {
+      const q = thanhDuong(h.dang);
+      expect(q.length).toBe(1); expect(khongCat(h)).toBe(true);
+      const a = khungDuong(q)!, b = khungDuong([p[i]])!;
+      // Mũi trên đường cong là đoạn thẳng nối hai đầu nên ngắn đi một chút khi tính lại.
+      for (const k of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(0.05);
+    });
+    expect(xuatAi8([v, ...hinh], 'a')).toBe(xuatAi8([v], 'a')); expect(xuatDxf([v, ...hinh])).toBe(xuatDxf([v]));
+  }
 });

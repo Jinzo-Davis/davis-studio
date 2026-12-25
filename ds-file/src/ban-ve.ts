@@ -1,6 +1,6 @@
 // Bản vẽ đang mở: hình, chọn, nhóm, hoàn tác, lưu, bản nháp.
 import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
-import { doi, doiCho, khongDau, khungCua, khungDang, laChi, noiKin, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
+import { doi, doiCho, khongDau, khungCua, khungDang, laChi, muiChi, noiKin, tachMui, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import { khongCat } from '../../loi/anh-demo';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
@@ -160,16 +160,15 @@ export function boNhom() {
 }
 /** Tách dãy lỗ ra từng lỗ, tách hình nhiều đường ra từng đường. */
 export function tachRoi() {
-  const tach = (h: Hinh) => h.dang.loai === 'lo' || (h.dang.loai === 'duong' && h.dang.duong.length > 1);
-  if (dangChon().some(laChi)) return bao('Đường chỉ demo đi liền một dãy nên không tách. Muốn khâu một đoạn thì vẽ đường hở rồi rải mũi chỉ lên đó.');
+  const tach = (h: Hinh) => (h.dang.loai === 'lo' && (!laChi(h) || muiChi(h.dang).tam.length > 1)) || (h.dang.loai === 'duong' && h.dang.duong.length > 1);
   if (dangChon().some((h) => h.dang.loai === 'chu')) return bao(`Bấm Ctrl+Q chuyển chữ thành đường cong trước, rồi tách.`);
   if (!dangChon().some(tach)) return bao('Hình này không tách nhỏ thêm được.');
   if (!suaDuoc()) return;
   const co = bv.chon, moi: string[] = [];
   const ds = bv.hinh.flatMap((h) => {
     if (!co.has(h.id) || !tach(h)) return [h];
-    const d = h.dang, ten = d.loai === 'lo' ? 'Lỗ' : h.ten;
-    const dang: Hinh['dang'][] = d.loai === 'lo' ? tamLo(d).tam.map((c) => ({ loai: 'tron', x: c.x - d.dia / 2, y: c.y - d.dia / 2, w: d.dia, h: d.dia })) : thanhDuong(d).map((p) => ({ loai: 'duong', duong: [p] }));
+    const d = h.dang, ten = laChi(h) ? 'Mũi chỉ' : d.loai === 'lo' ? 'Lỗ' : h.ten;
+    const dang: Hinh['dang'][] = d.loai === 'lo' && d.chi !== undefined ? tachMui(d) : d.loai === 'lo' ? tamLo(d).tam.map((c) => ({ loai: 'tron', x: c.x - d.dia / 2, y: c.y - d.dia / 2, w: d.dia, h: d.dia })) : thanhDuong(d).map((p) => ({ loai: 'duong', duong: [p] }));
     return dang.map((g, i): Hinh => { const id = crypto.randomUUID(); moi.push(id); return { id, ten: `${ten} ${i + 1}`, mau: h.mau, ...(h.to ? { to: h.to } : {}), dang: g, ...(h.nhom ? { nhom: h.nhom } : {}) }; });
   });
   bv.chon = new Set();

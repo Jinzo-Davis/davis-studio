@@ -25,8 +25,9 @@ Mở DS File, bấm **Từ ảnh** ở cuối cột công cụ bên trái. Có b
 1. Chọn miếng da (hoặc một đường bất kỳ), bấm **Rải lỗ**, chọn **Mũi chỉ**.
 2. Nhập dài mũi, rộng mũi, bước mũi, cách viền rồi bấm **Áp dụng**. Mũi nằm dọc theo cạnh và không vắt chéo qua góc.
 3. Bấm vào đường chỉ để đổi màu chỉ hoặc sửa số.
-4. Vào **Demo, Ảnh gửi khách**: đường chỉ hiện trên miếng da.
-5. Bấm **Xuất cho RDWorks**: đường chỉ không có trong file cắt, màn hình có dòng nhắc.
+4. Muốn bớt mũi: bấm **Bỏ nhóm** (Ctrl+U), quét chọn các mũi thừa rồi bấm Delete.
+5. Vào **Demo, Ảnh gửi khách**: đường chỉ hiện trên miếng da.
+6. Bấm **Xuất cho RDWorks**: đường chỉ không có trong file cắt, màn hình có dòng nhắc.
 
 # Thử xếp lớp
 
