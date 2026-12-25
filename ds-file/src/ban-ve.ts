@@ -11,6 +11,8 @@ import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoGhiChac, khoK
 
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
 export interface MauGoc { id: string; ma: string; ten: string; luc: number }
+/** File trong Kho thiết kế; `ban` là bản lúc mở, để biết người khác đã lưu đè chưa. */
+export interface CuaKho { id: string; ten: string; ban: string }
 /** Bản vẽ đang mở thuộc một đơn khách, gồm cả demo lẫn phần cắt. Lưu là lưu vào đơn. */
 export interface CuaDon {
   ma: string; luc: number;
@@ -25,7 +27,9 @@ export interface CuaDon {
 export const noiDon = { luu: async (): Promise<boolean> => false };
 /** Ghi bản đang mở vào mẫu gốc của nó; man-demo.ts gắn vào. */
 export const noiMau = { luu: async (): Promise<boolean> => false };
-interface Nhap { don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; tuMau?: MauGoc; daLuu?: boolean; bo?: boolean; /** Nội dung file trên NAS ngay trước khi bị lưu đè. */ de?: boolean }
+/** Lưu đè vào Kho thiết kế và ghi nhật ký đưa ra ngoài; man-kho.ts gắn vào. */
+export const noiKho = { luu: async (): Promise<boolean> => false, xuat: (_: string) => {} };
+interface Nhap { kho?: CuaKho; tuKho?: CuaKho; don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; tuMau?: MauGoc; daLuu?: boolean; bo?: boolean; /** Nội dung file trên NAS ngay trước khi bị lưu đè. */ de?: boolean }
 
 export const bv = {
   hinh: [] as Hinh[],
@@ -42,6 +46,9 @@ export const bv = {
   /** Bản sao mở từ mẫu này: lưu đè lại mẫu được nhưng luôn hỏi trước. */
   tuMau: undefined as MauGoc | undefined,
   don: undefined as CuaDon | undefined,
+  /** Đang sửa chính file trong Kho thiết kế; `tuKho` là bản sao lấy ra từ đó, chỉ để ghi nhật ký. */
+  kho: undefined as CuaKho | undefined,
+  tuKho: undefined as CuaKho | undefined,
 };
 interface Moc { hinh: Hinh[]; giong: Giong; chon: Set<string> }
 let truoc: Moc[] = [], sau: Moc[] = [], dangLuu = false;
@@ -82,19 +89,19 @@ const maTab: Promise<string> = (async () => {
 })();
 
 // ---- Nhiều bản vẽ trong một cửa sổ: bản đang mở nằm trong `bv`, các bản còn lại cất ở đây.
-interface Ban extends Pick<typeof bv, 'hinh' | 'giong' | 'chon' | 'ten' | 'tep' | 'goc' | 'luc' | 'demo' | 'tuMau' | 'don'> { id: string; truoc: Moc[]; sau: Moc[]; moc: { hinh: Hinh[]; giong: Giong } | null; doDang: string | null; sua: boolean; nhin: unknown }
+interface Ban extends Pick<typeof bv, 'hinh' | 'giong' | 'chon' | 'ten' | 'tep' | 'goc' | 'luc' | 'demo' | 'tuMau' | 'don' | 'kho' | 'tuKho'> { id: string; truoc: Moc[]; sau: Moc[]; moc: { hinh: Hinh[]; giong: Giong } | null; doDang: string | null; sua: boolean; nhin: unknown }
 const TOI_DA_TAB = 20;
 let thuTu = [crypto.randomUUID() as string], dangO = thuTu[0];
 const cat = new Map<string, Ban>();
 /** Nối với màn hình: dọn công cụ đang dở trước khi rời bản vẽ, nhớ và trả lại chỗ đang nhìn. */
 export const noiMan = { roi: () => {}, layNhin: (): unknown => null, datNhin: (_: unknown) => {}, nhap: () => {} };
-const lay = (): Ban => ({ id: dangO, hinh: bv.hinh, giong: bv.giong, chon: new Set(bv.chon), ten: bv.ten, tep: bv.tep, goc: bv.goc, luc: bv.luc, demo: bv.demo, tuMau: bv.tuMau, don: bv.don, truoc, sau, moc, doDang, sua: daSua(), nhin: noiMan.layNhin() });
+const lay = (): Ban => ({ id: dangO, hinh: bv.hinh, giong: bv.giong, chon: new Set(bv.chon), ten: bv.ten, tep: bv.tep, goc: bv.goc, luc: bv.luc, demo: bv.demo, tuMau: bv.tuMau, don: bv.don, kho: bv.kho, tuKho: bv.tuKho, truoc, sau, moc, doDang, sua: daSua(), nhin: noiMan.layNhin() });
 const cua1 = (id: string) => (id === dangO ? lay() : cat.get(id));
 /** Nhớ thứ tự tab ở cả hai chỗ: tải lại trang thì đọc sessionStorage, sập máy thì đọc trong kho. */
 const nhoThuTu = () => { const ds = thuTu; void xepGhi(async () => khoGhi(`nhapthu:${await maTab}`, ds)).catch(() => {}); try { sessionStorage.setItem('ds-tabs', JSON.stringify({ ds: thuTu, dang: dangO })); } catch { /* máy không cho nhớ */ } };
 function nap(b: Ban) {
-  const { hinh, giong, ten, tep, goc, luc, demo, tuMau, don } = b;
-  Object.assign(bv, { hinh, giong, ten, tep, goc, luc, demo, tuMau, don, chon: new Set(b.chon) });
+  const { hinh, giong, ten, tep, goc, luc, demo, tuMau, don, kho, tuKho } = b;
+  Object.assign(bv, { hinh, giong, ten, tep, goc, luc, demo, tuMau, don, kho, tuKho, chon: new Set(b.chon) });
   ({ truoc, sau, moc, doDang } = b);
   dangO = b.id;
   ngatGop();
@@ -106,7 +113,7 @@ function nap(b: Ban) {
 function catDi() { ghiNgay(); cat.set(dangO, lay()); }
 export const maBan = () => dangO;
 export interface TabMo { id: string; ten: string; sua: boolean; dang: boolean }
-export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc } = bv) => (b.don ? `Đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.ten);
+export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc; kho?: CuaKho } = bv) => (b.don ? `Đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.kho ? `File gốc: ${b.ten}` : b.ten);
 export const dsTab = (suaNay = daSua()): TabMo[] => thuTu.map((id) => { const b = cat.get(id); return { id, ten: tenBan(b ?? bv), sua: b ? b.sua : suaNay, dang: id === dangO }; });
 export const coSua = () => dsTab().some((t) => t.sua);
 
@@ -125,7 +132,7 @@ export function chuyenTab(id: string): boolean {
   lam();
   return true;
 }
-const TRONG = (ten: string): Ban => { const hinh: Hinh[] = [], giong: Giong = { d: [], n: [] }; return { id: crypto.randomUUID(), hinh, giong, chon: new Set(), ten, tep: undefined, goc: null, luc: '', demo: undefined, tuMau: undefined, don: undefined, truoc: [], sau: [], moc: { hinh, giong }, doDang: null, sua: false, nhin: null }; };
+const TRONG = (ten: string): Ban => { const hinh: Hinh[] = [], giong: Giong = { d: [], n: [] }; return { id: crypto.randomUUID(), hinh, giong, chon: new Set(), ten, tep: undefined, goc: null, luc: '', demo: undefined, tuMau: undefined, don: undefined, kho: undefined, tuKho: undefined, truoc: [], sau: [], moc: { hinh, giong }, doDang: null, sua: false, nhin: null }; };
 const tenTrong = () => { const co = new Set(thuTu.map((id) => (cat.get(id) ?? bv).ten)); let i = 1, t = 'Chưa đặt tên'; while (co.has(t)) t = `Chưa đặt tên ${++i}`; return t; };
 const dayTab = () => { if (thuTu.length < TOI_DA_TAB) return false; bao(`Đang mở ${TOI_DA_TAB} tab rồi. Đóng bớt tab đã xong rồi mở tiếp.`); return true; };
 /** Mở thêm một bản trống, đứng ngay sau bản đang mở. */
@@ -168,10 +175,10 @@ let hen = 0, dauHen = 0, hangGhi: Promise<unknown> = Promise.resolve();
 const lucNhap = new Map<string, number | 'loi'>(), lucCu = new Map<string, number>();
 /** Lần tự lưu gần nhất của bản đang mở; 'loi' là máy không cho lưu nháp. */
 export const nhapLuc = () => lucNhap.get(dangO);
-const thanhNhap = (b: Ban, luc = Date.now()): Nhap => ({ luc, ten: b.ten, svg: noiDung(b), tep: b.tep, goc: b.goc, demo: b.demo, tuMau: b.tuMau, don: b.don });
+const thanhNhap = (b: Ban, luc = Date.now()): Nhap => ({ luc, ten: b.ten, svg: noiDung(b), tep: b.tep, goc: b.goc, demo: b.demo, tuMau: b.tuMau, don: b.don, kho: b.kho, tuKho: b.tuKho });
 /** Các lần ghi, xóa nháp chạy lần lượt để lần cũ không đè lần mới. */
 const xepGhi = <T>(f: () => Promise<T>): Promise<T> => { const p = hangGhi.then(f); hangGhi = p.catch(() => {}); return p; };
-const laTrong = (b: Ban) => !b.sua && !b.hinh.length && !b.tep && !b.don && !b.demo;
+const laTrong = (b: Ban) => !b.sua && !b.hinh.length && !b.tep && !b.don && !b.demo && !b.kho;
 function ghiNhap(b = lay()): Promise<void> {
   const n: Nhap | null = laTrong(b) ? null : { ...thanhNhap(b), daLuu: !b.sua };
   return xepGhi(async () => {
@@ -226,9 +233,9 @@ export async function dsCu(): Promise<BanCu[]> {
 export async function moCu(k: string): Promise<boolean> {
   const n = await khoDoc<Nhap>(k);
   if (!n) { bao('Bản này không còn trong máy.'); return false; }
-  const hinh = docSvg(n.svg), noi = !!n.bo && !(await timTab((b) => (n.don ? cungDon(b.don, n.don) : n.demo ? b.demo?.id === n.demo.id : cungTep(b.tep, n.tep))));
+  const hinh = docSvg(n.svg), noi = !!n.bo && !(await timTab((b) => (n.don ? cungDon(b.don, n.don) : n.demo ? b.demo?.id === n.demo.id : n.kho ? b.kho?.id === n.kho.id : cungTep(b.tep, n.tep))));
   const gio = new Date(n.luc!).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
-  return moBan({ hinh, giong: docGiong(n.svg), daLuu: false, tuMau: n.tuMau, ...(noi ? { ten: n.ten, tep: n.tep, goc: n.goc, demo: n.demo, don: n.don } : { ten: `${n.ten} (bản ${gio})`, goc: null }) });
+  return moBan({ hinh, giong: docGiong(n.svg), daLuu: false, tuMau: n.tuMau, tuKho: n.tuKho ?? (noi ? undefined : n.kho), ...(noi ? { ten: n.ten, tep: n.tep, goc: n.goc, demo: n.demo, don: n.don, kho: n.kho } : { ten: `${n.ten} (bản ${gio})`, goc: null }) });
 }
 
 function dat(ds: Hinh[]) {
@@ -441,9 +448,9 @@ export function sotLai(ds: Hinh[]): Hinh[] {
 export const chuCanXem = () => bv.hinh.filter((h) => h.xem && !h.an);
 
 // ---- Mở, lưu
-interface DeMo { hinh: Hinh[]; ten: string; giong: Giong; goc: string | null; daLuu: boolean; tep?: FileSystemFileHandle; demo?: MauGoc; tuMau?: MauGoc; don?: CuaDon }
+interface DeMo { hinh: Hinh[]; ten: string; giong: Giong; goc: string | null; daLuu: boolean; tep?: FileSystemFileHandle; demo?: MauGoc; tuMau?: MauGoc; don?: CuaDon; kho?: CuaKho; tuKho?: CuaKho }
 function thay(m: DeMo) {
-  Object.assign(bv, { demo: m.demo, tuMau: m.tuMau, don: m.don, giong: m.giong, ten: m.ten, tep: m.tep, goc: m.goc, luc: '', chon: new Set() });
+  Object.assign(bv, { demo: m.demo, tuMau: m.tuMau, don: m.don, kho: m.kho, tuKho: m.tuKho, giong: m.giong, ten: m.ten, tep: m.tep, goc: m.goc, luc: '', chon: new Set() });
   ngatGop();
   truoc = []; sau = []; doDang = null; moc = m.daLuu ? { hinh: m.hinh, giong: m.giong } : null;
   lucCu.delete(dangO);
@@ -485,7 +492,22 @@ export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle
   return moBan({ hinh, ten: ten.replace(/\.svg$/i, ''), tep, goc: chu, giong: docGiong(chu), daLuu: true }, san, !!san && san.goc !== chu);
 }
 /** Hình nhập từ file ngoài là bản vẽ mới: không giữ liên kết để không ghi đè file gốc. */
-export const moNhapNgoai = (ten: string, hinh: Hinh[], giong: Giong = { d: [], n: [] }, daLuu = false) => moBan({ hinh, ten, goc: null, giong, daLuu });
+export const moNhapNgoai = (ten: string, hinh: Hinh[], giong: Giong = { d: [], n: [] }, daLuu = false, tuKho?: CuaKho) => moBan({ hinh, ten, goc: null, giong, daLuu, tuKho });
+
+/** Mở file trong Kho thiết kế: lấy bản sao, hoặc sửa chính file đó. */
+export async function moCuaKho(chu: string, k: CuaKho, saoChep: boolean) {
+  const san = !saoChep && (await timTab((b) => b.kho?.id === k.id));
+  return moBan({ hinh: docSvg(chu), ten: k.ten, goc: null, giong: docGiong(chu), daLuu: true, ...(saoChep ? { tuKho: k } : { kho: k }) }, san || undefined, !!san && san.kho!.ban !== k.ban);
+}
+/** Vừa ghi vào kho. Bản của đơn hoặc của mẫu demo thì vẫn thuộc chỗ cũ, trong kho chỉ là một bản chép. */
+export function daLuuKho(k: CuaKho, hinh: Hinh[], giong: Giong) {
+  if (bv.don || bv.demo) return;
+  Object.assign(bv, { kho: k, ten: k.ten, tuKho: undefined, tuMau: undefined, tep: undefined, goc: null });
+  moc = { hinh, giong };
+  bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  luuNhap();
+  lam();
+}
 
 /** Mở một mẫu demo: `saoChep` là lấy bản sao để làm việc khác, không thì sửa chính mẫu đó. */
 export async function moDemo(ten: string, chu: string, goc: MauGoc, saoChep = false) {
@@ -495,7 +517,7 @@ export async function moDemo(ten: string, chu: string, goc: MauGoc, saoChep = fa
 /** Vừa lưu vào thư viện: không nhắc lưu nữa, trừ khi đang sửa một file trên máy. */
 export function daLuuDemo(goc: MauGoc, hinh: Hinh[], giong: Giong) {
   if (bv.demo) bv.demo = goc; else if (!bv.don) bv.tuMau = goc;
-  if (bv.demo || !bv.tep) { moc = { hinh, giong }; bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
+  if (bv.demo || (!bv.tep && !bv.kho)) { moc = { hinh, giong }; bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
   luuNhap();
   lam();
 }
@@ -522,7 +544,7 @@ export function datLucDon(id: string, luc: number) {
 }
 /** Vừa lưu vào đơn: không nhắc lưu nữa. */
 export function daLuuDon(don: CuaDon, ten: string, hinh: Hinh[], giong: Giong) {
-  Object.assign(bv, { don, ten, tep: undefined, goc: null, demo: undefined, tuMau: undefined });
+  Object.assign(bv, { don, ten, tep: undefined, goc: null, demo: undefined, tuMau: undefined, kho: undefined, tuKho: bv.kho ?? bv.tuKho });
   moc = { hinh, giong };
   bv.luc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   luuNhap();
@@ -535,6 +557,12 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
     if (dangLuu) return false;
     dangLuu = true;
     try { return await noiDon.luu(); } finally { dangLuu = false; }
+  }
+  if (!bv.don && bv.kho && !banMoi) {
+    if (dangLuu) return false;
+    if (!daSua()) { bao('Chưa sửa gì nên không cần lưu.'); return true; }
+    dangLuu = true;
+    try { return await noiKho.luu(); } finally { dangLuu = false; }
   }
   if (!bv.don && !banMoi && (bv.demo || (bv.tuMau && !bv.tep))) {
     if (dangLuu) return false;
@@ -553,7 +581,8 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
       const ten = await hoiTai(bv.ten, 'svg');
       if (!ten) return false;
       taiXuong(ten + '.svg', svg, 'svg');
-      if (bv.don || bv.demo) return true;
+      noiKho.xuat(`Lưu ra máy: ${ten}.svg`);
+      if (bv.don || bv.demo || bv.kho) return true;
       bv.ten = ten;
     } else {
       let tep = banMoi ? undefined : bv.tep;
@@ -581,7 +610,8 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
         doDang = await tep.getFile().then((f) => f.text()).catch(() => null);
         throw e;
       }
-      if (bv.don || bv.demo) { bao(`Đã lưu một bản ra ${tep.name}. ${bv.don ? 'Bản trong đơn' : 'Mẫu trong thư viện'} thì bấm Lưu.`); return true; }
+      noiKho.xuat(`Lưu ra máy: ${tep.name}`);
+      if (bv.don || bv.demo || bv.kho) { bao(`Đã lưu một bản ra ${tep.name}. ${bv.don ? 'Bản trong đơn' : bv.demo ? 'Mẫu trong thư viện' : 'File trong kho'} thì bấm Lưu.`); return true; }
       bv.tep = tep;
       bv.ten = tep.name.replace(/\.svg$/i, '');
       bao(`Đã lưu ${tep.name}`);
@@ -623,7 +653,7 @@ export async function moNhap(): Promise<number> {
   for (const { k, id, toi, n } of ds) {
     try {
       const hinh = docSvg(n.svg), giong = docGiong(n.svg), sua = !n.daLuu;
-      const b: Ban = { ...TRONG(n.ten), id, hinh, giong, tep: n.tep, goc: n.goc, demo: n.demo, tuMau: n.tuMau, don: n.don, moc: sua ? null : { hinh, giong }, sua };
+      const b: Ban = { ...TRONG(n.ten), id, hinh, giong, tep: n.tep, goc: n.goc, demo: n.demo, tuMau: n.tuMau, don: n.don, kho: n.kho, tuKho: n.tuKho, moc: sua ? null : { hinh, giong }, sua };
       // Quá nhiều bản dở thì bản cũ chuyển sang "Bản tự lưu", không bỏ.
       if (mo.length >= TOI_DA_TAB) { await khoGhiChac(`cu:${n.luc ?? Date.now()}:${id}`, { ...n, luc: n.luc ?? Date.now(), bo: true } satisfies Nhap); await khoXoa(k); continue; }
       mo.push(b);

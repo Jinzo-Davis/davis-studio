@@ -15,7 +15,7 @@ const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Kho cắt
 export const khoGui = () => (toi?.thietKe ? toi.kho : []);
 
 /** Ảnh đường cắt theo đúng màu viền, để thợ nhận ra file. */
-async function anhCat(ds: Hinh[]): Promise<Uint8Array> {
+export async function anhCat(ds: Hinh[]): Promise<Uint8Array> {
   const svg = anhXem(ds.map((h) => ({ ...h, to: undefined })), ''), vb = /viewBox="\S+ \S+ (\S+) (\S+)"/.exec(svg);
   if (!vb) return new Uint8Array();
   for (const [canh, q] of [[900, 0.85], [640, 0.75], [420, 0.6], [260, 0.5]]) {

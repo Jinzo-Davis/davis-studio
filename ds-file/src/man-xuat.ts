@@ -4,7 +4,7 @@ import { khongCat } from '../../loi/anh-demo';
 import { chuaDien } from './dien';
 import { demTrung, khungCua, laChi, tamLo, type Hinh } from '../../loi/hinh-hoc';
 import { laQuyUoc, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
-import { bv, chuCanXem, dangChon, duongHo, hinhDemo, sotLai, tenXuat } from './ban-ve';
+import { bv, chuCanXem, dangChon, duongHo, hinhDemo, sotLai, tenXuat, noiKho } from './ban-ve';
 import { $, anhXem, bao, hoi, soVn, thoat } from './chung';
 import { sauXuat } from './man-don';
 import { docO, guiBanVe, khoGui, oGui, type TinGui } from './man-kho-cat';
@@ -57,7 +57,7 @@ ${khoGui().length ? `<section id="gkhu"><h2>Gửi vào kho cắt</h2>${oGui(giuO
     nhacGui('');
     nut.disabled = true;
     // Tên bản vẽ của đơn có tên khách, nên trong file chỉ ghi mã đơn.
-    try { if (await guiBanVe(t, k, () => (k === 'ai' ? xuatAi8(ds, t.ma) : xuatDxf(ds)), ds)) nhacXong(t); } catch (x) { nhacGui((x as Error).message); } finally { nut.disabled = false; }
+    try { if (await guiBanVe(t, k, () => (k === 'ai' ? xuatAi8(ds, t.ma) : xuatDxf(ds)), ds)) { noiKho.xuat(`Gửi kho cắt ${KHO[t.kho]}, ${t.ma}`); nhacXong(t); } } catch (x) { nhacGui((x as Error).message); } finally { nut.disabled = false; }
   });
   function nhacXong(t: TinGui) { const e = document.querySelector('#gkhu'); if (e) e.innerHTML = `<h2>Đã gửi vào kho ${KHO[t.kho]}</h2><p>${thoat(t.ma)}, ${t.soLuong} bộ. Thợ thấy file này trong mục Chờ cắt.</p>`; }
   document.querySelectorAll<HTMLInputElement>('[name=pham]').forEach((r) => { r.onchange = () => { lai(r.value as Pham); $(`[name=pham][value=${r.value}]`).focus(); }; });
@@ -73,15 +73,17 @@ ${khoGui().length ? `<section id="gkhu"><h2>Gửi vào kho cắt</h2>${oGui(giuO
       if (ghiThang()) {
         const tep = await chonLuu(`${ten}.${k}`, k, bv.tep);
         await ghi(tep, chu);
+        noiKho.xuat(`Xuất ${tep.name}`);
         bao(`Đã xuất ${tep.name}`);
         void sauXuat();
       } else {
         taiXuong(`${ten}.${k}`, chu, k);
+        noiKho.xuat(`Xuất ${ten}.${k}`);
         bao(`Đã tải ${ten}.${k} vào thư mục Tải về. Muốn chọn chỗ lưu, dùng Chrome hoặc Edge trên máy tính.`);
         void sauXuat();
       }
     } catch (x) {
-      if (!daHuy(x) && (await hoi('Chưa xuất được', (x as Error).message, chu ? ['Tải về máy', 'Đóng'] : ['Đóng'])) === 0 && chu) taiXuong(`${ten}.${k}`, chu, k);
+      if (!daHuy(x) && (await hoi('Chưa xuất được', (x as Error).message, chu ? ['Tải về máy', 'Đóng'] : ['Đóng'])) === 0 && chu) { taiXuong(`${ten}.${k}`, chu, k); noiKho.xuat(`Xuất ${ten}.${k}`); }
     } finally {
       nut.disabled = false;
     }

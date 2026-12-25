@@ -27,6 +27,7 @@ const cauHinh = (window as unknown as { DAVIS_FIREBASE_CONFIG: FirebaseOptions }
 const noiAuth = (a: Auth) => { if (GIA_LAP) connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true }); return a; };
 // Tên riêng để đăng nhập DS File và đăng nhập quản trị Studio trên cùng máy không đụng nhau.
 const app = initializeApp(cauHinh, 'ds-file'), auth = noiAuth(initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })), db = getFirestore(app);
+export { db };
 if (GIA_LAP) connectFirestoreEmulator(db, '127.0.0.1', 8080);
 
 const LOI: Record<string, string> = {
@@ -35,9 +36,9 @@ const LOI: Record<string, string> = {
   'auth/network-request-failed': 'Không có mạng. Kiểm tra mạng rồi thử lại.', 'auth/weak-password': 'Mật khẩu phải có ít nhất 6 ký tự.',
   'permission-denied': 'Tài khoản này không có quyền làm việc đó.', unavailable: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
 };
-const ma = (e: unknown) => (e as { code?: string }).code ?? '';
+export const ma = (e: unknown) => (e as { code?: string }).code ?? '';
 const bangLoi = (e: unknown) => new Error(LOI[ma(e)] ?? `Máy chủ báo lỗi: ${ma(e) || (e as Error).message}`);
-const chay = async <T>(f: () => Promise<T>): Promise<T> => { try { return await f(); } catch (e) { throw e instanceof Error && e.name === 'DS' ? e : bangLoi(e); } };
+export const chay = async <T>(f: () => Promise<T>): Promise<T> => { try { return await f(); } catch (e) { throw e instanceof Error && e.name === 'DS' ? e : bangLoi(e); } };
 
 /** Tài khoản đang nhớ trên máy này; null là chưa đăng nhập. */
 export async function dangNho(): Promise<{ uid: string; email: string } | null> {
@@ -101,7 +102,7 @@ export async function themNhanVien(email: string, ten: string, mk: string, admin
 export const capQuyen = (uid: string, email: string, ten: string, admin: boolean, q: Quyen) => chay(() => ghiNhanVien(uid, email, ten, admin, q));
 
 // ---- Thư viện demo
-const loiDs = (s: string) => Object.assign(new Error(s), { name: 'DS' });
+export const loiDs = (s: string) => Object.assign(new Error(s), { name: 'DS' });
 export interface Demo { id: string; ma: string; ten: string; tenSua: string; luc: number; anh: Uint8Array<ArrayBuffer> }
 const NOI_DUNG = 900_000;
 const doiNen = async (b: BlobPart, s: GenericTransformStream) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s as ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>)).arrayBuffer());
@@ -264,6 +265,23 @@ export const xoaFont = (f: FontMeta) => chay(async () => {
   for (let i = 0; i < (f.phan ?? 0); i++) await deleteDoc(doc(db, 'dsFont', f.id, 'phan', soPhan(i)));
 });
 
+// ---- Nội dung nặng: nén, cắt thành các phần dưới 1 MB nằm trong ngăn `phan`, có dấu để biết tải về đủ hay thiếu
+export const doPhan = async (r: DocumentReference, b: Uint8Array<ArrayBuffer>) => {
+  const nen = await doiNen(b, new CompressionStream('gzip')), phan = Math.ceil(nen.length / PHAN), mieng = (i: number) => doc(r, 'phan', soPhan(i));
+  // Chưa ghi xong thì dọn các phần đã đẩy lên. Nếu thật ra đã xong thì máy chủ không cho xóa.
+  const don = () => { for (let i = 0; i < phan; i++) void deleteDoc(mieng(i)).catch(() => {}); };
+  if (phan > 12) throw loiDs('Bản này quá nặng để lưu vào kho.');
+  const bam = await maFont(b.buffer);
+  try { for (let i = 0; i < phan; i++) await setDoc(mieng(i), { b: Bytes.fromUint8Array(nen.slice(i * PHAN, (i + 1) * PHAN)) }); } catch (e) { don(); throw e; }
+  return { phan, bam, don };
+};
+/** null là thiếu phần hoặc sai dấu. */
+export const docPhan = async (r: DocumentReference, phan: number, bam: string) => {
+  const ds = await Promise.all(Array.from({ length: phan }, async (_, i) => ((await getDoc(doc(r, 'phan', soPhan(i)))).get('b') as Bytes | undefined)?.toUint8Array() ?? new Uint8Array()));
+  const b = await doiNen(await new Blob(ds.map((x) => new Uint8Array(x))).arrayBuffer(), new DecompressionStream('gzip')).catch(() => null);
+  return b && (await maFont(b.buffer)) === bam ? b : null;
+};
+
 // ---- Kho file cắt: mỗi nơi một ngăn riêng, dsKhoCat/{kho}/tep/{id}
 export type TtCat = 'cho' | 'dangcat' | 'dacat' | 'thay';
 export interface TepCat {
@@ -296,9 +314,8 @@ export interface GuiTep { ma: string; ten: string; duoi: TepCat['duoi']; mauDa: 
 /** Gửi file vào kho và đánh dấu các bản cũ đã bị thay, trong cùng một lần ghi. Trả về bản cũ thợ đã lấy, và bản cũ kịp cắt xong. */
 export const guiTep = (kho: Kho, g: GuiTep, cu: TepCat[], n: Nguoi) => chay(async () => {
   if (g.b.length > TEP_TOI_DA) throw loiDs('File nặng quá 10 MB, chưa gửi vào kho được.');
-  const nen = await doiNen(g.b, new CompressionStream('gzip')), phan = Math.ceil(nen.length / PHAN), bam = await maFont(g.b.buffer), r = doc(nganCat(kho)), mieng = (i: number) => doc(r, 'phan', soPhan(i));
+  const r = doc(nganCat(kho)), { phan, bam, don } = await doPhan(r, g.b);
   try {
-    for (let i = 0; i < phan; i++) await setDoc(mieng(i), { b: Bytes.fromUint8Array(nen.slice(i * PHAN, (i + 1) * PHAN)) });
     return await runTransaction(db, async (t) => {
       const nay = (await Promise.all(cu.map(async (c) => ({ c, d: await t.get(doc(nganCat(c.kho), c.id)) })))).filter((x) => x.d.exists()).map((x) => thanhTep(x.c.kho, x.c.id, x.d.data()!));
       const thay = nay.filter(conCat), daLay = thay.filter((x) => x.tt === 'dangcat'), daCat = nay.filter((x) => x.tt === 'dacat');
@@ -310,8 +327,7 @@ export const guiTep = (kho: Kho, g: GuiTep, cu: TepCat[], n: Nguoi) => chay(asyn
       return { daLay, daCat };
     });
   } catch (e) {
-    // Chưa vào kho thì dọn các phần đã đẩy lên. Nếu thật ra đã vào rồi thì máy chủ không cho xóa.
-    for (let i = 0; i < phan; i++) void deleteDoc(mieng(i)).catch(() => {});
+    don();
     throw e;
   }
 });
@@ -325,9 +341,8 @@ export const layTep = (t: TepCat, n: Nguoi) => chay(async () => {
     if (cu.exists()) w.update(l, { ten: n.ten, luc: serverTimestamp(), so: increment(1) }); else w.set(l, { ten: n.ten, luc: serverTimestamp(), so: 1 });
     if (d.get('tt') === 'cho') w.update(r, { tt: 'dangcat', lay: n.uid, tenLay: n.ten, layLuc: serverTimestamp(), sua: serverTimestamp(), boi: n.uid });
   });
-  const ds = await Promise.all(Array.from({ length: t.phan }, async (_, i) => ((await getDoc(doc(cuaTep(t), 'phan', soPhan(i)))).get('b') as Bytes | undefined)?.toUint8Array() ?? new Uint8Array()));
-  const b = await doiNen(await new Blob(ds.map((x) => new Uint8Array(x))).arrayBuffer(), new DecompressionStream('gzip')).catch(() => null);
-  if (!b || (await maFont(b.buffer)) !== t.bam) throw loiDs('File tải về bị thiếu. Bấm Lấy file lần nữa.');
+  const b = await docPhan(cuaTep(t), t.phan, t.bam);
+  if (!b) throw loiDs('File tải về bị thiếu. Bấm Lấy file lần nữa.');
   return b;
 });
 export const datTepCat = (t: TepCat, tt: 'cho' | 'dangcat' | 'dacat', n: Nguoi) => chay(() => runTransaction(db, async (w) => {

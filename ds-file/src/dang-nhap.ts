@@ -95,5 +95,5 @@ export function ganMenuToi(duocRoi: () => Promise<boolean>, manNhanVien: () => v
   const dong = () => { document.querySelector<HTMLDetailsElement>('.toi')!.open = false; };
   $('#nv')?.addEventListener('click', () => { dong(); manNhanVien(); });
   $('#doimk').onclick = () => { dong(); void doiMatKhau(); };
-  $('#thoatra').onclick = async () => { dong(); if (!(await duocRoi())) return; await khoXoa('nguoi').catch(() => {}); for (const k of await khoKhoa().catch(() => [])) if (/^(nhap|bangTam|cu:)/.test(String(k))) await khoXoa(String(k)).catch(() => {}); await mc.dangXuat(); location.reload(); };
+  $('#thoatra').onclick = async () => { dong(); if (!(await duocRoi())) return; await khoXoa('nguoi').catch(() => {}); for (const k of await khoKhoa().catch(() => [])) if (/^(nhap|bangTam|cu:|dsTk|dsTm|tkanh:)/.test(String(k))) await khoXoa(String(k)).catch(() => {}); await mc.dangXuat(); location.reload(); };
 }

@@ -1,9 +1,7 @@
 // Đổi cả thư mục .cdr sang .svg. Không sửa file gốc, không ghi đè file đã có.
-import { chuanMau } from '../../loi/mau';
-import { doanMau, thanhHinh } from '../../loi/nhap';
 import { ghiSvg } from '../../loi/svg';
 import { $, bao, thoat } from './chung';
-import { docCdr, timFontCdr } from './doc-cdr';
+import { docHetCdr } from './doi-tep';
 import { daHuy, ghi, taiXuong, xinQuyen, type TepMo } from './tep';
 
 type Loai = 'tot' | 'xem' | 'co' | 'loi';
@@ -37,19 +35,7 @@ async function doiMot(n: Nguon, dich: FileSystemDirectoryHandle): Promise<Dong> 
   const ten = n.tep.name.replace(/\.cdr$/i, ''), hien = [...n.duong, n.tep.name].join('/');
   const cu = await thuMuc(dich, n.duong, false);
   if (cu && (await coTep(cu, `${ten}.svg`))) return { ten: hien, loai: 'co', chu: '', ra: await cu.getFileHandle(`${ten}.svg`) };
-  const { nhapTrang, trangCoHinh } = await import('../../loi/nhap-cdr');
-  const kq = await docCdr(await (await n.tep.getFile()).arrayBuffer()), nho = new Set<string>(), ban: { duoi: string; svg: string }[] = [];
-  for (const { t, so } of trangCoHinh(kq)) {
-    const q = await nhapTrang(t, timFontCdr), hinh = thanhHinh(q, 1, (m) => doanMau(m) ?? (m.startsWith('#') ? chuanMau(m) : null));
-    const an = q.hinh.filter((h) => h.mau === 'không màu').length, la = new Set(q.hinh.map((h) => h.mau).filter((m) => m.startsWith('#') && !doanMau(m))).size;
-    if (an) nho.add(`${an} hình không màu bị bỏ`);
-    if (la) nho.add(`${la} màu ngoài quy ước`);
-    if (q.chu) nho.add(`${q.chu} chữ dựng lại`);
-    if (q.thieuFont.length) nho.add(`thiếu font ${q.thieuFont.join(', ')}`);
-    for (const [t, s] of Object.entries(q.bo)) nho.add(`bỏ ${s} ${t}`);
-    if (hinh.length) ban.push({ duoi: ban.length ? ` (trang ${so})` : '', svg: ghiSvg(hinh) });
-  }
-  if (!ban.length) throw new Error(`Không có đường nét nào đọc được${nho.size ? ` (${[...nho].join(', ')})` : ''}.`);
+  const { ban, nho } = await docHetCdr(await (await n.tep.getFile()).arrayBuffer());
   if (ban.length > 1) nho.add(`${ban.length} trang, mỗi trang một file`);
   const d = (await thuMuc(dich, n.duong, true))!;
   let ra: FileSystemFileHandle | undefined;
@@ -58,7 +44,7 @@ async function doiMot(n: Nguon, dich: FileSystemDirectoryHandle): Promise<Dong> 
     const t = `${ten}${b.duoi}.svg`;
     if (await coTep(d, t)) { nho.add(`giữ nguyên ${t} đã có`); continue; }
     ra = await d.getFileHandle(t, { create: true });
-    try { await ghi(ra, b.svg); } catch (e) { await d.removeEntry(t).catch(() => {}); throw e; }
+    try { await ghi(ra, ghiSvg(b.hinh)); } catch (e) { await d.removeEntry(t).catch(() => {}); throw e; }
   }
   return { ten: hien, loai: nho.size ? 'xem' : 'tot', chu: [...nho].join('; '), ra };
 }

@@ -2,7 +2,7 @@
 
 Khoảng 5 phút. Phần Studio giữ nguyên.
 
-**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo, quyền Admin, phần khách xem demo, phần giữ bản cũ khi lưu đè và **3 kho file cắt** cần quy tắc mới. Muốn khách vào xem được thì làm thêm mục 6.
+**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo, quyền Admin, phần khách xem demo, phần giữ bản cũ khi lưu đè, 3 kho file cắt và **Kho thiết kế** cần quy tắc mới. Muốn khách vào xem được thì làm thêm mục 6.
 
 ## 1. Dán quy tắc bảo mật mới
 
