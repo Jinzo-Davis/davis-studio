@@ -2,7 +2,7 @@
 import { muiChi, cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
 import { batNet } from '../../loi/bat-net';
 import { khongCat } from '../../loi/anh-demo';
-import { bv, cungNhom, duongHo, lam, sua } from './ban-ve';
+import { bv, cungNhom, duongHo, hinhDemo, lam, sua } from './ban-ve';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
 
 export interface CongCu {
@@ -204,6 +204,9 @@ export function veKhung() {
       : `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#c2410c" stroke-width="2"/>` + nhanMm(x, y - r - 6, `Hở ${soVn(o.mm)} mm`, '#a93a0a');
   }).join('');
   const xem = tam.xem ? veHinh({ id: '', ten: '', mau: 'do', dang: { loai: 'duong', duong: tam.xem } }, '#1a5fd0') : '';
+  const cuaKhach = tam.hinh ? null : hinhDemo(), kd = cuaKhach?.size ? khungCua(ds.filter((h) => !h.an && cuaKhach.has(h.id))) : null;
+  let vungDemo = '';
+  if (kd) { const a = px(kd), w = kd.w * k + 16, h = kd.h * k + 16; vungDemo = `<g data-vungdemo pointer-events="none"><rect x="${a.x - 8}" y="${a.y - 8}" width="${w}" height="${h}" rx="6" fill="none" stroke="#8a6d1f" stroke-width="1.5" stroke-dasharray="3 5"/><text x="${a.x - 6}" y="${a.y - 14}" font-size="13" font-weight="600" fill="#6f5614" stroke="#fff" stroke-width="4" paint-order="stroke">Demo, khách thấy phần này</text></g>`; }
   let bat = '';
   if (dau) { const q = px(dau.p); bat = `<path d="M${q.x - 6} ${q.y - 6}l12 12m0 -12l-12 12" stroke="#c2410c" stroke-width="1.8"/><text x="${q.x + 11}" y="${q.y - 9}" font-size="12" fill="#a93a0a" stroke="#fff" stroke-width="3" paint-order="stroke">${dau.ten}</text>`; if (dau.them) { const z = px(dau.them); bat += `<path d="M${z.x - 6} ${z.y - 6}l12 12m0 -12l-12 12" stroke="#c2410c" stroke-width="1.8"/>`; } }
   const g = (truc: 'd' | 'n') => bv.giong[truc].map((v, i) => (keoGiong?.truc === truc && keoGiong.i === i ? keoGiong.v : v)).concat(keoGiong?.truc === truc && keoGiong.i < 0 ? [keoGiong.v] : [])
@@ -211,7 +214,7 @@ export function veKhung() {
   const giong = g('d') + g('n'), kg = keoGiong?.v != null ? (keoGiong.truc === 'd' ? nhanMm(keoGiong.v * k + gx, THUOC + 22, `X ${soVn(keoGiong.v)} mm`, '#0b6d7a') : nhanMm(THUOC + 60, keoGiong.v * k + gy - 8, `Y ${soVn(keoGiong.v)} mm`, '#0b6d7a')) : '';
   e.style.cursor = phimCach ? 'grab' : congCu[ve.congCu].contro ?? 'crosshair';
   e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình"><path d="${luoi}" stroke="#e3e6e8"/>`
-    + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${giong}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
+    + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${giong}${vungDemo}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
     + `<path d="M0 0H${W}V${THUOC}H${THUOC}V${H}H0z" fill="#f1f3f4"/><path d="M0 ${THUOC}H${W}M${THUOC} 0V${H}${vach}" stroke="#7b838a" fill="none"/><g font-size="11" fill="#4d545a">${so}</g></svg>`;
 }
 

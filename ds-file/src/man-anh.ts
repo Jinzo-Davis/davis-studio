@@ -1,7 +1,7 @@
 // Ảnh gửi khách: tô màu da và nét khắc, lưu PNG hoặc chép để dán thẳng vào Zalo.
 import { doSang, giuCho, sangToi, svgDemo, type KieuAnh } from '../../loi/anh-demo';
 import type { Hinh } from '../../loi/hinh-hoc';
-import { bv, dangChon, tenXuat } from './ban-ve';
+import { bv, dangChon, hinhDemo, tenXuat } from './ban-ve';
 import { $, bao, hoiForm, thoat } from './chung';
 import { chuaDien } from './dien';
 import { danhDau, doiMauDon } from './man-don';
@@ -67,10 +67,11 @@ export async function thanhAnh(ds: Hinh[], kieu: KieuAnh, canh: number, loai = '
 }
 
 export async function anhKhach() {
-  const tat = bv.hinh.filter((h) => !h.an && !giuCho(h)), chon = dangChon().filter((h) => !h.an && !giuCho(h));
+  // Bản vẽ của đơn có cả phần cắt: ảnh chỉ lấy phần demo.
+  const cuaKhach = hinhDemo(), lay = (h: Hinh) => !h.an && !giuCho(h) && (!cuaKhach?.size || cuaKhach.has(h.id)), tat = bv.hinh.filter(lay), chon = dangChon().filter(lay);
   if (!tat.length) return bao('Bản vẽ chưa có hình nào.');
   let kieu = kieuDemo(), tuKhac = false, chu: ChuAnh = { tren: '', mau: '', luuY: true };
-  const don = bv.don?.phan === 'demo' ? bv.don : undefined;
+  const don = bv.don?.phan === 'cat' ? undefined : bv.don;
   try { const k = JSON.parse(localStorage.getItem('ds-anh') ?? '{}'); if (typeof k.luuY === 'boolean') chu.luuY = k.luuY; if (/^#[0-9a-f]{6}$/.test(k.da)) kieu = { ...kieu, da: k.da, khac: nenKhac(k.da) }; } catch { /* dùng mặc định */ }
   const trong = chuaDien().length;
   const xong = hoiForm('Ảnh gửi khách', `<div class="anh-khach"><div id="axem"></div><div class="ben">${chon.length && chon.length < tat.length ? `<label class="tich"><input type="checkbox" id="achon"${chon.length > 1 ? ' checked' : ''}><span>Chỉ lấy ${chon.length} hình đang chọn, bỏ ${tat.length - chon.length} hình còn lại</span></label>` : chon.length || don ? '' : '<p class="mo nho">Bản vẽ có cả file cắt thì quét chọn vùng demo trước, ảnh chỉ lấy vùng đó.</p>'}<label class="o">Tên sản phẩm phía trên<input type="text" id="atren" maxlength="80" placeholder="Ví dụ: A3 - Galaxy Z Fold 8"></label><label class="o">Tên màu da phía dưới<input type="text" id="amau" maxlength="60" placeholder="Ví dụ: Xanh bóng đêm"></label><label class="tich"><input type="checkbox" id="aluuy"${chu.luuY ? ' checked' : ''}><span>Câu lưu ý xác nhận demo</span></label><b>Màu da thật trên Studio</b><div class="da-that" id="athat"><p class="mo nho">Đang tải màu da…</p></div><b>Màu tô phẳng</b><div class="da">${DA.map(([m, t]) => `<button type="button" data-da="${m}" style="background:${m}" title="${t}" aria-label="${t}"></button>`).join('')}</div>

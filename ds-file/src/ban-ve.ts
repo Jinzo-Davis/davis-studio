@@ -2,6 +2,7 @@
 import { gianDeu, type MocGian, type Truc } from '../../loi/gian-deu';
 import { doi, doiCho, khongDau, khungCua, khungDang, laChi, mtXoay, muiChi, noiKin, xoayHinh, type Diem, tachMui, tamLo, thanhDuong, type DuongCon, type Hinh, type Khung, type MaTran } from '../../loi/hinh-hoc';
 import { khongCat } from '../../loi/anh-demo';
+import { phanDemo, type TamDemo } from '../../loi/chia-don';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
@@ -10,8 +11,16 @@ import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoGhiChac, khoK
 
 /** Mẫu gốc trong Thư viện demo đang được sửa. */
 export interface MauGoc { id: string; ma: string; ten: string; luc: number }
-/** Bản vẽ đang mở thuộc một đơn khách: bản demo hoặc file cắt. Lưu là lưu vào đơn. */
-export interface CuaDon { ma: string; phan: 'demo' | 'cat'; luc: number }
+/** Bản vẽ đang mở thuộc một đơn khách, gồm cả demo lẫn phần cắt. Lưu là lưu vào đơn. */
+export interface CuaDon {
+  ma: string; luc: number;
+  /** Hình thuộc phần demo và phần cắt ở lần mở hoặc lưu gần nhất, kèm dấu nội dung để chỉ ghi phần đã đổi. */
+  demo?: TamDemo; cat?: string[]; dau?: { demo: string; cat: string };
+  /** Lần khách chỉnh trên Studio đã có sẵn trong bản đang mở. */
+  web?: number;
+  /** Chỉ có ở bản nháp cũ, hồi mỗi đơn còn tách hai bản. */
+  phan?: 'demo' | 'cat';
+}
 /** Phần lưu vào đơn nằm ở man-don.ts, nối vào đây để hai file không gọi vòng nhau. */
 export const noiDon = { luu: async (): Promise<boolean> => false };
 /** Ghi bản đang mở vào mẫu gốc của nó; man-demo.ts gắn vào. */
@@ -97,7 +106,7 @@ function nap(b: Ban) {
 function catDi() { ghiNgay(); cat.set(dangO, lay()); }
 export const maBan = () => dangO;
 export interface TabMo { id: string; ten: string; sua: boolean; dang: boolean }
-export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc } = bv) => (b.don ? `${b.don.phan === 'demo' ? 'Demo' : 'File cắt'} đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.ten);
+export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc } = bv) => (b.don ? `Đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.ten);
 export const dsTab = (suaNay = daSua()): TabMo[] => thuTu.map((id) => { const b = cat.get(id); return { id, ten: tenBan(b ?? bv), sua: b ? b.sua : suaNay, dang: id === dangO }; });
 export const coSua = () => dsTab().some((t) => t.sua);
 
@@ -495,6 +504,14 @@ export function daLuuDemo(goc: MauGoc, hinh: Hinh[], giong: Giong) {
 export async function moCuaDon(ten: string, chu: string, don: CuaDon, daLuu = true) {
   const san = await timTab((b) => cungDon(b.don, don));
   return moBan({ hinh: docSvg(chu), ten, goc: null, giong: docGiong(chu), daLuu, don }, san, !!san && san.don!.luc < don.luc);
+}
+/** Hình khách được thấy trong bản vẽ của đơn. Bản không thuộc đơn nào thì trả null. */
+let nhoPhan: { hinh: Hinh[]; don?: CuaDon; ds: Set<string> | null } = { hinh: [], ds: null };
+export function hinhDemo(): Set<string> | null {
+  const { hinh, don } = bv;
+  if (!don) return null;
+  if (nhoPhan.hinh !== hinh || nhoPhan.don !== don) nhoPhan = { hinh, don, ds: don.phan ? new Set(don.phan === 'demo' ? hinh.map((h) => h.id) : []) : phanDemo(hinh, don.demo ?? [], don.cat ?? []) };
+  return nhoPhan.ds;
 }
 /** Đơn vừa đổi trên máy chủ: ghi mốc mới vào đúng bản vẽ đã gọi, kể cả khi đã sang tab khác. */
 export function datLucDon(id: string, luc: number) {

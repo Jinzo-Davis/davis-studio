@@ -1,21 +1,21 @@
-# Thử tách demo với file cắt, đưa phần khắc sang file cắt
-
-Dùng cho file có cả phần demo và phần cắt trải phẳng.
+# Thử đơn khách: demo và phần cắt chung một bản vẽ
 
 ## Gửi khách phần demo
-1. Mở file, quét chọn vùng demo.
-2. **Demo**, **Ảnh gửi khách**: ảnh chỉ có vùng đã quét. Bỏ dấu tích ở trên cùng thì lấy cả bản vẽ.
-3. **Demo**, **Tạo đơn demo**: để nguyên dấu tích "Demo chỉ gồm … hình đang chọn". Vùng đã quét thành demo của đơn, phần còn lại thành file cắt của đơn. Khách vào Xem demo chỉ thấy phần demo.
+1. Mở file có cả demo và file cắt, quét chọn vùng demo.
+2. **Demo**, **Tạo đơn demo**: để nguyên dấu tích "Demo chỉ gồm … hình đang chọn". Bản vẽ vẫn đủ cả hai phần. Khung chấm vàng ghi "Demo, khách thấy phần này" cho biết khách thấy gì.
+3. **Demo**, **Ảnh gửi khách**: ảnh chỉ có phần demo.
 
 ## Khách chốt xong
-1. **Chờ chốt demo**, bấm **Mở file cắt** ở đơn đó. App hỏi chép phần khắc, bấm **Chép sang**. Đơn chưa có file cắt thì nút là **Làm file cắt**: bấm **Chọn file cắt trên máy hoặc NAS**, chọn file .cdr, .svg hoặc .dxf. App lưu một bản vào đơn rồi hỏi chép phần khắc. File gốc giữ nguyên.
-2. App tìm miếng cắt cùng dáng với miếng trong demo (kể cả miếng xoay 90 độ, miếng có phần gập) rồi đặt tên, số, logo vào đúng chỗ, đổi sang màu Xanh lá (khắc). Có hai bộ cắt giống nhau thì vào cả hai.
-3. Kiểm tra vị trí, bấm **Lưu**, rồi quét cụm cần cắt và **Xuất cho RDWorks**.
+1. **Chờ chốt demo**, bấm **Mở bản vẽ**: demo ở trên, file cắt ở dưới, như file gốc.
+2. Chép tên, số, logo từ demo xuống miếng cắt.
+3. Bấm **Lưu**. Demo khách đã chốt vẫn khóa; app chỉ hỏi khi phần demo bị sửa.
+4. Quét chọn cụm cần cắt, **Xuất cho RDWorks**. Không chọn gì thì app xuất cả phần cắt, bỏ phần demo.
 
-Phần nào chưa tìm được miếng thì nằm dưới file cắt, kéo tay vào. Phần nằm ngoài sản phẩm trong demo thì không đưa sang.
-Làm lại bằng tay: đang mở file cắt, vào **Demo**, **Chép phần khắc từ demo sang file cắt**. Làm lại thì thay phần cũ, không chồng thêm.
+## App nhận phần demo thế nào
+- Hình đặt vào miếng demo là demo, đặt vào miếng cắt là phần cắt.
+- Hình vẽ thêm ở ngoài khung chấm vàng thì khách không thấy. Muốn khách thấy: quét chọn tất cả hình của demo, vào **Demo**, **Đặt lại vùng demo của đơn**, rồi **Lưu**.
 
-**Luôn nhìn lại vị trí trước khi cắt.** App chỉ so dáng miếng da, không biết miếng nào cố ý khắc khác demo.
+Đơn cũ đã tách hai bản vẫn mở được. File cắt vẽ riêng đè lên demo thì app dời xuống dưới demo, kích thước không đổi.
 
 ## Chọn đúng lớp trên
 Đường chỉ nằm dưới nét cắt: bấm vào nét cắt thì chọn nét cắt. Muốn chọn lớp dưới, giữ **Alt** rồi bấm.

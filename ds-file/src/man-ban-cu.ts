@@ -1,13 +1,13 @@
 // Bản cũ của một mẫu demo hoặc một đơn: xem và khôi phục bản đã bị lưu đè.
 import { docGiong, docSvg } from '../../loi/svg';
-import { giuBan, moCuaDon, moDemo, moNhapNgoai } from './ban-ve';
+import { giuBan, moDemo, moNhapNgoai } from './ban-ve';
 import { $, bao, CHUA_GIU, gioNgay, hoi, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { anhNho } from './man-demo';
-import { anhCua, tenDon } from './man-don';
+import { anhCua, moBanVe } from './man-don';
 import * as mc from './may-chu';
 
-const PHAN: Record<string, string> = { demo: 'Demo', cat: 'File cắt' }, MOI_LAN = 12;
+const PHAN: Record<string, string> = { demo: 'Phần demo', cat: 'Phần cắt' }, MOI_LAN = 12;
 
 export async function manBanCu(cua: { kho: 'dsDemo' | 'dsDon'; id: string }, quayLai: () => void, veLai: () => void) {
   const laDemo = cua.kho === 'dsDemo';
@@ -35,10 +35,10 @@ export async function manBanCu(cua: { kho: 'dsDemo' | 'dsDon'; id: string }, qua
       const phan = b.phan as mc.PhanDon, nay = await mc.docDon(cua.id);
       if (!nay || nay === 'khac') return loi('Đơn này đã bị xóa hoặc đã chuyển cho người khác.');
       if (phan === 'demo' && (nay.tt === 'dachot' || nay.tt === 'dacat')) return loi('Khách đã chốt demo nên bản demo đang khóa. Chuyển đơn về "Khách cần sửa" rồi khôi phục.');
-      if (phan === 'demo' && nay.web?.coSua) return loi('Khách vừa chỉnh demo này trên Studio. Bấm Mở demo, kiểm tra rồi Lưu, sau đó mới khôi phục.');
+      if (phan === 'demo' && nay.web?.coSua) return loi('Khách vừa chỉnh demo này trên Studio. Bấm Mở bản vẽ, kiểm tra rồi Lưu, sau đó mới khôi phục.');
       giu = await giuBan(async () => mc.ghiBanVe(cua.id, phan, b.svg, phan === 'demo' ? await anhCua(hinh) : null, toi!));
       const sau = await mc.docDon(cua.id);
-      mo = () => moCuaDon(tenDon(nay, phan), b.svg, { ma: cua.id, phan, luc: sau && sau !== 'khac' ? sau.luc : 0 });
+      mo = async () => !!sau && sau !== 'khac' && moBanVe(sau);
     }
     if (await mo()) veLai(); else quayLai();
     bao(`Đã khôi phục bản lưu lúc ${gioNgay(b.luc)}.${giu ? '' : CHUA_GIU}`);
