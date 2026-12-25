@@ -73,7 +73,10 @@ await duoc('quản trị xóa phần', deleteDoc(doc(qt, `dsFont/${F}/phan/00`))
 const demo = (sua, o = {}) => ({ ma: 'BD01', ten: 'Bao da', anh: b, sua, tenSua: 'NV', luc: serverTimestamp(), ...o });
 const ca = (d, id, m) => { const w = writeBatch(d); w.set(doc(d, `dsDemo/${id}`), m); w.set(doc(d, `dsDemo/${id}/noiDung/svg`), { b }); return w.commit(); };
 await duoc('nhân viên thêm mẫu', ca(nv, 'm1', demo('nv')));
-await duoc('nhân viên khác sửa mẫu', ca(qt, 'm1', demo('qt')));
+// Ghi đè đúng cách: chép bản đang có sang banCu trong cùng một lần
+const deLen = async (d, cha, phan, uid) => { const c = (await getDoc(doc(d, cha))).data(), n1 = (await getDoc(doc(d, `${cha}/noiDung/${phan}`))).data(), w = writeBatch(d); w.update(doc(d, cha), { sua: uid, tenSua: 'NV', luc: serverTimestamp() }); w.set(doc(d, `${cha}/banCu/${phan}`), { phan, b: n1.b, tenSua: n1.tenSua ?? c.tenSua, luc: n1.luc ?? c.luc, de: uid, tenDe: 'NV', giu: serverTimestamp() }); w.set(doc(d, `${cha}/noiDung/${phan}`), { b, tenSua: 'NV', sua: uid, luc: serverTimestamp() }); return w.commit(); };
+await chan('sửa mẫu không giữ bản trước', ca(qt, 'm1', demo('qt')));
+await duoc('nhân viên khác sửa mẫu', deLen(qt, 'dsDemo/m1', 'svg', 'qt'));
 await duoc('nhân viên đọc mẫu', getDocs(collection(nv, 'dsDemo')));
 await duoc('nhân viên đọc nội dung', getDoc(doc(nv, 'dsDemo/m1/noiDung/svg')));
 await chan('thiếu mã', ca(nv, 'm2', demo('nv', { ma: '' })));
@@ -109,6 +112,14 @@ await chan('tạo đơn mạo người tạo', tao(nv, 'A1003', don('nv', { tao:
 await chan('tạo đơn đã chốt sẵn', tao(nv, 'A1003', don('nv', { tt: 'dachot' })));
 await chan('mã đơn có ký tự lạ', tao(nv, 'a b', don('nv')));
 await chan('số điện thoại sai', tao(nv, 'A1003', don('nv', { sdt: '09abc' })));
+await duoc('nhân viên tạo đơn chưa có số điện thoại', tao(nv, 'A1009', don('nv', { sdt: '' })));
+await chan('nhân viên nhập số điện thoại khách', doi(nv, 'A1009', 'nv', { sdt: '0907899890' }));
+await duoc('admin nhập số điện thoại khách', doi(ql, 'A1009', 'ql', { sdt: '0907899890' }));
+await duoc('nhân viên sửa ghi chú', doi(nv, 'A1009', 'nv', { ghiChu: 'x' }));
+await chan('nhân viên chuyển đơn', doi(nv, 'A1009', 'nv', { giao: 'nv2', tenGiao: 'NV2' }));
+await duoc('admin chuyển đơn', doi(ql, 'A1009', 'ql', { giao: 'nv2', tenGiao: 'NV2' }));
+await chan('người cũ sửa đơn đã chuyển', doi(nv, 'A1009', 'nv', { ghiChu: 'y' }));
+await duoc('xóa đơn thử', deleteDoc(doc(ql, 'dsDon/A1009')));
 await chan('trường lạ', tao(nv, 'A1003', don('nv', { x: 1 })));
 await chan('giành đơn người khác bằng cách tạo đè', tao(nv, 'A1002', don('nv')));
 await duoc('xem đơn của mình', getDocs(query(collection(nv, 'dsDon'), where('giao', '==', 'nv'), where('tt', 'in', ['thietke', 'dagui']))));
@@ -122,14 +133,14 @@ await chan('nhân viên tự chuyển đơn', doi(nv, 'A1001', 'nv', { giao: 'nv
 await chan('đổi giờ tạo', doi(nv, 'A1001', 'nv', { taoLuc: serverTimestamp() }));
 await chan('trạng thái lạ', doi(nv, 'A1001', 'nv', { tt: 'x' }));
 await chan('đã cắt mà thiếu tháng', doi(nv, 'A1001', 'nv', { tt: 'dacat' }));
-await duoc('sửa bản demo của mình', nd(nv, 'A1001', 'demo'));
+await duoc('sửa bản demo của mình', deLen(nv, 'dsDon/A1001', 'demo', 'nv'));
 await duoc('thêm file cắt', nd(nv, 'A1001', 'cat'));
 await chan('phần lạ', nd(nv, 'A1001', 'khac'));
 await duoc('đổi trạng thái đơn mình', doi(nv, 'A1001', 'nv', { tt: 'dachot' }));
-await chan('sửa demo sau khi chốt', nd(nv, 'A1001', 'demo'));
-await duoc('sửa file cắt sau khi chốt', nd(nv, 'A1001', 'cat'));
+await chan('sửa demo sau khi chốt', setDoc(doc(nv, 'dsDon/A1001/noiDung/demo'), { b, tenSua: 'NV', sua: 'nv', luc: serverTimestamp() }));
+await duoc('sửa file cắt sau khi chốt', deLen(nv, 'dsDon/A1001', 'cat', 'nv'));
 await duoc('mở lại để sửa', doi(nv, 'A1001', 'nv', { tt: 'cansua' }));
-await duoc('sửa lại được', nd(nv, 'A1001', 'demo'));
+await duoc('sửa lại được', setDoc(doc(nv, 'dsDon/A1001/noiDung/demo'), { b, tenSua: 'NV', sua: 'nv', luc: serverTimestamp() }));
 await chan('nhân viên xóa đơn', deleteDoc(doc(nv, 'dsDon/A1001')));
 await duoc('admin xem hết', getDocs(collection(ql, 'dsDon')));
 await duoc('admin chuyển đơn', doi(ql, 'A1001', 'ql', { giao: 'nv2', tenGiao: 'NV2' }));
@@ -173,11 +184,11 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), nd1), { b: cuNang }));
   const luc = async () => (await getDoc(doc(d, cha))).data().luc;
   // bo: thứ đổi khác đi trong bản cũ; khoa: tên tài liệu khác; khongGiu: không chép bản cũ
-  const de = async (ai, uid2, moi, { bo = {}, khoa, khongGiu } = {}) => {
+  const de = async (ai, uid2, moi, { bo = {}, khoa, khongGiu, them = {} } = {}) => {
     const c = (await getDoc(doc(d, cha))).data(), n1 = (await getDoc(doc(d, nd1))).data(), w = writeBatch(ai);
     w.update(doc(ai, cha), { ...vetMoi, sua: uid2 });
-    if (!khongGiu) w.set(doc(ai, `${cha}/banCu/${khoa ?? `${phan}-${c.luc.toMillis()}`}`), { phan, b: n1.b, tenSua: n1.tenSua ?? c.tenSua, luc: n1.luc ?? c.luc, de: uid2, tenDe: 'NV', giu: serverTimestamp(), ...bo });
-    w.set(doc(ai, nd1), { b: moi, tenSua: 'NV', luc: serverTimestamp() });
+    if (!khongGiu) w.set(doc(ai, `${cha}/banCu/${khoa ?? phan}`), { phan, b: n1.b, tenSua: n1.tenSua ?? c.tenSua, luc: n1.luc ?? c.luc, de: uid2, tenDe: 'NV', giu: serverTimestamp(), ...bo });
+    w.set(doc(ai, nd1), { b: moi, tenSua: 'NV', sua: uid2, luc: serverTimestamp(), ...them });
     return w.commit();
   };
   await chan(`${kho}: lưu đè không giữ bản cũ`, de(nv, 'nv', moiNang, { khongGiu: true }));
@@ -187,10 +198,24 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await chan(`${kho}: bản cũ sai chỗ`, de(nv, 'nv', moiNang, { khoa: `${phan}-1` }));
   await chan(`${kho}: giả người lưu đè`, de(nv, 'nv', moiNang, { bo: { de: 'ql' } }));
   await duoc(`${kho}: lưu đè đúng cách, bản nặng`, de(nv, 'nv', moiNang));
-  await duoc(`${kho}: lưu đè lần nữa`, de(nv, 'nv', b));
-  await luc();
+  const giu = async (ten, x) => { const v = (await getDoc(doc(ql, `${cha}/banCu/${phan}`))).data().b; if (!v.isEqual(x)) { console.error('SAI, bản trước không đúng:', kho, ten); process.exitCode = 1; } };
+  await duoc(`${kho}: cùng người lưu lần nữa, giữ nguyên bản trước`, de(nv, 'nv', b, { khongGiu: true }));
+  await chan(`${kho}: cùng người lưu mà thay bản trước`, de(nv, 'nv', moiNang));
+  await chan(`${kho}: thay riêng bản trước`, (async () => { const c = (await getDoc(doc(d, nd1))).data(); await setDoc(doc(nv, `${cha}/banCu/${phan}`), { phan, b: c.b, tenSua: c.tenSua, luc: c.luc, de: 'nv', tenDe: 'NV', giu: serverTimestamp() }); })());
+  await chan(`${kho}: lưu không ghi ai lưu`, (async () => { const w = writeBatch(nv); w.update(doc(nv, cha), vetMoi); w.set(doc(nv, nd1), { b: moiNang }); await w.commit(); })());
+  await chan(`${kho}: nhân viên đánh dấu là bản lấy lại`, de(nv, 'nv', moiNang, { khongGiu: true, them: { khoi: true } }));
+  await giu('sau khi một người lưu nhiều lần', cuNang);
+  await chan(`${kho}: người khác lưu mà không giữ bản trước`, de(ql, 'ql', moiNang, { khongGiu: true }));
+  await duoc(`${kho}: người khác lưu`, de(ql, 'ql', moiNang, { them: { khoi: true } }));
+  await giu('sau khi người khác lưu', b);
+  await duoc(`${kho}: sau khi lấy lại thì lần lưu kế giữ bản vừa lấy lại`, de(ql, 'ql', cuNang));
+  await giu('sau khi lấy lại', moiNang);
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), nd1), { luc: new Date(Date.now() - 13 * 3600e3) }));
+  await chan(`${kho}: lần sửa khác ngày mà không giữ bản trước`, de(ql, 'ql', b, { khongGiu: true }));
+  await duoc(`${kho}: lần sửa khác ngày`, de(ql, 'ql', b));
+  await giu('sau lần sửa khác ngày', cuNang);
   const k = (await getDocs(collection(nv, `${cha}/banCu`))).docs.map((x) => x.id);
-  if (k.length !== 2) { console.error('SAI, phải có 2 bản cũ:', kho, k.length); process.exitCode = 1; }
+  if (k.length !== 1) { console.error('SAI, phải có 1 bản trước:', kho, k.length); process.exitCode = 1; }
   await chan(`${kho}: sửa bản cũ`, updateDoc(doc(nv, `${cha}/banCu/${k[0]}`), { b: moiNang }));
   await chan(`${kho}: nhân viên xóa bản cũ`, deleteDoc(doc(nv, `${cha}/banCu/${k[0]}`)));
   await chan(`${kho}: admin xóa riêng bản cũ`, deleteDoc(doc(ql, `${cha}/banCu/${k[0]}`)));
@@ -298,7 +323,7 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   const phan = (x, id, ban, so = '00', o = { b }) => setDoc(doc(x, `${R(id)}/ban/${ban}/phan/${so}`), o);
   const them = (x, u, id, ban, { t = {}, bn = {}, viec = 'tao', coNk = true, coBan = true } = {}) => { const w = writeBatch(x), k = uuid(); if (coBan) w.set(doc(x, `${R(id)}/ban/${ban}`), banMoi(u, bn)); if (coNk) w.set(doc(x, `dsNhatKy/${k}`), nk(u, viec, id)); w.set(doc(x, R(id)), tin(u, ban, k, t)); return w.commit(); };
   const doiTk = (x, u, id, viec, o, them2 = () => {}, onk = {}) => { const w = writeBatch(x), k = uuid(); w.set(doc(x, `dsNhatKy/${k}`), nk(u, viec, onk.tep ?? id, onk)); them2(w); w.update(doc(x, R(id)), { nk: k, luc: sv(), ...o }); return w.commit(); };
-  const luuDe = (x, u, id, ban, viec = 'sua', o = {}) => doiTk(x, u, id, viec, { ban, sua: u, tenSua: u, suaLuc: sv(), ...o }, (w) => w.set(doc(x, `${R(id)}/ban/${ban}`), banMoi(u)));
+  const luuDe = (x, u, id, ban, viec = 'sua', o = {}) => doiTk(x, u, id, viec, { ban, truoc: B1, sua: u, tenSua: u, suaLuc: sv(), ...o }, (w) => w.set(doc(x, `${R(id)}/ban/${ban}`), banMoi(u)));
   const mo = (x, u, id, o = {}) => { const w = writeBatch(x), k = uuid(); if (!o.khong) w.set(doc(x, `dsNhatKy/${k}`), nk(u, o.viec ?? 'mo', o.tep ?? id)); w.set(doc(x, `${R(id)}/mo/${o.cho ?? u}`), { nk: k, luc: sv() }); return w.commit(); };
   const I = uuid(), B1 = uuid(), B2 = uuid(), ngoai = [['khách', la, 'x'], ['tự đăng ký', tu, 'tu'], ['bị khóa', N.k, 'kk'], ['thợ cắt', N.c, 'kc']];
 
@@ -316,6 +341,8 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await chan('thêm file đã nằm sẵn trong thùng rác', them(N.a, 'ka', I, B1, { t: { xoa: 'rac' } }));
   await chan('thêm file có trường lạ', them(N.a, 'ka', I, B1, { t: { la: 1 } }));
   await chan('ảnh quá nặng', them(N.a, 'ka', I, B1, { bn: { anh: Bytes.fromUint8Array(new Uint8Array(60001)) } }));
+  await chan('nhân viên đưa file ngoài vào kho', them(N.a, 'ka', I, B1, { t: { nguon: 'v8.cdr' } }));
+  await duoc('admin đưa file ngoài vào kho', them(ql, 'ql', uuid(), uuid(), { t: { nguon: 'v8.cdr' } }));
   await duoc('A thêm file', them(N.a, 'ka', I, B1));
   for (const [t, x, u] of ngoai) {
     await chan(`${t} đẩy nội dung`, phan(x, uuid(), uuid()));
@@ -357,6 +384,8 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await chan('lưu đè ghi là mở', luuDe(N.b, 'kb', I, B2, 'mo'));
   await chan('lưu đè kèm chuyển chỗ', luuDe(N.b, 'kb', I, B2, 'sua', { tm: 'don' }));
   await chan('tạo bản mà không trỏ tới', setDoc(doc(N.b, `${R(I)}/ban/${B2}`), banMoi('kb')));
+  await chan('lưu đè mà không giữ bản trước', luuDe(N.b, 'kb', I, B2, 'sua', { truoc: '' }));
+  await chan('lưu đè mà chỉ sai bản trước', luuDe(N.b, 'kb', I, B2, 'sua', { truoc: B2 }));
   await duoc('B lưu đè', luuDe(N.b, 'kb', I, B2));
   for (const [t, x] of [['B', N.b], ['admin', ql], ['chủ xưởng', qt]]) {
     await chan(`${t} sửa bản cũ`, updateDoc(doc(x, `${R(I)}/ban/${B1}`), { co: 1 }));
@@ -366,7 +395,30 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
     await chan(`${t} thêm phần vào bản cũ`, phan(x, I, B1, '01'));
     await chan(`${t} xóa thẳng file`, deleteDoc(doc(x, R(I))));
   }
-  await duoc('A dùng lại bản cũ', doiTk(N.a, 'ka', I, 'khoiphuc', { ban: B1, sua: 'ka', tenSua: 'ka', suaLuc: sv() }));
+  // Cùng người lưu tiếp: bản trước vẫn là B1, bản ở giữa dọn được
+  const B3 = uuid(), don2 = (x, ban) => { const w = writeBatch(x); w.delete(doc(x, `${R(I)}/ban/${ban}`)); w.delete(doc(x, `${R(I)}/ban/${ban}/phan/00`)); return w.commit(); };
+  await phan(N.b, I, B3);
+  await chan('cùng người lưu mà đổi bản trước', luuDe(N.b, 'kb', I, B3, 'sua', { truoc: B2 }));
+  await duoc('cùng người lưu tiếp', luuDe(N.b, 'kb', I, B3));
+  await chan('dọn bản trước', don2(N.b, B1));
+  await chan('dọn bản đang dùng', don2(N.b, B3));
+  await chan('thợ cắt dọn bản thừa', don2(N.c, B2));
+  await duoc('dọn bản thừa', don2(N.b, B2));
+  const lay2 = (x, u, ban, truoc) => doiTk(x, u, I, 'khoiphuc', { ban, truoc, sua: u, tenSua: u, suaLuc: sv() });
+  await chan('lấy lại bản đã dọn', lay2(N.a, 'ka', B2, B3));
+  await chan('lấy lại mà bỏ bản đang dùng', lay2(N.a, 'ka', B1, B1));
+  await duoc('A lấy lại bản trước', lay2(N.a, 'ka', B1, B3));
+  // Lấy lại rồi lưu tiếp: bản vừa lấy lại phải được giữ
+  const B4 = uuid();
+  await phan(N.b, I, B4);
+  await chan('lưu sau khi lấy lại mà giữ bản hỏng', luuDe(N.b, 'kb', I, B4, 'sua', { truoc: B3 }));
+  await duoc('lưu sau khi lấy lại', luuDe(N.b, 'kb', I, B4));
+  await duoc('dọn bản hỏng', don2(N.b, B3));
+  await env.withSecurityRulesDisabled((x) => updateDoc(doc(x.firestore(), `${R(I)}/ban/${B4}`), { luc: new Date(Date.now() - 13 * 3600e3) }));
+  const B5 = uuid();
+  await phan(N.b, I, B5);
+  await chan('lần sửa khác ngày mà giữ bản cũ hơn', luuDe(N.b, 'kb', I, B5));
+  await duoc('lần sửa khác ngày', luuDe(N.b, 'kb', I, B5, 'sua', { truoc: B4 }));
 
   // Đổi tên, chuyển, dấu nhắc
   await duoc('A chuyển file', doiTk(N.a, 'ka', I, 'chuyen', { ten: 'V9', tm: 'don' }));
@@ -380,20 +432,20 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   const rac = (x, u, xoa, viec) => doiTk(x, u, I, viec, { xoa, tenXoa: u, xoaLuc: sv() });
   await chan('chủ xưởng xóa hẳn khi chưa vào thùng rác', rac(qt, 'qt', 'han', 'xoahan'));
   await duoc('A bỏ thùng rác', rac(N.a, 'ka', 'rac', 'xoa'));
-  await chan('lưu đè file trong thùng rác', doiTk(N.a, 'ka', I, 'sua', { ban: B2, sua: 'ka', tenSua: 'ka', suaLuc: sv() }));
+  await chan('lưu đè file trong thùng rác', doiTk(N.a, 'ka', I, 'sua', { ban: B4, truoc: B5, sua: 'ka', tenSua: 'ka', suaLuc: sv() }));
   await chan('đổi tên file trong thùng rác', doiTk(N.a, 'ka', I, 'chuyen', { ten: 'Z' }));
   await duoc('B lấy lại', rac(N.b, 'kb', '', 'khoiphuc'));
   await duoc('admin bỏ thùng rác', rac(ql, 'ql', 'rac', 'xoa'));
   await chan('A xóa hẳn', rac(N.a, 'ka', 'han', 'xoahan'));
   await chan('admin xóa hẳn', rac(ql, 'ql', 'han', 'xoahan'));
-  await chan('chủ xưởng dọn nội dung khi chưa xóa hẳn', deleteDoc(doc(qt, `${R(I)}/ban/${B2}/phan/00`)));
+  await chan('chủ xưởng dọn nội dung khi chưa xóa hẳn', deleteDoc(doc(qt, `${R(I)}/ban/${B4}/phan/00`)));
   await duoc('chủ xưởng xóa hẳn', rac(qt, 'qt', 'han', 'xoahan'));
   await chan('A lấy lại file đã xóa hẳn', rac(N.a, 'ka', '', 'khoiphuc'));
   await duoc('A ghi tên file đã xóa hẳn', mo(N.a, 'ka', I));
   await chan('A tải file đã xóa hẳn', tai(N.a));
-  await chan('admin dọn nội dung', deleteDoc(doc(ql, `${R(I)}/ban/${B2}/phan/00`)));
-  await duoc('chủ xưởng dọn phần', deleteDoc(doc(qt, `${R(I)}/ban/${B2}/phan/00`)));
-  await duoc('chủ xưởng dọn bản', deleteDoc(doc(qt, `${R(I)}/ban/${B2}`)));
+  await chan('admin dọn nội dung', deleteDoc(doc(ql, `${R(I)}/ban/${B4}/phan/00`)));
+  await duoc('chủ xưởng dọn phần', deleteDoc(doc(qt, `${R(I)}/ban/${B4}/phan/00`)));
+  await duoc('chủ xưởng dọn bản', deleteDoc(doc(qt, `${R(I)}/ban/${B4}`)));
 
   // Thư mục
   const M = uuid(), muc = (u, o = {}) => ({ ten: 'Ví', cha: 'mau', xoa: false, nguoi: u, luc: sv(), ...o });

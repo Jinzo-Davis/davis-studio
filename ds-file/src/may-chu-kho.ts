@@ -1,6 +1,6 @@
 // Kho thiết kế chung trên máy chủ: thư mục, file, các bản đã lưu, thùng rác, nhật ký.
 import { Bytes, collection, doc, deleteDoc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, writeBatch, type QueryDocumentSnapshot, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
-import { chay, db, docPhan, doPhan, loiDs, type Nguoi } from './may-chu';
+import { chay, db, docPhan, doPhan, lanSuaCua, loiDs, theoLanSua, type Nguoi } from './may-chu';
 
 /** Hai gốc có sẵn, không nằm trong danh sách thư mục. */
 export const GOC = { mau: 'Mẫu gốc', don: 'Đơn cũ' } as const;
@@ -8,6 +8,7 @@ export interface ThuMuc { id: string; ten: string; cha: string; xoa: boolean; lu
 export interface Tk {
   id: string; ten: string; tm: string; ban: string; /** Việc cần xem lại sau khi đổi từ file khác; trống là không có. */ xem: string;
   nguon: string; tenSua: string; suaLuc: number; xoa: '' | 'rac' | 'han'; tenXoa: string; xoaLuc: number; luc: number;
+  /** Bản trước lần sửa gần nhất, bản cũ duy nhất được giữ. */ truoc?: string;
 }
 export type Viec = 'mo' | 'tao' | 'sua' | 'xuat' | 'chuyen' | 'xem' | 'xoa' | 'khoiphuc' | 'xoahan' | 'thumuc';
 export const VIEC: Record<Viec, string> = { mo: 'Mở', tao: 'Đưa vào kho', sua: 'Lưu đè', xuat: 'Xuất ra', chuyen: 'Đổi tên, chuyển', xem: 'Đánh dấu đã xem lại', xoa: 'Bỏ vào thùng rác', khoiphuc: 'Khôi phục', xoahan: 'Xóa hẳn', thumuc: 'Thư mục' };
@@ -15,7 +16,7 @@ export const VIEC: Record<Viec, string> = { mo: 'Mở', tao: 'Đưa vào kho', s
 const cTk = collection(db, 'dsTk'), cTm = collection(db, 'dsThuMuc'), cNk = collection(db, 'dsNhatKy');
 const l = (v: unknown) => (v as Timestamp | undefined)?.toMillis() ?? 0, s = (v: unknown) => String(v ?? '');
 type Tl = QueryDocumentSnapshot;
-const thanhTk = (d: Tl): Tk => ({ id: d.id, ten: s(d.get('ten')), tm: s(d.get('tm')), ban: s(d.get('ban')), xem: s(d.get('xem')), nguon: s(d.get('nguon')), tenSua: s(d.get('tenSua')), suaLuc: l(d.get('suaLuc')), xoa: d.get('xoa') as Tk['xoa'], tenXoa: s(d.get('tenXoa')), xoaLuc: l(d.get('xoaLuc')), luc: l(d.get('luc')) });
+const thanhTk = (d: Tl): Tk => ({ id: d.id, ten: s(d.get('ten')), tm: s(d.get('tm')), ban: s(d.get('ban')), xem: s(d.get('xem')), nguon: s(d.get('nguon')), tenSua: s(d.get('tenSua')), suaLuc: l(d.get('suaLuc')), xoa: d.get('xoa') as Tk['xoa'], tenXoa: s(d.get('tenXoa')), xoaLuc: l(d.get('xoaLuc')), luc: l(d.get('luc')), truoc: s(d.get('truoc')) });
 const thanhTm = (d: Tl): ThuMuc => ({ id: d.id, ten: s(d.get('ten')), cha: s(d.get('cha')), xoa: d.get('xoa') === true, luc: l(d.get('luc')) });
 
 /** Chỉ hỏi phần đổi từ mốc cũ, lùi 10 giây phòng hai máy ghi cùng lúc. Không có gì bị xóa hẳn khỏi danh sách nên không cần đếm lại. */
@@ -64,18 +65,33 @@ export const themTk = (t: { ten: string; tm: string; xem?: string; nguon?: strin
   } catch (e) { if (!(await daGhi(id, ban))) { p.don(); throw e; } }
   return { id, ban };
 });
+/** Bỏ các bản không còn là bản đang dùng hay bản trước. Chưa dọn được thì lần lưu sau dọn tiếp. */
+async function donBan(id: string) {
+  try {
+    const t = await docTk1(id);
+    if (!t?.truoc) return;
+    for (const b of (await getDocs(collection(db, 'dsTk', id, 'ban'))).docs) {
+      if (b.id === t.ban || b.id === t.truoc) continue;
+      const w = writeBatch(db);
+      w.delete(b.ref);
+      for (let i = 0; i < Number(b.get('phan')); i++) w.delete(doc(b.ref, 'phan', String(i).padStart(2, '0')));
+      await w.commit();
+    }
+  } catch { /* lần lưu sau dọn tiếp */ }
+}
 /** Lưu đè. `tu` là bản lúc mở: người khác đã lưu bản khác thì ném LechBan, chưa ghi gì. */
 export const luuTk = (id: string, tu: string, nd: NoiDungTk, n: Nguoi) => chay(async (): Promise<string> => {
   const kiem = (t: Tk | null) => { if (!t || t.xoa || t.ban !== tu) throw new LechBan(t); return t; };
   kiem(await docTk1(id));
   const ban = crypto.randomUUID(), p = await doPhan(doc(cTk, id, 'ban', ban), chuBan(nd.svg));
   try {
-    await runTransaction(db, async (w) => {
-      const d = await w.get(doc(cTk, id)), t = kiem(d.exists() ? thanhTk(d) : null);
+    await theoLanSua(lanSuaCua(n), (cung) => runTransaction(db, async (w) => {
+      const d = await w.get(doc(cTk, id)), t = kiem(d.exists() ? thanhTk(d) : null), truoc = t.truoc && cung(await w.get(doc(cTk, id, 'ban', t.ban))) ? t.truoc : t.ban;
       datBan(w, id, ban, nd, p, n);
-      w.update(doc(cTk, id), { ban, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp(), nk: ghiNk(w, 'sua', id, t.ten, n), luc: serverTimestamp() });
-    });
+      w.update(doc(cTk, id), { ban, truoc, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp(), nk: ghiNk(w, 'sua', id, t.ten, n), luc: serverTimestamp() });
+    }));
   } catch (e) { if (!(await daGhi(id, ban))) { p.don(); throw e; } }
+  void donBan(id);
   return ban;
 });
 /** Mở bản vẽ. Ghi nhật ký trước, máy chủ mới cho tải. */
@@ -91,7 +107,11 @@ export const moTk = (t: Pick<Tk, 'id' | 'ten'>, ban: string, n: Nguoi, ghi = '')
 });
 export const anhBan = (id: string, ban: string) => chay(async () => { const b = (await getDoc(doc(cTk, id, 'ban', ban))).get('anh') as Bytes | undefined; return b ? new Uint8Array(b.toUint8Array()) : null; });
 export interface BanTk { id: string; tenSua: string; luc: number; anh: Uint8Array<ArrayBuffer> }
-export const dsBan = (id: string, so: number) => chay(async () => (await getDocs(query(collection(db, 'dsTk', id, 'ban'), orderBy('luc', 'desc'), limit(so)))).docs.map((d): BanTk => ({ id: d.id, tenSua: s(d.get('tenSua')), luc: l(d.get('luc')), anh: new Uint8Array((d.get('anh') as Bytes).toUint8Array()) })));
+/** Bản đang dùng và bản trước đó. File có từ hồi giữ nhiều bản thì lấy bản mới nhất. */
+export const haiBan = (id: string) => chay(async (): Promise<{ nay: Tk | null; ds: BanTk[] }> => {
+  const [nay, r] = await Promise.all([docTk1(id), getDocs(query(collection(db, 'dsTk', id, 'ban'), orderBy('luc', 'desc'), limit(12)))]), truoc = nay?.truoc || r.docs.find((d) => d.id !== nay?.ban)?.id;
+  return { nay, ds: r.docs.filter((d) => d.id === nay?.ban || d.id === truoc).map((d) => ({ id: d.id, tenSua: s(d.get('tenSua')), luc: l(d.get('luc')), anh: new Uint8Array((d.get('anh') as Bytes).toUint8Array()) })) };
+});
 
 const doiTin = (id: string, viec: Viec, n: Nguoi, f: (t: Tk) => { d: Record<string, unknown>; ghi: string }) => chay(() => runTransaction(db, async (w) => {
   const r = doc(cTk, id), g = await w.get(r);
@@ -102,7 +122,7 @@ const doiTin = (id: string, viec: Viec, n: Nguoi, f: (t: Tk) => { d: Record<stri
 const conDung = (t: Tk) => { if (t.xoa) throw loiDs('File này đang ở thùng rác.'); };
 export const suaTinTk = (id: string, m: { ten: string; tm: string }, ghi: string, n: Nguoi) => doiTin(id, 'chuyen', n, (t) => { conDung(t); return { d: { ten: m.ten, tm: m.tm }, ghi }; });
 export const daXemTk = (id: string, n: Nguoi) => doiTin(id, 'xem', n, (t) => { conDung(t); return { d: { xem: '' }, ghi: t.xem }; });
-export const dungBanCu = (id: string, ban: string, ghi: string, n: Nguoi) => doiTin(id, 'khoiphuc', n, (t) => { conDung(t); return { d: { ban, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp() }, ghi }; });
+export const dungBanCu = (id: string, ban: string, ghi: string, n: Nguoi) => doiTin(id, 'khoiphuc', n, (t) => { conDung(t); return { d: { ban, truoc: t.ban, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp() }, ghi }; });
 export const boRac = (id: string, n: Nguoi) => doiTin(id, 'xoa', n, (t) => { conDung(t); return { d: { xoa: 'rac', tenXoa: n.ten, xoaLuc: serverTimestamp() }, ghi: '' }; });
 export const layRac = (id: string, n: Nguoi) => doiTin(id, 'khoiphuc', n, () => ({ d: { xoa: '', tenXoa: '', xoaLuc: serverTimestamp() }, ghi: 'Lấy lại từ thùng rác' }));
 /** Chỉ chủ xưởng. Đánh dấu trước rồi mới dọn nội dung: đứt mạng giữa chừng thì bấm lại vẫn dọn tiếp được. */

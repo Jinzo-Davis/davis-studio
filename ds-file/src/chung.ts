@@ -31,7 +31,6 @@ export function bao(chu: string) {
 /** Hộp hỏi. Trả về vị trí nút đã bấm (nút đầu là nút chính), hoặc -1 nếu đóng. */
 /** Giờ và ngày, như 10:30 25-12. */
 export const gioNgay = (l: number) => new Date(l).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-export const CHUA_GIU = ' Chưa giữ được bản cũ: quản trị cần dán quy tắc Firebase mới.';
 export const hoi = (tieuDe: string, noiDung: string, nut: string[]) => hoiForm(tieuDe, `<p>${thoat(noiDung)}</p>`, nut);
 /** Như `hoi` nhưng nội dung là HTML đã được thoát ký tự. */
 export function hoiForm(tieuDe: string, html: string, nut: string[]): Promise<number> {

@@ -1,22 +1,16 @@
-# Thử giữ bản cũ khi lưu đè
+# Thử lấy lại bản trước khi lưu đè
 
-**Trước khi thử:** đưa bản app mới vào bản chính, rồi mới dán quy tắc `firebase/firestore.rules` (cách dán: mục 1 trong DS-FILE-FIREBASE.md). Dán trước thì app cũ không lưu đè được mẫu demo và đơn.
+Mỗi mẫu demo, mỗi đơn (phần demo và phần cắt) và mỗi file trong Kho thiết kế giữ **một** bản trước lần sửa gần nhất. Một người bấm Lưu nhiều lần trong 12 giờ tính là một lần sửa.
 
-## Mẫu demo
-1. Mở **Demo**, **Thư viện demo**, bấm **Sửa mẫu gốc** ở một mẫu nháp. Sửa, bấm **Lưu**, làm hai lần.
-2. Vào lại Thư viện demo, bấm **Bản cũ** dưới mẫu đó: thấy hai bản trước, có ảnh, giờ, người lưu, người thay.
-3. **Mở xem**: bản cũ mở ra tab riêng, không ảnh hưởng mẫu.
-4. **Khôi phục**: bản cũ thành bản đang dùng. Bản vừa bị thay cũng vào danh sách.
+- **Kho thiết kế:** **Khác**, **Lấy lại bản trước**. Hai bản đổi chỗ cho nhau.
+- **Thư viện demo và Chờ chốt demo:** nút **Bản trước**, chỉ admin và chủ xưởng thấy. Khách đã chốt demo thì phải chuyển đơn về "Khách cần sửa" mới khôi phục demo được.
+- **File .svg trên NAS (admin):** **Mở**, **Bản tự lưu**, dòng "Trước khi lưu đè", giữ 7 ngày trong máy đang dùng.
+- **Nhân viên lỡ đóng bản chưa lưu:** bấm tên mình ở góc phải, **Bản tự lưu trong máy**.
 
-## Đơn khách
-Trong **Chờ chốt demo**, mỗi đơn có nút **Bản cũ**, gồm cả demo và file cắt. Khách đã chốt demo thì phải chuyển đơn về "Khách cần sửa" mới khôi phục demo được.
+Máy chủ bắt buộc giữ bản trước mỗi lần lưu đè. Admin xóa hẳn mẫu hoặc đơn thì không khôi phục được.
 
-Đang mở bản vẽ thì bấm **Demo**, **Bản cũ của bản đang mở**.
+# Thử chuyển đơn và số điện thoại
 
-## File trên NAS
-Lưu đè file .svg thì nội dung trước đó được giữ trong máy đang dùng 7 ngày: **Mở**, **Bản tự lưu**, dòng "Trước khi lưu đè".
-
-## Cần nhớ
-- Quy tắc trên máy chủ bắt buộc giữ bản cũ mỗi lần lưu đè; nhân viên không sửa, không xóa được bản cũ.
-- Bản cũ có từ lúc dán quy tắc mới trở đi. Những lần lưu đè trước đó không lấy lại được.
-- Admin xóa hẳn mẫu hoặc đơn thì không khôi phục được từ app. Thùng rác thuộc bước sau.
+1. Nhân viên tạo đơn: không còn ô số điện thoại.
+2. Admin mở **Chờ chốt demo**, bấm **Nhập số điện thoại** ngay dưới tên khách. Chưa có số thì khách chưa xem được demo.
+3. Admin bấm **Chuyển người** dưới tên người thiết kế, chọn người làm tiếp. Muốn chuyển nhiều đơn: chọn người ở ô **Người thiết kế**, tích ô trên cùng, rồi **Chuyển đơn**.

@@ -90,7 +90,7 @@ async function doiMatKhau() {
     try { await mc.doiMatKhau(cu, moi); return bao('Đã đổi mật khẩu.'); } catch (e) { nhac = (e as Error).message; }
   }
 }
-export const menuToi = () => `<details class="menu toi"><summary>${thoat(toi!.ten)}</summary><div><p class="mo nho">${thoat(toi!.email)}</p>${toi!.quanTri ? '<button id="nv">Nhân viên</button>' : ''}<button id="doimk">Đổi mật khẩu</button><button id="thoatra">Đăng xuất</button></div></details>`;
+export const menuToi = (them = '') => `<details class="menu toi"><summary>${thoat(toi!.ten)}</summary><div><p class="mo nho">${thoat(toi!.email)}</p>${toi!.quanTri ? '<button id="nv">Nhân viên</button>' : ''}${them}<button id="doimk">Đổi mật khẩu</button><button id="thoatra">Đăng xuất</button></div></details>`;
 export function ganMenuToi(duocRoi: () => Promise<boolean>, manNhanVien: () => void) {
   const dong = () => { document.querySelector<HTMLDetailsElement>('.toi')!.open = false; };
   $('#nv')?.addEventListener('click', () => { dong(); manNhanVien(); });

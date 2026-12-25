@@ -63,12 +63,20 @@ service cloud.firestore {
         allow delete: if laQuanLy();
       }
     }
-    // Nội dung bản vẽ: `tenSua`, `luc` ghi ai lưu, lúc nào.
+    // Nội dung bản vẽ, kèm ai lưu, lúc nào. `khoi`: bản do admin lấy lại từ bản trước.
     function noiDungOk() {
-      return request.resource.data.keys().hasOnly(['b', 'tenSua', 'luc'])
+      return request.resource.data.keys().hasOnly(['b', 'tenSua', 'luc', 'sua', 'khoi'])
         && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000
         && (!('tenSua' in request.resource.data) || (request.resource.data.tenSua is string && request.resource.data.tenSua.size() <= 200))
-        && (!('luc' in request.resource.data) || request.resource.data.luc == request.time);
+        && (!('luc' in request.resource.data) || request.resource.data.luc == request.time)
+        && (!('sua' in request.resource.data) || request.resource.data.sua == request.auth.uid)
+        && (!('khoi' in request.resource.data) || (request.resource.data.khoi == true && laQuanLy()));
+    }
+    function ghiDeOk() { return noiDungOk() && request.resource.data.keys().hasAll(['tenSua', 'luc', 'sua']); }
+    // Chỉ giữ một bản trước. Một người lưu nhiều lần trong 12 giờ tính là một lần sửa:
+    // bản giữ lại vẫn là bản có trước khi người đó bắt đầu, nên bấm Lưu hai lần không làm mất nó.
+    function cungLanSua(d) {
+      return d.get('sua', '') == request.auth.uid && !d.get('khoi', false) && d.luc > request.time - duration.value(12, 'h');
     }
     // Thư viện demo: nhân viên đọc, thêm, sửa; admin xoá
     match /dsDemo/{id} {
@@ -84,17 +92,18 @@ service cloud.firestore {
       allow delete: if laQuanLy();
       function cha() { return get(/databases/$(database)/documents/dsDemo/$(id)).data; }
       function banDang(phan) { return get(/databases/$(database)/documents/dsDemo/$(id)/noiDung/$(phan)).data; }
-      function khoaCu(phan) { return phan + '-' + string(cha().luc.toMillis()); }
       // Ghi đè bản vẽ thì bản trước phải được chép vào banCu ngay trong cùng một lần ghi.
-      function daGiuBanCu(phan, truoc, sau) {
-        return sau.b == truoc.b || getAfter(/databases/$(database)/documents/dsDemo/$(id)/banCu/$(khoaCu(phan))).data.b == truoc.b;
+      function daGiuBanCu(phan, truoc) {
+        return (cungLanSua(truoc) && exists(/databases/$(database)/documents/dsDemo/$(id)/banCu/$(phan)))
+          || getAfter(/databases/$(database)/documents/dsDemo/$(id)/banCu/$(phan)).data.b == truoc.b;
       }
-      // Các bản trước khi bị lưu đè. Không ai sửa được.
+      // Bản trước khi bị lưu đè, mỗi phần một bản.
       match /banCu/{k} {
         allow read: if coThietKe();
-        allow create: if coThietKe()
+        allow create, update: if coThietKe()
           && request.resource.data.keys().hasOnly(['phan', 'b', 'tenSua', 'luc', 'de', 'tenDe', 'giu'])
-          && request.resource.data.phan == 'svg' && k == khoaCu(request.resource.data.phan)
+          && request.resource.data.phan == 'svg' && k == request.resource.data.phan
+          && (!exists(/databases/$(database)/documents/dsDemo/$(id)/banCu/$(k)) || !cungLanSua(banDang(k)))
           && request.resource.data.b == banDang(request.resource.data.phan).b
           && request.resource.data.tenSua == banDang(request.resource.data.phan).get('tenSua', cha().tenSua)
           && request.resource.data.luc == banDang(request.resource.data.phan).get('luc', cha().luc)
@@ -106,7 +115,7 @@ service cloud.firestore {
       match /noiDung/{phan} {
         allow read: if coThietKe();
         allow create: if coThietKe() && phan == 'svg' && noiDungOk();
-        allow update: if coThietKe() && phan == 'svg' && noiDungOk() && daGiuBanCu(phan, resource.data, request.resource.data);
+        allow update: if coThietKe() && phan == 'svg' && ghiDeOk() && daGiuBanCu(phan, resource.data);
         allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDemo/$(id));
       }
     }
@@ -117,7 +126,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['khach', 'sdt', 'mauDa', 'ghiChu', 'giao', 'tenGiao', 'tao', 'tenTao', 'taoLuc', 'tt', 'thang', 'coCat', 'anh', 'sua', 'tenSua', 'luc', 'web', 'kho'])
           && d.get('kho', '') in ['', 'hanoi', 'hcm', 'xuong']
           && d.khach is string && d.khach.size() <= 100
-          && d.sdt is string && d.sdt.matches('[0-9]{9,15}')
+          && d.sdt is string && d.sdt.matches('([0-9]{9,15})?')
           && d.mauDa is string && d.mauDa.size() <= 60
           && d.ghiChu is string && d.ghiChu.size() <= 500
           && d.giao is string && d.giao.size() > 0 && d.giao.size() <= 128
@@ -136,26 +145,27 @@ service cloud.firestore {
         && cua(request.resource.data)
         && request.resource.data.tao == request.auth.uid && request.resource.data.taoLuc == request.time
         && request.resource.data.tt == 'thietke' && !('web' in request.resource.data);
-      // Chỉ admin đổi được người phụ trách.
+      // Chỉ admin đổi được người phụ trách và số điện thoại khách. Đơn chưa có số thì khách chưa xem được demo.
       allow update: if cua(resource.data) && hopLe(request.resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tao', 'tenTao', 'taoLuc'])
         // `web` là việc khách làm trên Studio, chỉ máy chủ ghi. Người của xưởng chỉ được gỡ đi khi đã xử lý.
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['web']) || !('web' in request.resource.data))
-        && (laQuanLy() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['giao', 'tenGiao']));
+        && (laQuanLy() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['giao', 'tenGiao', 'sdt']));
       allow delete: if laQuanLy();
       function cha() { return get(/databases/$(database)/documents/dsDon/$(ma)).data; }
       function banDang(phan) { return get(/databases/$(database)/documents/dsDon/$(ma)/noiDung/$(phan)).data; }
-      function khoaCu(phan) { return phan + '-' + string(cha().luc.toMillis()); }
       // Ghi đè bản vẽ thì bản trước phải được chép vào banCu ngay trong cùng một lần ghi.
-      function daGiuBanCu(phan, truoc, sau) {
-        return sau.b == truoc.b || getAfter(/databases/$(database)/documents/dsDon/$(ma)/banCu/$(khoaCu(phan))).data.b == truoc.b;
+      function daGiuBanCu(phan, truoc) {
+        return (cungLanSua(truoc) && exists(/databases/$(database)/documents/dsDon/$(ma)/banCu/$(phan)))
+          || getAfter(/databases/$(database)/documents/dsDon/$(ma)/banCu/$(phan)).data.b == truoc.b;
       }
-      // Các bản trước khi bị lưu đè. Không ai sửa được.
+      // Bản trước khi bị lưu đè, mỗi phần một bản.
       match /banCu/{k} {
         allow read: if cua(cha());
-        allow create: if cua(cha())
+        allow create, update: if cua(cha())
           && request.resource.data.keys().hasOnly(['phan', 'b', 'tenSua', 'luc', 'de', 'tenDe', 'giu'])
-          && request.resource.data.phan in ['demo', 'cat'] && k == khoaCu(request.resource.data.phan)
+          && request.resource.data.phan in ['demo', 'cat'] && k == request.resource.data.phan
+          && (!exists(/databases/$(database)/documents/dsDon/$(ma)/banCu/$(k)) || !cungLanSua(banDang(k)))
           && request.resource.data.b == banDang(request.resource.data.phan).b
           && request.resource.data.tenSua == banDang(request.resource.data.phan).get('tenSua', cha().tenSua)
           && request.resource.data.luc == banDang(request.resource.data.phan).get('luc', cha().luc)
@@ -171,7 +181,7 @@ service cloud.firestore {
         // Khách đã chốt thì bản demo khoá lại; muốn sửa phải chuyển đơn về "Khách cần sửa".
         function ghiDuoc() { return phan in ['demo', 'cat'] && cua(donSau()) && (phan == 'cat' || !(donSau().tt in ['dachot', 'dacat'])) && noiDungOk(); }
         allow create: if ghiDuoc();
-        allow update: if ghiDuoc() && daGiuBanCu(phan, resource.data, request.resource.data);
+        allow update: if ghiDuoc() && ghiDeOk() && daGiuBanCu(phan, resource.data);
         allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDon/$(ma));
       }
       // Lịch sử khách gửi yêu cầu và xác nhận: chỉ máy chủ ghi, không ai sửa được.
@@ -276,8 +286,8 @@ service cloud.firestore {
     match /dsTk/{id} {
       function banOk(b) { return b is string && existsAfter(/databases/$(database)/documents/dsTk/$(id)/ban/$(b)); }
       function chung(d) {
-        return d.keys().hasOnly(['ten', 'tm', 'ban', 'xem', 'nguon', 'sua', 'tenSua', 'suaLuc', 'xoa', 'tenXoa', 'xoaLuc', 'nk', 'luc'])
-          && d.ten is string && d.ten.size() > 0 && d.ten.size() <= 200
+        return d.keys().hasOnly(['ten', 'tm', 'ban', 'xem', 'nguon', 'sua', 'tenSua', 'suaLuc', 'xoa', 'tenXoa', 'xoaLuc', 'nk', 'luc', 'truoc'])
+          && d.get('truoc', '') is string && d.ten is string && d.ten.size() > 0 && d.ten.size() <= 200
           && d.tm is string && d.tm.size() > 0 && d.tm.size() <= 60
           && d.xem is string && d.xem.size() <= 500
           && d.nguon is string && d.nguon.size() <= 200
@@ -287,16 +297,29 @@ service cloud.firestore {
       }
       allow read: if coThietKe();
       allow create: if coThietKe() && id.matches('[0-9a-f-]{36}') && chung(request.resource.data)
+        && (request.resource.data.nguon == '' || laQuanLy()) && request.resource.data.get('truoc', '') == ''
         && request.resource.data.xoa == '' && request.resource.data.sua == request.auth.uid && request.resource.data.suaLuc == request.time
         && banOk(request.resource.data.ban) && daGhi(request.resource.data.nk, id, ['tao']);
       function doi() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function doiBan() { return doi().hasAny(['ban', 'sua', 'tenSua', 'suaLuc']); }
       function doiXoa() { return doi().hasAny(['xoa', 'tenXoa', 'xoaLuc']); }
-      // Lưu đè hoặc dùng lại bản cũ.
+      function banNay() { return get(/databases/$(database)/documents/dsTk/$(id)/ban/$(resource.data.ban)).data; }
+      // `truoc` là bản trước duy nhất được giữ. Cùng một lần sửa thì giữ nguyên, sang lần sửa khác thì là bản vừa bị thay.
+      function giuTruoc() {
+        return resource.data.get('truoc', '') != '' && cungLanSua(banNay())
+          ? request.resource.data.truoc == resource.data.truoc
+          : request.resource.data.truoc == resource.data.ban;
+      }
+      // Lấy lại bản trước: hai bản đổi chỗ cho nhau.
+      function layLai() {
+        return request.resource.data.truoc == resource.data.ban && resource.data.get('truoc', '') in ['', request.resource.data.ban]
+          && exists(/databases/$(database)/documents/dsTk/$(id)/ban/$(request.resource.data.ban)) && daGhi(request.resource.data.nk, id, ['khoiphuc']);
+      }
       function suaBan() {
-        return doi().hasOnly(['ban', 'sua', 'tenSua', 'suaLuc', 'xem', 'nk', 'luc']) && resource.data.xoa == ''
+        return doi().hasOnly(['ban', 'sua', 'tenSua', 'suaLuc', 'xem', 'nk', 'luc', 'truoc']) && resource.data.xoa == ''
           && request.resource.data.sua == request.auth.uid && request.resource.data.suaLuc == request.time
-          && banOk(request.resource.data.ban) && daGhi(request.resource.data.nk, id, ['sua', 'khoiphuc']);
+          && request.resource.data.ban != resource.data.ban && banOk(request.resource.data.ban)
+          && ((giuTruoc() && daGhi(request.resource.data.nk, id, ['sua'])) || layLai());
       }
       function suaTin() {
         return doi().hasOnly(['ten', 'tm', 'xem', 'nk', 'luc']) && resource.data.xoa == '' && daGhi(request.resource.data.nk, id, ['chuyen', 'xem']);
@@ -320,7 +343,10 @@ service cloud.firestore {
           && request.resource.data.tenSua is string && request.resource.data.tenSua.size() <= 200
           && request.resource.data.sua == request.auth.uid && request.resource.data.luc == request.time
           && getAfter(/databases/$(database)/documents/dsTk/$(id)).data.ban == ban;
-        allow delete: if isAdmin() && get(/databases/$(database)/documents/dsTk/$(id)).data.xoa == 'han';
+        // Bản không còn là bản đang dùng hay bản trước thì dọn đi cho nhẹ.
+        function thua(d) { return d.get('truoc', '') != '' && d.truoc != ban && d.ban != ban; }
+        allow delete: if (isAdmin() && get(/databases/$(database)/documents/dsTk/$(id)).data.xoa == 'han')
+          || (coThietKe() && thua(get(/databases/$(database)/documents/dsTk/$(id)).data));
         match /phan/{so} {
           // Phải vừa ghi nhật ký mở file thì mới tải được bản vẽ.
           allow get: if coThietKe() && get(/databases/$(database)/documents/dsTk/$(id)).data.xoa != 'han'
@@ -329,7 +355,7 @@ service cloud.firestore {
             && id.matches('[0-9a-f-]{36}') && ban.matches('[0-9a-f-]{36}') && so.matches('[0-9]{2}') && int(so) < 12
             && request.resource.data.keys().hasOnly(['b'])
             && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
-          allow delete: if coThietKe() && (!exists(/databases/$(database)/documents/dsTk/$(id)/ban/$(ban))
+          allow delete: if coThietKe() && (!existsAfter(/databases/$(database)/documents/dsTk/$(id)/ban/$(ban))
             || (isAdmin() && get(/databases/$(database)/documents/dsTk/$(id)).data.xoa == 'han'));
         }
       }

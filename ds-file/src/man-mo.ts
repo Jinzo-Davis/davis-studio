@@ -8,7 +8,7 @@ interface The { ten: string; chu: string; tep: FileSystemFileHandle; luc: number
 const TOI_DA = 200;
 
 /** Danh sách bản tự lưu trong máy này: bản lỡ bấm "Không lưu" và các mốc cũ hơn. */
-async function hoiCu(): Promise<boolean> {
+export async function hoiCu(): Promise<boolean> {
   const ds = await dsCu(), luc = (l: number) => new Date(l).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   const cho = hoiForm('Bản tự lưu trong máy này', ds.length ? `<ul class="ds cu">${ds.map((b, i) => `<li><button data-cu="${i + 1}"><span>${thoat(b.ten)}</span><em>${b.de ? 'Trước khi lưu đè' : b.bo ? 'Đã đóng, không lưu' : 'Mốc tự lưu'}, ${luc(b.luc)}</em></button></li>`).join('')}</ul><p class="mo nho">Bấm một bản để mở ra tab riêng. App giữ các bản này trong 7 ngày.</p>` : '<p>Chưa có bản nào. App tự giữ một mốc mỗi 5 phút lúc đang vẽ, giữ bản đóng mà không lưu, và bản cũ của file bị lưu đè.</p>', ['Đóng']);
   document.querySelectorAll<HTMLElement>('#hoi [data-cu]').forEach((b) => { b.onclick = () => $<HTMLDialogElement>('#hoi').close(b.dataset.cu); });

@@ -2,7 +2,7 @@
 import { khongDau } from '../../loi/hinh-hoc';
 import { ghiSvg } from '../../loi/svg';
 import { bv, daLuuDemo, giuBan, moDemo, noiMau, type MauGoc } from './ban-ve';
-import { $, bao, CHUA_GIU, gioNgay, hoi, hoiForm, thoat } from './chung';
+import { $, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuGoc, thanhAnh } from './man-anh';
 import * as mc from './may-chu';
@@ -33,7 +33,7 @@ export async function manDemo(veLai: () => void) {
     const q = tim.value.trim().split(/\s+/).map(tim1).filter(Boolean), loc = ds.filter((m) => q.every((t) => tim1(m.ma + m.ten).includes(t)));
     anh.forEach(URL.revokeObjectURL);
     anh = loc.map((m) => URL.createObjectURL(new Blob([m.anh])));
-    nd.innerHTML = loc.length ? `<div class="luoi-the">${loc.map((m, i) => `<div class="the demo"><button class="mo1" data-mo="${m.id}"><span class="hinh"><img src="${anh[i]}" alt="" loading="lazy"></span><span class="chu"><b>${thoat(m.ma)}</b><span class="mo nho">${thoat(m.ten || 'Không ghi tên')}</span></span></button><div class="viec"><button class="nut" data-sua="${m.id}">Sửa mẫu gốc</button><button class="nut" data-cu="${m.id}">Bản cũ</button>${toi?.quanLy ? `<button class="nut" data-xoa="${m.id}">Xóa</button>` : ''}</div></div>`).join('')}</div>`
+    nd.innerHTML = loc.length ? `<div class="luoi-the">${loc.map((m, i) => `<div class="the demo"><button class="mo1" data-mo="${m.id}"><span class="hinh"><img src="${anh[i]}" alt="" loading="lazy"></span><span class="chu"><b>${thoat(m.ma)}</b><span class="mo nho">${thoat(m.ten || 'Không ghi tên')}</span></span></button><div class="viec"><button class="nut" data-sua="${m.id}">Sửa mẫu gốc</button>${toi?.quanLy ? `<button class="nut" data-cu="${m.id}">Bản trước</button><button class="nut" data-xoa="${m.id}">Xóa</button>` : ''}</div></div>`).join('')}</div>`
       : `<div class="trong"><p>${q.length ? 'Không có mẫu nào khớp.' : 'Thư viện chưa có mẫu nào. Vẽ xong một mẫu, bấm Demo rồi chọn "Lưu vào thư viện".'}</p></div>`;
     const bam = (s: 'mo' | 'sua' | 'cu' | 'xoa', f: (m: mc.Demo) => Promise<void>) => nd.querySelectorAll<HTMLElement>(`[data-${s}]`).forEach((b) => {
       b.onclick = async () => {
@@ -80,11 +80,11 @@ async function soat(cu: MauGoc): Promise<string | null> {
 async function ghiMau(id: string, ma: string, ten: string) {
   const { hinh, giong } = bv;
   bao('Đang lưu vào thư viện…');
-  const giu = await mc.ghiDemo(id, { ma, ten, anh: new Uint8Array(await (await anhNho(hinh)).arrayBuffer()), svg: ghiSvg(hinh, giong) }, toi!);
+  await mc.ghiDemo(id, { ma, ten, anh: new Uint8Array(await (await anhNho(hinh)).arrayBuffer()), svg: ghiSvg(hinh, giong) }, toi!);
   // Đã ghi xong; không đọc lại được mốc thì lần lưu sau chỉ hỏi thêm một câu.
   const luc = (await mc.docDemo(id).catch(() => null))?.luc ?? 0;
   daLuuDemo({ id, ma, ten, luc }, hinh, giong);
-  bao(`Đã lưu ${ma} vào thư viện demo.${giu ? '' : CHUA_GIU}`);
+  bao(`Đã lưu ${ma} vào thư viện demo.`);
 }
 const coHinh = () => bv.hinh.some((h) => !h.an) || (bao('Bản vẽ chưa có hình nào.'), false);
 noiMau.luu = async () => {

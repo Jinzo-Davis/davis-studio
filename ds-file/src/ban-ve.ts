@@ -28,7 +28,7 @@ export const noiDon = { luu: async (): Promise<boolean> => false };
 /** Ghi bản đang mở vào mẫu gốc của nó; man-demo.ts gắn vào. */
 export const noiMau = { luu: async (): Promise<boolean> => false };
 /** Lưu đè vào Kho thiết kế và ghi nhật ký đưa ra ngoài; man-kho.ts gắn vào. */
-export const noiKho = { luu: async (): Promise<boolean> => false, xuat: (_: string) => {} };
+export const noiKho = { luu: async (): Promise<boolean> => false, /** Lưu thành file mới trong kho. */ moi: async (): Promise<boolean> => false, /** Người này được dùng file trên máy và NAS. */ duocNas: () => true, xuat: (_: string) => {} };
 interface Nhap { kho?: CuaKho; tuKho?: CuaKho; don?: CuaDon; luc?: number; ten: string; svg: string; tep?: FileSystemFileHandle; goc: string | null; demo?: MauGoc; tuMau?: MauGoc; daLuu?: boolean; bo?: boolean; /** Nội dung file trên NAS ngay trước khi bị lưu đè. */ de?: boolean }
 
 export const bv = {
@@ -113,7 +113,7 @@ function nap(b: Ban) {
 function catDi() { ghiNgay(); cat.set(dangO, lay()); }
 export const maBan = () => dangO;
 export interface TabMo { id: string; ten: string; sua: boolean; dang: boolean }
-export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc; kho?: CuaKho } = bv) => (b.don ? `Đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.kho ? `File gốc: ${b.ten}` : b.ten);
+export const tenBan = (b: { ten: string; don?: CuaDon; demo?: MauGoc; kho?: CuaKho } = bv) => (b.don ? `Đơn ${b.ten.replace(/ - file cat$/, '')}` : b.demo ? `Mẫu gốc: ${b.ten}` : b.kho ? `Kho: ${b.ten}` : b.ten);
 export const dsTab = (suaNay = daSua()): TabMo[] => thuTu.map((id) => { const b = cat.get(id); return { id, ten: tenBan(b ?? bv), sua: b ? b.sua : suaNay, dang: id === dangO }; });
 export const coSua = () => dsTab().some((t) => t.sua);
 
@@ -494,10 +494,10 @@ export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle
 /** Hình nhập từ file ngoài là bản vẽ mới: không giữ liên kết để không ghi đè file gốc. */
 export const moNhapNgoai = (ten: string, hinh: Hinh[], giong: Giong = { d: [], n: [] }, daLuu = false, tuKho?: CuaKho) => moBan({ hinh, ten, goc: null, giong, daLuu, tuKho });
 
-/** Mở file trong Kho thiết kế: lấy bản sao, hoặc sửa chính file đó. */
-export async function moCuaKho(chu: string, k: CuaKho, saoChep: boolean) {
-  const san = !saoChep && (await timTab((b) => b.kho?.id === k.id));
-  return moBan({ hinh: docSvg(chu), ten: k.ten, goc: null, giong: docGiong(chu), daLuu: true, ...(saoChep ? { tuKho: k } : { kho: k }) }, san || undefined, !!san && san.kho!.ban !== k.ban);
+/** Mở file trong Kho thiết kế. Bấm Lưu là lưu đè; tạo đơn demo thì bản vẽ chuyển sang đơn, file trong kho không đổi. */
+export async function moCuaKho(chu: string, k: CuaKho) {
+  const san = await timTab((b) => b.kho?.id === k.id);
+  return moBan({ hinh: docSvg(chu), ten: k.ten, goc: null, giong: docGiong(chu), daLuu: true, kho: k }, san, !!san && san.kho!.ban !== k.ban);
 }
 /** Vừa ghi vào kho. Bản của đơn hoặc của mẫu demo thì vẫn thuộc chỗ cũ, trong kho chỉ là một bản chép. */
 export function daLuuKho(k: CuaKho, hinh: Hinh[], giong: Giong) {
@@ -566,7 +566,7 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
   }
   if (!bv.don && !banMoi && (bv.demo || (bv.tuMau && !bv.tep))) {
     if (dangLuu) return false;
-    const m = bv.demo ?? bv.tuMau!, c = bv.demo ? 1 : await hoi('Lưu vào đâu?', `Bản này mở ra từ mẫu "${[m.ma, m.ten].filter(Boolean).join(' ')}" trong Thư viện demo. Lưu đè thì từ nay cả xưởng mở mẫu này sẽ thấy bản mới.`, ['Lưu thành file riêng', 'Lưu đè mẫu gốc', 'Hủy']);
+    const m = bv.demo ?? bv.tuMau!, c = bv.demo ? 1 : await hoi('Lưu vào đâu?', `Bản này mở ra từ mẫu "${[m.ma, m.ten].filter(Boolean).join(' ')}" trong Thư viện demo. Lưu đè thì từ nay cả xưởng mở mẫu này sẽ thấy bản mới.`, ['Lưu thành file mới', 'Lưu đè mẫu gốc', 'Hủy']);
     if (c === 1) {
       dangLuu = true;
       try { return await noiMau.luu(); } finally { dangLuu = false; }
@@ -574,6 +574,11 @@ async function luuBan(banMoi: boolean): Promise<boolean> {
     if (c !== 0) return false;
   }
   if (dangLuu) return false;
+  // Bản mới thì vào Kho thiết kế. Chỉ admin lưu ra máy hoặc NAS, và lưu tiếp vào file đã mở từ đó.
+  if (!noiKho.duocNas() || (!banMoi && !bv.tep)) {
+    dangLuu = true;
+    try { return await noiKho.moi(); } finally { dangLuu = false; }
+  }
   dangLuu = true;
   const { hinh, giong } = bv, svg = noiDung();
   try {

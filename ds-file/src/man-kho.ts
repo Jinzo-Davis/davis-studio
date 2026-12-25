@@ -79,40 +79,41 @@ noiKho.luu = async () => {
       try {
         const ban = await kho.luuTk(k.id, tu, nd, toi!);
         daLuuKho({ ...k, ban }, hinh, giong);
-        bao(`Đã lưu đè "${k.ten}" trong kho. Bản trước nằm trong Bản cũ.`);
+        bao(`Đã lưu đè "${k.ten}" trong kho.`);
         return true;
       } catch (e) {
         if (!(e instanceof kho.LechBan)) throw e;
         const n = e.nay, con = n && !n.xoa;
-        const c = await hoi(con ? 'File gốc vừa có người khác sửa' : 'File gốc không còn trong kho', con ? `${n.tenSua} đã lưu file này lúc ${gioNgay(n.suaLuc)}, sau khi mình mở. Nên lưu thành file mới để không mất phần của ai.` : n?.xoa === 'rac' ? `${n.tenXoa} đã bỏ file này vào thùng rác.` : 'File này đã bị xóa hẳn.', con ? ['Lưu thành file mới', 'Ghi đè', 'Hủy'] : ['Lưu thành file mới', 'Hủy']);
+        const c = await hoi(con ? 'File này vừa có người khác sửa' : 'File này không còn trong kho', con ? `${n.tenSua} đã lưu file này lúc ${gioNgay(n.suaLuc)}, sau khi mình mở. Nên lưu thành file mới để không mất phần của ai.` : n?.xoa === 'rac' ? `${n.tenXoa} đã bỏ file này vào thùng rác.` : 'File này đã bị xóa hẳn.', con ? ['Lưu thành file mới', 'Ghi đè', 'Hủy'] : ['Lưu thành file mới', 'Hủy']);
         if (con && c === 1) { tu = n.ban; continue; }
         if (c !== 0) return false;
         const ten = `${k.ten} (${toi!.ten})`.slice(0, 200);
         daLuuKho({ ...(await kho.themTk({ ten, tm: n?.tm ?? 'mau' }, nd, toi!)), ten }, hinh, giong);
-        bao(`Đã lưu thành file mới "${ten}", cùng thư mục với file gốc.`);
+        bao(`Đã lưu thành file mới "${ten}", cùng thư mục với file cũ.`);
         return true;
       }
     }
   } catch (e) { await khongLuu(e); return false; }
 };
 let mucGan = 'mau';
-export const luuVaoKho = () => giuBan(async () => {
-  if (!coHinh()) return;
+noiKho.duocNas = () => !!toi?.quanLy;
+noiKho.moi = async (): Promise<boolean> => {
+  if (!coHinh()) return false;
   const { hinh, giong } = bv;
   let ten = bv.ten, tm = mucGan, nhac = '';
-  try { await lamMoi(); } catch (e) { return void (await khongLuu(e)); }
+  try { await lamMoi(); } catch (e) { await khongLuu(e); return false; }
   for (;;) {
     const c = dungCay();
     const g = await hoiForm('Lưu vào Kho thiết kế', `<label class="o">Tên file<input type="text" id="kten" maxlength="200" autocomplete="off" value="${thoat(ten)}"></label><label class="o">Thư mục<select id="ktm">${chonMuc(c, tm)}</select></label>${nhac ? `<p class="canh" role="alert">${thoat(nhac)}</p>` : ''}`, ['Lưu vào kho', 'Hủy']);
-    if (g !== 0) return;
+    if (g !== 0) return false;
     ten = $<HTMLInputElement>('#kten').value.trim(); tm = $<HTMLSelectElement>('#ktm').value;
     if (!ten) { nhac = 'Nhập tên file.'; continue; }
     const cu = trungTen(c, tm, ten);
     let de = false;
     if (cu) {
-      const h = await hoi('Thư mục này đã có file cùng tên', `"${cu.ten}", ${cu.tenSua} lưu lúc ${gioNgay(cu.suaLuc)}. Lưu đè thì bản trước vẫn nằm trong Bản cũ.`, ['Đặt tên khác', 'Lưu đè file đó', 'Hủy']);
+      const h = await hoi('Thư mục này đã có file cùng tên', `"${cu.ten}", ${cu.tenSua} lưu lúc ${gioNgay(cu.suaLuc)}. Lưu đè thì vẫn lấy lại được bản trước.`, ['Đặt tên khác', 'Lưu đè file đó', 'Hủy']);
       if (h === 0) { nhac = 'Đặt tên khác cho file này.'; continue; }
-      if (h !== 1) return;
+      if (h !== 1) return false;
       de = true;
     }
     try {
@@ -120,13 +121,15 @@ export const luuVaoKho = () => giuBan(async () => {
       const nd = await noiDung(hinh, giong), k: CuaKho = de ? { id: cu!.id, ten: cu!.ten, ban: await kho.luuTk(cu!.id, cu!.ban, nd, toi!) } : { ...(await kho.themTk({ ten, tm }, nd, toi!)), ten };
       mucGan = tm;
       daLuuKho(k, hinh, giong);
-      return bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Từ giờ bấm Lưu là lưu vào file này trong kho.'}`);
+      bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Từ giờ bấm Lưu là lưu vào file này trong kho.'}`);
+      return true;
     } catch (e) {
       nhac = e instanceof kho.LechBan ? 'File đó vừa có người khác đổi. Bấm lưu lại để xem bản mới nhất.' : `Chưa lưu được. ${nhacQuyen((e as Error).message)}`;
       if (e instanceof kho.LechBan) await lamMoi().catch(() => {});
     }
   }
-});
+};
+export const luuVaoKho = () => giuBan(noiKho.moi);
 
 // ---- Ảnh nhỏ: mỗi bản một ảnh không đổi, nhớ luôn trong máy
 async function anhCua(t: { id: string; ban: string }): Promise<Blob | null> {
@@ -138,32 +141,31 @@ async function anhCua(t: { id: string; ban: string }): Promise<Blob | null> {
   return new Blob([b]);
 }
 
-/** Các bản cũ của một file: xem, hoặc dùng lại. */
+/** Bản trước lần sửa gần nhất: xem, hoặc lấy lại. */
 export async function manBanKho(t: { id: string; ten: string }, quayLai: () => void, veLai: () => void) {
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Bản cũ</span></div><button id="ve">Quay lại</button></header>
-<div class="than"><main class="mo-file"><div class="hang"><h1>Bản cũ: ${thoat(t.ten)}</h1></div><p class="mo">Mỗi lần lưu đè, bản trước đều được giữ. Dùng lại bản cũ thì bản hiện nay cũng vẫn nằm ở đây.</p><p class="canh" id="dloi" hidden></p><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
+  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Bản trước</span></div><button id="ve">Quay lại</button></header>
+<div class="than"><main class="mo-file"><div class="hang"><h1>Bản trước: ${thoat(t.ten)}</h1></div><p class="mo">App giữ một bản trước lần sửa gần nhất. Một người lưu nhiều lần trong ngày vẫn tính là một lần sửa.</p><p class="canh" id="dloi" hidden></p><div id="nd"><p class="mo">Đang tải…</p></div></main></div>`;
   $('#ve').onclick = quayLai;
   const nd = $('#nd'), loi = (s: string) => { if (nd.isConnected) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
-  let so = 12, ban = false, anh: string[] = [];
+  let ban = false, anh: string[] = [];
   const lam = async (f: () => Promise<unknown>) => { if (ban) return; ban = true; loi(''); try { await f(); } catch (e) { loi(nhacQuyen((e as Error).message)); } finally { ban = false; } };
   async function tai() {
-    const [nay, ds] = await Promise.all([kho.docTk(t.id), kho.dsBan(t.id, so)]);
+    const { nay, ds } = await kho.haiBan(t.id);
     if (!nd.isConnected) return;
     anh.forEach(URL.revokeObjectURL);
     anh = ds.map((b) => URL.createObjectURL(new Blob([b.anh])));
-    nd.innerHTML = ds.length ? `<div class="luoi-the">${ds.map((b, i) => `<div class="the demo"><div class="mo1"><span class="hinh"><img alt="" src="${anh[i]}"></span><span class="chu"><b>${gioNgay(b.luc)}</b><span class="mo nho">${thoat(b.tenSua)}${b.id === nay?.ban ? ', <b class="ngang">bản đang dùng</b>' : ''}</span></span></div><div class="viec"><button class="nut" data-xem="${i}">Mở ra xem</button>${b.id === nay?.ban || nay?.xoa ? '' : `<button class="nut" data-kp="${i}">Dùng lại bản này</button>`}</div></div>`).join('')}</div>${ds.length === so ? '<br><button class="nut" id="them">Xem thêm bản cũ hơn</button>' : ''}` : '<div class="trong"><p>File này không còn trong kho.</p></div>';
+    nd.innerHTML = ds.length ? `<div class="luoi-the">${ds.map((b, i) => `<div class="the demo"><div class="mo1"><span class="hinh"><img alt="" src="${anh[i]}"></span><span class="chu"><b>${gioNgay(b.luc)}</b><span class="mo nho">${thoat(b.tenSua)}${b.id === nay?.ban ? ', <b class="ngang">bản đang dùng</b>' : ''}</span></span></div><div class="viec"><button class="nut" data-xem="${i}">Mở ra xem</button>${b.id === nay?.ban || nay?.xoa ? '' : `<button class="nut" data-kp="${i}">Lấy lại bản này</button>`}</div></div>`).join('')}</div>${ds.length < 2 ? '<p class="mo">File này chưa bị lưu đè lần nào.</p>' : ''}` : '<div class="trong"><p>File này không còn trong kho.</p></div>';
     nd.querySelectorAll<HTMLElement>('[data-xem]').forEach((e) => { e.onclick = () => void lam(async () => {
       const b = ds[+e.dataset.xem!], gio = gioNgay(b.luc), svg = await kho.moTk(t, b.id, toi!, `Bản lưu lúc ${gio}`);
-      if (await moNhapNgoai(`${t.ten} (bản ${gio.replace(':', 'h')})`, docSvg(svg), docGiong(svg), true, { id: t.id, ten: t.ten, ban: b.id })) { veLai(); bao('Đây là bản sao của bản cũ. File trong kho không đổi.'); }
+      if (await moNhapNgoai(`${t.ten} (bản ${gio.replace(':', 'h')})`, docSvg(svg), docGiong(svg), true, { id: t.id, ten: t.ten, ban: b.id })) { veLai(); bao('Đây là bản để xem. File trong kho không đổi.'); }
     }); });
     nd.querySelectorAll<HTMLElement>('[data-kp]').forEach((e) => { e.onclick = () => void lam(async () => {
       const b = ds[+e.dataset.kp!], gio = gioNgay(b.luc);
-      if ((await hoi('Dùng lại bản này?', `Bản lưu lúc ${gio} của ${b.tenSua} sẽ thành bản đang dùng của "${t.ten}". Bản hiện nay vẫn nằm trong Bản cũ.`, ['Dùng lại', 'Hủy'])) !== 0) return;
-      await kho.dungBanCu(t.id, b.id, `Dùng lại bản lưu lúc ${gio}`, toi!);
-      bao(`Đã dùng lại bản lưu lúc ${gio}.`);
+      if ((await hoi('Lấy lại bản này?', `Bản lưu lúc ${gio} của ${b.tenSua} sẽ thành bản đang dùng của "${t.ten}". Bản hiện nay thành bản trước.`, ['Lấy lại', 'Hủy'])) !== 0) return;
+      await kho.dungBanCu(t.id, b.id, `Lấy lại bản lưu lúc ${gio}`, toi!);
+      bao(`Đã lấy lại bản lưu lúc ${gio}.`);
       await tai();
     }); });
-    document.getElementById('them')?.addEventListener('click', () => { so += 12; void lam(tai); });
   }
   await lam(tai);
   if (nd.isConnected && !$('#dloi').hidden) nd.innerHTML = '';
@@ -186,7 +188,7 @@ const nhoKieu = () => { try { localStorage.setItem('ds-kho-kieu', JSON.stringify
 const theoXep = (a: Tk, b: Tk) => (xep.k === 'luc' ? (a.xoa ? a.xoaLuc - b.xoaLuc : a.suaLuc - b.suaLuc) : xep.k === 'ai' ? soTen.compare(a.xoa ? a.tenXoa : a.tenSua, b.xoa ? b.tenXoa : b.tenSua) : 0) * (xep.xuoi ? 1 : -1) || theoTen(a, b) * (xep.k === 'ten' && !xep.xuoi ? -1 : 1);
 
 export async function manKho(veLai: () => void) {
-  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Kho thiết kế</span></div><button id="ve">Quay lại bản vẽ</button>${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}<button id="vao" class="chinh">Đưa file vào kho</button></header>
+  $('#app').innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span>Kho thiết kế</span></div><button id="ve">Quay lại bản vẽ</button>${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}${toi!.quanLy ? '<button id="vao" class="chinh">Đưa file vào kho</button>' : ''}</header>
 <div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="hang"><div class="nhom" id="vmuc"></div><div class="hien"><label>Xếp <select id="xep">${Object.entries(XEP).map(([k, s]) => `<option value="${k}">${s}</option>`).join('')}</select></label><div class="kieu-hien" role="group" aria-label="Kiểu hiện">${(Object.keys(KIEU) as Kieu[]).map((k) => `<button data-kieu="${k}" title="${KIEU[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIEU[k][1]}"/></svg><span>${KIEU[k][0]}</span></button>`).join('')}</div></div></div><p class="canh" id="dloi" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div id="nd"></div></main></div>`;
   $('#ve').onclick = veLai;
   const nd = $('#nd'), con = () => nd.isConnected, loi = (s: string) => { if (con()) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
@@ -202,7 +204,7 @@ export async function manKho(veLai: () => void) {
   })(); } }, { root: $('.kho-tk'), rootMargin: '300px' });
   const het = new IntersectionObserver((ds) => { if (ds.some((e) => e.isIntersecting)) them(); }, { root: $('.kho-tk'), rootMargin: '600px' });
 
-  const nutViec = (t: Tk) => (t.xoa ? `<button class="nut" data-v="lay">Lấy lại</button>${toi!.quanTri ? '<button class="nut" data-v="han">Xóa hẳn</button>' : ''}` : '<button class="nut" data-v="sao">Mở bản sao</button><button class="nut" data-v="sua">Sửa file gốc</button><button class="nut" data-v="khac">Khác</button>');
+  const nutViec = (t: Tk) => (t.xoa ? `<button class="nut" data-v="lay">Lấy lại</button>${toi!.quanTri ? '<button class="nut" data-v="han">Xóa hẳn</button>' : ''}` : '<button class="nut" data-v="mo">Mở</button><button class="nut" data-v="khac">Khác</button>');
   const img = (t: Tk) => `<img alt="" data-anh="${t.id}" data-ban="${t.ban}">`;
   const aiLuc = (t: Tk) => (t.xoa ? `${thoat(t.tenXoa)} bỏ lúc ${gioNgay(t.xoaLuc)}` : `${thoat(t.tenSua)}, ${gioNgay(t.suaLuc)}`);
   const nhac = (t: Tk) => (canXem(t) && !t.xoa ? `<span class="can-xem">Cần xem lại: ${thoat(canXem(t))}</span>` : '');
@@ -210,8 +212,8 @@ export async function manKho(veLai: () => void) {
   const muc2 = (t: Tk) => `<button data-v="chon" data-id="${t.id}" title="${thoat(t.ten)}" aria-pressed="${t.id === chon}">`;
   /** Một file, theo kiểu hiện đang chọn. */
   const VE1: Record<Kieu, (t: Tk) => string> = {
-    bt: (t) => `<div class="the demo" data-id="${t.id}"><${t.xoa ? 'div' : 'button data-v="sao" title="Mở bản sao"'} class="mo1"><span class="hinh">${img(t)}</span><span class="chu"><b>${thoat(t.ten)}</b><span class="mo nho">${aiLuc(t)}</span>${hienMuc() ? `<span class="mo nho">${muc1(t)}</span>` : ''}${nhac(t)}</span></${t.xoa ? 'div' : 'button'}><div class="viec">${nutViec(t)}</div></div>`,
-    ds: (t) => `<tr data-id="${t.id}"><td><${t.xoa ? 'span' : 'button data-v="sao" title="Mở bản sao"'} class="ten-ds"><span class="hinh">${img(t)}</span><span><b>${thoat(t.ten)}</b>${nhac(t)}</span></${t.xoa ? 'span' : 'button'}></td>${hienMuc() ? `<td class="mo">${muc1(t)}</td>` : ''}<td>${thoat(t.xoa ? t.tenXoa : t.tenSua)}</td><td>${gioNgay(t.xoa ? t.xoaLuc : t.suaLuc)}</td><td><div class="viec">${nutViec(t)}</div></td></tr>`,
+    bt: (t) => `<div class="the demo" data-id="${t.id}"><${t.xoa ? 'div' : 'button data-v="mo" title="Mở"'} class="mo1"><span class="hinh">${img(t)}</span><span class="chu"><b>${thoat(t.ten)}</b><span class="mo nho">${aiLuc(t)}</span>${hienMuc() ? `<br><span class="mo nho">${muc1(t)}</span>` : ''}${nhac(t)}</span></${t.xoa ? 'div' : 'button'}><div class="viec">${nutViec(t)}</div></div>`,
+    ds: (t) => `<tr data-id="${t.id}"><td><${t.xoa ? 'span' : 'button data-v="mo" title="Mở"'} class="ten-ds"><span class="hinh">${img(t)}</span><span><b>${thoat(t.ten)}</b>${nhac(t)}</span></${t.xoa ? 'span' : 'button'}></td>${hienMuc() ? `<td class="mo">${muc1(t)}</td>` : ''}<td>${thoat(t.xoa ? t.tenXoa : t.tenSua)}</td><td>${gioNgay(t.xoa ? t.xoaLuc : t.suaLuc)}</td><td><div class="viec">${nutViec(t)}</div></td></tr>`,
     cot: (t) => `<li>${muc2(t)}<span>${thoat(t.ten)}</span></button></li>`,
     tv: (t) => `<li>${muc2(t)}<span class="hinh">${img(t)}</span><span>${thoat(t.ten)}</span></button></li>`,
   };
@@ -310,7 +312,7 @@ export async function manKho(veLai: () => void) {
     else if (t) void lam(() => viecTep(t, d.v!));
   };
   $<HTMLSelectElement>('#xep').onchange = (e) => { const s = (e.target as HTMLSelectElement).value; xep = { k: s.slice(0, -1) as XepTheo, xuoi: s.endsWith('+') }; nhoKieu(); ve(); };
-  nd.ondblclick = (e) => { const t = tep!.find((x) => x.id === (e.target as Element).closest<HTMLElement>('[data-v=chon]')?.dataset.id); if (t && !t.xoa) void lam(() => viecTep(t, 'sao')); };
+  nd.ondblclick = (e) => { const t = tep!.find((x) => x.id === (e.target as Element).closest<HTMLElement>('[data-v=chon]')?.dataset.id); if (t && !t.xoa) void lam(() => viecTep(t, 'mo')); };
   // Mũi tên: đi sang file kế, như trong Finder.
   nd.onkeydown = (e) => {
     const o = (e.target as Element).closest<HTMLElement>('[data-v=chon]'), buoc = ({ tv: { ArrowLeft: -1, ArrowRight: 1 }, cot: { ArrowUp: -1, ArrowDown: 1 } } as Record<string, Record<string, number>>)[kieu]?.[e.key];
@@ -357,19 +359,19 @@ export async function manKho(veLai: () => void) {
     return xong('Đã xóa thư mục.');
   }
   async function viecTep(t: Tk, v: string): Promise<unknown> {
-    if (v === 'sao' || v === 'sua') {
+    if (v === 'mo') {
       bao('Đang mở…');
       // Hỏi bản mới nhất: danh sách trên màn hình có thể đã cũ vài phút.
       const nay = await kho.docTk(t.id);
       if (!nay || nay.xoa) { await lamMoi().catch(() => {}); ve(); throw new Error('File này không còn trong kho.'); }
-      const svg = await kho.moTk(nay, nay.ban, toi!, v === 'sao' ? 'Bản sao' : 'Sửa file gốc');
-      if (!(await moCuaKho(svg, { id: nay.id, ten: nay.ten, ban: nay.ban }, v === 'sao'))) return;
+      const svg = await kho.moTk(nay, nay.ban, toi!);
+      if (!(await moCuaKho(svg, { id: nay.id, ten: nay.ten, ban: nay.ban }))) return;
       veLai();
-      bao(v === 'sao' ? 'Đây là bản sao. Sửa thoải mái, file trong kho không đổi.' : 'Đang sửa file gốc. Bấm Lưu là lưu đè vào kho.');
+      bao(`Đã mở "${nay.ten}". Làm cho khách thì bấm Demo, Tạo đơn demo. Bấm Lưu là lưu đè vào kho.`);
       return hoiThayFont();
     }
     if (v === 'khac') {
-      const cho = hoiForm(t.ten, `<p class="mo nho">${thoat(chuDuong(cay, cuaMuc(cay, t)))}. ${thoat(t.tenSua)} lưu lúc ${gioNgay(t.suaLuc)}.${t.nguon ? ` Từ file ${thoat(t.nguon)}.` : ''}</p>${canXem(t) ? `<p class="canh">Cần xem lại: ${thoat(canXem(t))}</p>` : ''}<ul class="ds">${[['ban', 'Xem các bản cũ'], ['ten', 'Đổi tên, chuyển thư mục'], ...(canXem(t) ? [['daxem', 'Đã xem lại, bỏ dấu nhắc']] : []), ['rac', 'Bỏ vào thùng rác']].map(([k, s]) => `<li><button data-k="${k}">${s}</button></li>`).join('')}</ul>`, ['Đóng']);
+      const cho = hoiForm(t.ten, `<p class="mo nho">${thoat(chuDuong(cay, cuaMuc(cay, t)))}. ${thoat(t.tenSua)} lưu lúc ${gioNgay(t.suaLuc)}.${t.nguon ? ` Từ file ${thoat(t.nguon)}.` : ''}</p>${canXem(t) ? `<p class="canh">Cần xem lại: ${thoat(canXem(t))}</p>` : ''}<ul class="ds">${[['ban', 'Lấy lại bản trước'], ['ten', 'Đổi tên, chuyển thư mục'], ...(canXem(t) ? [['daxem', 'Đã xem lại, bỏ dấu nhắc']] : []), ['rac', 'Bỏ vào thùng rác']].map(([k, s]) => `<li><button data-k="${k}">${s}</button></li>`).join('')}</ul>`, ['Đóng']);
       let k = '';
       document.querySelectorAll<HTMLElement>('#hoi [data-k]').forEach((b) => { b.onclick = () => { k = b.dataset.k!; $<HTMLDialogElement>('#hoi').close(''); }; });
       await cho;
@@ -403,11 +405,11 @@ export async function manKho(veLai: () => void) {
   }
   $<HTMLInputElement>('#tim').oninput = (e) => { chuTim = (e.target as HTMLInputElement).value; if (che === 'xem') che = 'muc'; ve(); };
   $('#nky')?.addEventListener('click', () => void import('./man-nhat-ky').then((m) => m.manNhatKy(lai)));
-  $('#vao').onclick = () => {
+  $('#vao')?.addEventListener('click', () => {
     const o = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: '.cdr,.svg,.dxf' });
     o.onchange = () => { if (o.files?.length) void manVao([...o.files], che === 'muc' ? dangO : mucGan, lai); };
     o.click();
-  };
+  });
 
   await napNho();
   if (!con()) return;

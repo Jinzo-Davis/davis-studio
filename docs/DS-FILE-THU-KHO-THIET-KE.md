@@ -7,34 +7,39 @@ NAS vẫn dùng như cũ trong lúc thử. App chỉ đọc file anh chọn, kh�
 2. Vào [Firebase Console](https://console.firebase.google.com), chọn dự án của Studio, mở **Firestore Database**, thẻ **Rules**.
 3. Xóa hết nội dung cũ, dán nội dung mới, bấm **Publish**.
 
-Quy tắc mới chỉ thêm phần cho Kho thiết kế, các phần đang chạy giữ nguyên. Chưa dán thì kho báo "Kho thiết kế chưa mở", các phần khác vẫn dùng bình thường.
+App và quy tắc phải đi cùng nhau. App mới mà quy tắc cũ, hoặc ngược lại, thì không lưu đè được; bản vẽ trên màn hình vẫn còn nguyên.
 
 ## 2. Đưa file vào
 1. Bấm **Kho thiết kế** trên thanh trên cùng.
 2. Đứng ở **Mẫu gốc**, bấm **Thư mục mới**, đặt tên ví dụ `Ví da`.
-3. Bấm **Đưa file vào kho**, chọn các file `.cdr` (giữ Ctrl để chọn nhiều file, tối đa 100 file mỗi lần).
+3. Bấm **Đưa file vào kho** (chỉ admin và chủ xưởng thấy nút này), chọn các file `.cdr` (giữ Ctrl để chọn nhiều file, tối đa 100 file mỗi lần).
 4. Xong thì bấm **Về Kho thiết kế**. File có dấu vàng "Cần xem lại" cũng nằm trong mục **Cần xem lại** bên trái.
 
 Không cần thêm font trước. File thiếu font vẫn vào kho bình thường và kho không cảnh báo. Lúc mở file, app mới hiện bảng **File này thiếu font** để chọn font khác thay. App nhớ font đã chọn trên máy đó, file sau thiếu đúng font ấy thì điền sẵn. Chữ chưa thay font thì không xuất đi cắt.
 
-Bốn kiểu hiện ở góc phải: **Biểu tượng**, **Danh sách**, **Cột**, **Thư viện**. Ở Cột và Thư viện, bấm một lần để xem, bấm đúp để mở bản sao, phím mũi tên để sang file kế.
+Bốn kiểu hiện ở góc phải: **Biểu tượng**, **Danh sách**, **Cột**, **Thư viện**. Ở Cột và Thư viện, bấm một lần để xem, bấm đúp để mở, phím mũi tên để sang file kế.
 
 ## 3. Dùng hằng ngày
 | Muốn | Bấm |
 |---|---|
-| Làm đơn từ mẫu có sẵn | **Mở bản sao**. File trong kho không đổi |
-| Sửa chính mẫu đó | **Sửa file gốc**, sửa xong bấm **Lưu** |
-| Đưa bản đang vẽ vào kho | **Lưu vào…**, rồi **Kho thiết kế** |
-| Xem hoặc dùng lại bản trước khi lưu đè | **Khác**, rồi **Xem các bản cũ** |
+| Làm đơn từ mẫu có sẵn | **Mở**, thêm phần của khách, rồi **Demo**, **Tạo đơn demo**. Từ đó bản vẽ thuộc về đơn, file trong kho không đổi |
+| Sửa chính mẫu đó | **Mở**, sửa, bấm **Lưu** |
+| Lưu thành mẫu khác | **Lưu thành file mới** (admin: **Lưu vào…**) |
+| Lưu bản mới vẽ | **Lưu**, đặt tên, chọn thư mục |
+| Lấy lại bản trước khi lưu đè | **Khác**, rồi **Lấy lại bản trước** |
 | Đổi tên, chuyển thư mục | **Khác**, rồi **Đổi tên, chuyển thư mục** |
 | Bỏ file | **Khác**, rồi **Bỏ vào thùng rác** |
 
 Hai người cùng sửa một file thì người lưu sau được hỏi, không ai đè mất phần của ai mà không biết.
 
+Kho giữ **một** bản trước cho mỗi file. Một người bấm Lưu nhiều lần trong 12 giờ tính là một lần sửa, nên bản giữ lại vẫn là bản có trước khi người đó bắt đầu.
+
 ## 4. Ai làm được gì
 | Việc | Thợ cắt | Người thiết kế | Admin | Chủ xưởng |
 |---|---|---|---|---|
-| Xem, mở, sửa, đưa file vào | Không | Được | Được | Được |
+| Xem, mở, sửa, lưu vào kho | Không | Được | Được | Được |
+| Đưa file từ máy hoặc NAS vào, mở và lưu ra máy hoặc NAS | Không | Không | Được | Được |
+| Xuất file cho RDWorks | Không | Được | Được | Được |
 | Bỏ vào và lấy lại từ thùng rác | Không | Được | Được | Được |
 | Đổi tên, chuyển, xóa thư mục trống | Không | Không | Được | Được |
 | Xóa hẳn | Không | Không | Không | Được |
@@ -49,6 +54,6 @@ Trong Kho thiết kế, chủ xưởng bấm **Nhật ký**. Đầu trang là s�
 
 ## 6. Nên thử
 1. Mở 10 file vừa đưa vào, so với bản Corel.
-2. Sửa file gốc, lưu, rồi dùng lại bản cũ.
-3. Hai máy cùng mở **Sửa file gốc** một file, lưu ở cả hai máy.
+2. Mở một file, sửa, lưu hai lần, rồi lấy lại bản trước.
+3. Hai máy cùng mở một file, lưu ở cả hai máy.
 4. Bỏ một file vào thùng rác bằng tài khoản nhân viên, lấy lại, rồi xem nhật ký.
