@@ -7,11 +7,13 @@ import { laQuyUoc, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { bv, chuCanXem, dangChon, duongHo, hinhDemo, sotLai, tenXuat } from './ban-ve';
 import { $, anhXem, bao, hoi, soVn, thoat } from './chung';
 import { sauXuat } from './man-don';
+import { docO, guiBanVe, khoGui, oGui, type TinGui } from './man-kho-cat';
+import { docDon, KHO } from './may-chu';
 import { chonLuu, daHuy, ghi, ghiThang, taiXuong } from './tep';
 
 type Pham = 'chon' | 'het';
 /** Xưởng thường bày nhiều bộ trên một bản vẽ rồi chọn một cụm để xuất. Chọn đúng một hình thường là hình vừa vẽ, nên vẫn xuất cả bản vẽ. Bản vẽ của đơn thì bỏ phần demo ra, trừ khi tự chọn. */
-export function manXuat(veLai: () => void, pham: Pham = dangChon().length > 1 ? 'chon' : 'het', giuO: { ten?: string; kieu?: 'ai' | 'dxf' } = {}) {
+export function manXuat(veLai: () => void, pham: Pham = dangChon().length > 1 ? 'chon' : 'het', giuO: { ten?: string; kieu?: 'ai' | 'dxf'; gui?: Partial<TinGui> } = {}) {
   const tat = bv.hinh.filter((h) => !h.an && !khongCat(h)), demo = hinhDemo(), rieng = tat.filter((h) => !demo?.has(h.id));
   const coDemo = !!demo && rieng.length > 0 && rieng.length < tat.length, cat = coDemo ? rieng : tat, daChon = tat.filter((h) => bv.chon.has(h.id)), giong = daChon.length === cat.length && cat.every((h) => bv.chon.has(h.id));
   if (!daChon.length || giong) pham = 'het';
@@ -33,11 +35,31 @@ ${sot.length ? `<div class="canh"><p>${[sotHinh && `${sotHinh} hình nằm trong
 <label class="kieu"><input type="radio" name="kieu" value="ai"${giuO.kieu === 'dxf' ? '' : ' checked'}><span><b>.ai (Illustrator 8)</b><span class="nho mo">Dùng hằng ngày.</span></span></label>
 <label class="kieu"><input type="radio" name="kieu" value="dxf"${giuO.kieu === 'dxf' ? ' checked' : ''}><span><b>.dxf</b><span class="nho mo">Dự phòng khi file .ai có vấn đề.</span></span></label></section>
 <section><h2>Trong file có</h2>${dong.map((d) => `<div class="hang" style="justify-content:flex-start;align-items:center"><i class="o-mau" style="background:${d.m.hex}"></i><span><b>${d.m.ten}</b>: ${d.n}<br><span class="mo nho">${d.m.dung}</span></span></div>`).join('')}</section>
-<section><label class="o">Tên file<input type="text" id="tenx" value="${thoat(giuO.ten ?? tenXuat())}"></label><button class="nut chinh" id="ghi">Xuất file .${giuO.kieu ?? 'ai'}</button>
+${khoGui().length ? `<section id="gkhu"><h2>Gửi vào kho cắt</h2>${oGui(giuO.gui ?? { kho: khoGui().length === 1 ? khoGui()[0] : undefined }, !bv.don)}<p class="canh" id="gloi" role="alert" hidden></p><button class="nut chinh" id="gui">Gửi vào kho cắt</button></section>` : ''}
+<section>${khoGui().length ? '<h2>Hoặc lưu về máy</h2>' : ''}<label class="o">Tên file<input type="text" id="tenx" value="${thoat(giuO.ten ?? tenXuat())}"></label><button class="nut${khoGui().length ? '' : ' chinh'}" id="ghi">Xuất file .${giuO.kieu ?? 'ai'}</button>
 <p class="mo nho">Thứ tự chạy, công suất và tốc độ chỉnh trên RDWorks.</p></section></aside></div>`;
   const kieu = () => $<HTMLInputElement>('[name=kieu]:checked').value as 'ai' | 'dxf';
   document.querySelectorAll<HTMLInputElement>('[name=kieu]').forEach((r) => { r.onchange = () => { $('#ghi').textContent = `Xuất file .${kieu()}`; }; });
-  const lai = (p: Pham) => manXuat(veLai, p, { ten: $<HTMLInputElement>('#tenx').value, kieu: kieu() });
+  const oCu = (): Partial<TinGui> | undefined => { const v = (s: string) => document.querySelector<HTMLInputElement>(s)?.value ?? ''; return khoGui().length ? { ma: v('#gma'), kho: (v('#gkho') || undefined) as TinGui['kho'] | undefined, soLuong: +v('#gso') || 1, mauDa: v('#gda'), ghiChu: v('#ggc') } : undefined; };
+  const lai = (p: Pham) => manXuat(veLai, p, { ten: $<HTMLInputElement>('#tenx').value, kieu: kieu(), gui: oCu() });
+  // Đơn đã chọn kho và màu da thì điền sẵn.
+  if (khoGui().length && bv.don && !giuO.gui) void docDon(bv.don.ma).then((d) => {
+    const k = document.querySelector<HTMLSelectElement>('#gkho'), da = document.querySelector<HTMLInputElement>('#gda');
+    if (!d || d === 'khac' || !k || !da) return;
+    if (!da.value) da.value = d.mauDa;
+    if (d.kho && khoGui().includes(d.kho)) k.value = d.kho;
+    else if (d.kho) nhacGui(`Đơn này chọn cắt ở ${KHO[d.kho]}, nhưng tài khoản này chưa được gửi vào kho đó.`);
+  }).catch(() => {});
+  function nhacGui(s: string) { const e = document.querySelector<HTMLElement>('#gloi'); if (e) { e.textContent = s; e.hidden = !s; } }
+  document.querySelector<HTMLButtonElement>('#gui')?.addEventListener('click', async (e) => {
+    const nut = e.currentTarget as HTMLButtonElement, k = kieu(), t = docO(bv.don?.ma);
+    if (typeof t === 'string') return nhacGui(t);
+    nhacGui('');
+    nut.disabled = true;
+    // Tên bản vẽ của đơn có tên khách, nên trong file chỉ ghi mã đơn.
+    try { if (await guiBanVe(t, k, () => (k === 'ai' ? xuatAi8(ds, t.ma) : xuatDxf(ds)), ds)) nhacXong(t); } catch (x) { nhacGui((x as Error).message); } finally { nut.disabled = false; }
+  });
+  function nhacXong(t: TinGui) { const e = document.querySelector('#gkhu'); if (e) e.innerHTML = `<h2>Đã gửi vào kho ${KHO[t.kho]}</h2><p>${thoat(t.ma)}, ${t.soLuong} bộ. Thợ thấy file này trong mục Chờ cắt.</p>`; }
   document.querySelectorAll<HTMLInputElement>('[name=pham]').forEach((r) => { r.onchange = () => { lai(r.value as Pham); $(`[name=pham][value=${r.value}]`).focus(); }; });
   document.querySelector('#them')?.addEventListener('click', () => { for (const h of sot) bv.chon.add(h.id); lai('chon'); });
   $('#ve').onclick = veLai;

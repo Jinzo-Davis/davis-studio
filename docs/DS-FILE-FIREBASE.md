@@ -2,7 +2,7 @@
 
 Khoảng 5 phút. Phần Studio giữ nguyên.
 
-**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo, quyền Admin, phần khách xem demo và phần giữ bản cũ khi lưu đè cần quy tắc mới. Muốn khách vào xem được thì làm thêm mục 6.
+**Đã làm trước đây rồi thì chỉ cần làm lại mục 1**: khu Chờ chốt demo, quyền Admin, phần khách xem demo, phần giữ bản cũ khi lưu đè và **3 kho file cắt** cần quy tắc mới. Muốn khách vào xem được thì làm thêm mục 6.
 
 ## 1. Dán quy tắc bảo mật mới
 
@@ -25,6 +25,12 @@ Trước khi dán quy tắc, tài khoản quản trị vẫn vào và vẽ đư�
 Góc trên phải bấm **Quản trị → Nhân viên**. Nhập tên, email, bấm **Tạo tài khoản**, rồi gửi mật khẩu tạm cho người đó. Ai nghỉ việc thì bấm **Khóa**.
 
 Cột **Quyền**: *Nhân viên* chỉ thấy đơn demo của mình; *Admin* thấy hết đơn, chuyển đơn cho người khác, xóa mẫu demo và font. Chỉ chủ xưởng tạo, khóa tài khoản và đổi quyền.
+
+Cột **Được vào** (chỉ chủ xưởng đổi được):
+
+- **Thiết kế**: vẽ, làm đơn, dùng Thư viện demo và font.
+- **Kho cắt Hà Nội / Hồ Chí Minh / Xưởng**: thấy và lấy file của kho đó. Có thêm Thiết kế thì gửi được file vào kho đó.
+- Thợ cắt chỉ tích kho cắt, bỏ tích Thiết kế. Tài khoản tạo từ trước vẫn có Thiết kế, chưa có kho nào.
 
 Nếu app báo email đã có tài khoản: người đó đăng nhập DS File một lần, gửi anh mã hiện trên màn hình, anh dán vào ô **Mã tài khoản**.
 

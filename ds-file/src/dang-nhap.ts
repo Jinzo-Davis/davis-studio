@@ -7,13 +7,15 @@ import * as mc from './may-chu';
 import { khoDoc, khoGhi, khoKhoa, khoXoa } from './tep';
 
 export let toi: mc.Nguoi | null = null;
+/** Việc cần làm khi chủ xưởng vừa đổi kho cắt của người đang dùng. */
+export const doiKho: { f?: () => void } = {};
 
 /** Chờ tới khi có người dùng hợp lệ. Máy đã đăng nhập thì vào ngay, kể cả khi mất mạng; quyền được hỏi lại phía sau. */
 export async function vao(): Promise<void> {
   let nhac = '';
   for (;;) {
     const u = await mc.dangNho(), nho = u && (await khoDoc<mc.Nguoi>('nguoi').catch(() => undefined));
-    if (u && nho?.uid === u.uid) { toi = nho; void hoiLai(u); break; }
+    if (u && nho?.uid === u.uid) { toi = { ...nho, ...mc.quyenTu(nho, nho.quanLy) }; void hoiLai(u); break; }
     if (u) {
       try {
         toi = await mc.hoiQuyen(u);
@@ -30,7 +32,7 @@ export async function vao(): Promise<void> {
 async function hoiLai(u: { uid: string; email: string }) {
   try {
     const n = await mc.hoiQuyen(u);
-    if (n) { toi = n; await khoGhi('nguoi', n); return; }
+    if (n) { const doi = n.thietKe !== toi?.thietKe, kho = String(n.kho) !== String(toi?.kho); toi = n; await khoGhi('nguoi', n); if (doi) location.reload(); else if (kho) doiKho.f?.(); return; }
   } catch { return; } // mất mạng: vẫn dùng tiếp
   await khoXoa('nguoi').catch(() => {});
   await mc.dangXuat();
@@ -61,6 +63,7 @@ function manDangNhap(nhac: string, email: string): Promise<void> {
 
 /** Danh sách font xưởng: hiện ngay bản đã nhớ, rồi cập nhật từ máy chủ. */
 async function noiKho() {
+  if (!toi!.thietKe) return;
   const nho = await khoDoc<FontMeta[]>('dsFont').catch(() => undefined);
   if (nho) datKhoXuong(nho, mc.taiFont);
   khoXuong.them = () => void themFontMoi(toi!, taiLai);

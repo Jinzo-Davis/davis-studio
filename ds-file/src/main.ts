@@ -12,12 +12,13 @@ import './cong-cu/ve-hinh';
 import { boBat, congCu, datPhimCach, chonMot, ganKhung, nhin, phong, tam, ve, veKhung, vuaKhung, xoaGiong, type TenCongCu } from './khung-ve';
 import { ALT, bangPhim, CTRL, phimCua } from './phim';
 import { khungCua } from '../../loi/hinh-hoc';
-import { ganMenuToi, menuToi, vao } from './dang-nhap';
+import { doiKho, ganMenuToi, menuToi, toi, vao } from './dang-nhap';
 import { manNhanVien } from './man-nhan-vien';
 import { anhKhach } from './man-anh';
 import { manAnhNet, tepAnh } from './man-anh-net';
 import { luuDemo, manDemo } from './man-demo';
 import { demLai, datVungDemo, manDon, nhanDon, taoDon } from './man-don';
+import { manKhoCat } from './man-kho-cat';
 import { manMo } from './man-mo';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
@@ -70,7 +71,7 @@ function manVe() {
   oVe = true;
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
-<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="don">${nhanDon()}</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="dcu">Bản cũ của bản đang mở</button><button id="danh">Ảnh gửi khách</button><button id="dvung">Đặt lại vùng demo của đơn</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
+<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="don">${nhanDon()}</button><button id="kho"${toi!.kho.length ? '' : ' hidden'}>Kho cắt</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="dcu">Bản cũ của bản đang mở</button><button id="danh">Ảnh gửi khách</button><button id="dvung">Đặt lại vùng demo của đơn</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
 <div class="tabs"><div class="day-tab" role="tablist" aria-label="Các bản vẽ đang mở"></div><button id="tab" title="Mở thêm bản vẽ mới" aria-label="Tab mới">+</button><a id="cuaso" href="${location.pathname}" target="_blank" title="Mở thêm một cửa sổ DS File, để xem hai bản cạnh nhau">Mở cửa sổ khác</a></div>
 <div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}<b class="nho">Giãn đều</b>${GIAN.map(([r, m, t, k]) => `<button data-gian="${r},${m}">${t}<kbd>Shift+${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
@@ -79,7 +80,7 @@ function manVe() {
   const bam: Record<string, () => void> = {
     ht: hoanTac, ll: lamLai, mo: () => { roi(); void manMo({ veLai: manVe, moTep, moi }); }, luu: () => void luu(), lm: () => void luu(true),
     xuat: () => { if (!bv.hinh.some((h) => !h.an && !khongCat(h))) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
-    don: () => { roi(); void manDon(manVe); }, dtao: () => void taoDon(),
+    don: () => { roi(); void manDon(manVe); }, kho: () => { roi(); void manKhoCat(manVe); }, dtao: () => void taoDon(),
     dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), dcu: () => void banCuDangMo(), danh: () => void giuBan(anhKhach), dvung: datVungDemo, anhnet: () => { roi(); void manAnhNet(manVe); },
     tab: () => { themTab(); },
     phim: bangPhim, to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
@@ -216,7 +217,7 @@ const PHIM_DON: Record<string, () => void> = {
 let ccTruoc: TenCongCu = 'cn', daKeoTrang = false;
 addEventListener('pointerdown', () => { daKeoTrang = true; }, true);
 addEventListener('keydown', (e) => {
-  if ($<HTMLDialogElement>('#hoi').open) return;
+  if ($<HTMLDialogElement>('#hoi').open || !toi?.thietKe) return;
   const lenh = e.ctrlKey || e.metaKey, phim = phimCua(e), dich = e.target as Element;
   if (lenh && phim === 's') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void luu(e.shiftKey); return; }
   if (lenh && phim === 'o') { e.preventDefault(); xongGo(); void moTep(); return; }
@@ -278,12 +279,18 @@ async function nhoApp() {
 }
 if (import.meta.env.PROD) void nhoApp().catch(() => {});
 await vao();
-khiDoi(capNhat);
-manVe();
-void demLai();
-const dolai = await moNhap();
-vuaKhung();
-if (dolai) bao(`Đã mở lại ${dolai} bản chưa lưu.`);
-void donCu().catch(() => {});
+if (toi!.thietKe) {
+  doiKho.f = () => { const b = document.querySelector<HTMLElement>('#kho'); if (b) b.hidden = !toi!.kho.length; };
+  khiDoi(capNhat);
+  manVe();
+  void demLai();
+  const dolai = await moNhap();
+  vuaKhung();
+  if (dolai) bao(`Đã mở lại ${dolai} bản chưa lưu.`);
+  void donCu().catch(() => {});
+} else {
+  doiKho.f = () => void manKhoCat();
+  await manKhoCat();
+}
 // Xin Chrome đừng tự dọn bản nháp khi máy gần đầy ổ.
 if (window.showOpenFilePicker) void navigator.storage?.persist?.().catch(() => {});

@@ -4,7 +4,7 @@ import type { SuaKhach } from '../../loi/sua-khach';
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
-import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentReference, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
+import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, increment, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentReference, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
 /** Email quản trị, giống firebase/firestore.rules. Quyền thật do quy tắc trên máy chủ quyết định. */
@@ -12,9 +12,16 @@ const QUAN_TRI = ['jinzo.davis@gmail.com'];
 const PHAN = 900_000;
 export const FONT_TOI_DA = 10 * 1024 * 1024;
 
-/** `quanTri`: chủ xưởng, quản lý tài khoản. `quanLy`: chủ và admin, xem hết đơn, chuyển đơn, xóa mẫu và font. */
-export interface Nguoi { uid: string; email: string; ten: string; quanTri: boolean; quanLy: boolean }
-export interface NhanVien { uid: string; email: string; ten: string; mo: boolean; admin: boolean; chu: boolean }
+/** Ba nơi cắt. Mã ngắn dùng trong quy tắc trên máy chủ. */
+export const KHO = { hanoi: 'Hà Nội', hcm: 'Hồ Chí Minh', xuong: 'Xưởng' } as const;
+export type Kho = keyof typeof KHO;
+export const KHO_IDS = Object.keys(KHO) as Kho[];
+/** Tài khoản cũ chưa có trường `thietKe` là người thiết kế. Admin có đủ quyền. */
+export const quyenTu = (d: { thietKe?: unknown; kho?: unknown }, het: boolean) => ({ thietKe: het || d.thietKe !== false, kho: KHO_IDS.filter((k) => het || (Array.isArray(d.kho) && d.kho.includes(k))) });
+
+/** `thietKe`: vẽ, đơn, thư viện demo, font. `kho`: kho file cắt được vào. `quanTri`: chủ xưởng, quản lý tài khoản. `quanLy`: chủ và admin, xem hết đơn, chuyển đơn, xóa mẫu và font. */
+export interface Nguoi { uid: string; email: string; ten: string; quanTri: boolean; quanLy: boolean; thietKe: boolean; kho: Kho[] }
+export interface NhanVien { uid: string; email: string; ten: string; mo: boolean; admin: boolean; chu: boolean; thietKe: boolean; kho: Kho[] }
 
 const cauHinh = (window as unknown as { DAVIS_FIREBASE_CONFIG: FirebaseOptions }).DAVIS_FIREBASE_CONFIG, GIA_LAP = import.meta.env.VITE_GIA_LAP;
 const noiAuth = (a: Auth) => { if (GIA_LAP) connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true }); return a; };
@@ -40,10 +47,10 @@ export async function dangNho(): Promise<{ uid: string; email: string } | null> 
 }
 /** Hỏi máy chủ xem tài khoản có trong danh sách nhân viên không. null là không được vào. Mất mạng thì báo lỗi. */
 export async function hoiQuyen(u: { uid: string; email: string }): Promise<Nguoi | null> {
-  if (QUAN_TRI.includes(u.email.toLowerCase())) return { ...u, ten: 'Quản trị', quanTri: true, quanLy: true };
+  if (QUAN_TRI.includes(u.email.toLowerCase())) return { ...u, ten: 'Quản trị', quanTri: true, quanLy: true, ...quyenTu({}, true) };
   try {
     const d = (await getDoc(doc(db, 'dsNhanVien', u.uid))).data();
-    return d?.mo === true ? { ...u, ten: String(d.ten), quanTri: false, quanLy: d.vai === 'admin' } : null;
+    return d?.mo === true ? { ...u, ten: String(d.ten), quanTri: false, quanLy: d.vai === 'admin', ...quyenTu(d, d.vai === 'admin') } : null;
   } catch (e) { if (ma(e) === 'permission-denied') return null; throw bangLoi(e); }
 }
 export const dangNhap = (email: string, mk: string) => chay(() => signInWithEmailAndPassword(auth, email, mk));
@@ -52,28 +59,30 @@ export const quenMatKhau = (email: string) => chay(async () => { auth.languageCo
 
 // ---- Nhân viên (chủ xưởng quản lý; admin chỉ xem tên để chuyển đơn)
 export const dsNhanVien = (toi: Nguoi) => chay(async () => {
-  const doc1 = async () => (await getDocs(collection(db, 'dsNhanVien'))).docs.map((d): NhanVien => ({ uid: d.id, email: String(d.get('email')), ten: String(d.get('ten')), mo: d.get('mo') === true, admin: d.get('vai') === 'admin', chu: QUAN_TRI.includes(String(d.get('email')).toLowerCase()) }));
+  const doc1 = async () => (await getDocs(collection(db, 'dsNhanVien'))).docs.map((d): NhanVien => { const chu = QUAN_TRI.includes(String(d.get('email')).toLowerCase()), admin = d.get('vai') === 'admin'; return { uid: d.id, email: String(d.get('email')), ten: String(d.get('ten')), mo: d.get('mo') === true, admin, chu, ...quyenTu(d.data(), admin || chu) }; });
   let ds = await doc1();
   // Ghi tên chủ xưởng vào danh sách để admin chuyển đơn cho anh được.
   if (toi.quanTri && !ds.some((n) => n.uid === toi.uid)) { await setDoc(doc(db, 'dsNhanVien', toi.uid), { email: toi.email, ten: toi.ten, mo: true, vai: 'admin', luc: serverTimestamp() }); ds = await doc1(); }
   return ds.sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
 });
 export const datVai = (uid: string, admin: boolean) => chay(() => updateDoc(doc(db, 'dsNhanVien', uid), { vai: admin ? 'admin' : 'nhanvien' }));
+export interface Quyen { thietKe: boolean; kho: Kho[] }
+export const datQuyen = (uid: string, q: Quyen) => chay(() => updateDoc(doc(db, 'dsNhanVien', uid), { thietKe: q.thietKe, kho: q.kho }));
 export const moKhoa = (uid: string, mo: boolean) => chay(() => updateDoc(doc(db, 'dsNhanVien', uid), { mo }));
-const ghiNhanVien = (uid: string, email: string, ten: string, admin: boolean) => setDoc(doc(db, 'dsNhanVien', uid), { email, ten, mo: true, vai: admin ? 'admin' : 'nhanvien', luc: serverTimestamp() });
+const ghiNhanVien = (uid: string, email: string, ten: string, admin: boolean, q: Quyen) => setDoc(doc(db, 'dsNhanVien', uid), { email, ten, mo: true, vai: admin ? 'admin' : 'nhanvien', thietKe: q.thietKe, kho: q.kho, luc: serverTimestamp() });
 /** Tạo bằng một phiên phụ để quản trị không bị đăng xuất. Trả 'da-co' nếu email đã có tài khoản. */
-export async function themNhanVien(email: string, ten: string, mk: string, admin: boolean): Promise<'xong' | 'da-co'> {
+export async function themNhanVien(email: string, ten: string, mk: string, admin: boolean, q: Quyen): Promise<'xong' | 'da-co'> {
   const phu = initializeApp(cauHinh, `phu-${Date.now()}`);
   try {
     const u = await createUserWithEmailAndPassword(noiAuth(initializeAuth(phu, { persistence: inMemoryPersistence })), email, mk);
-    await ghiNhanVien(u.user.uid, email, ten, admin);
+    await ghiNhanVien(u.user.uid, email, ten, admin, q);
     return 'xong';
   } catch (e) {
     if (ma(e) === 'auth/email-already-in-use') return 'da-co';
     throw bangLoi(e);
   } finally { await deleteApp(phu); }
 }
-export const capQuyen = (uid: string, email: string, ten: string, admin: boolean) => chay(() => ghiNhanVien(uid, email, ten, admin));
+export const capQuyen = (uid: string, email: string, ten: string, admin: boolean, q: Quyen) => chay(() => ghiNhanVien(uid, email, ten, admin, q));
 
 // ---- Thư viện demo
 const loiDs = (s: string) => Object.assign(new Error(s), { name: 'DS' });
@@ -146,13 +155,13 @@ export const xoaDemo = (id: string) => chay(async () => { const w = writeBatch(d
 // ---- Đơn demo của khách. Mã tài liệu là mã đơn.
 export type TrangThai = 'thietke' | 'dagui' | 'cansua' | 'dachot' | 'dacat';
 export type PhanDon = 'demo' | 'cat';
-export interface TinDon { khach: string; sdt: string; mauDa: string; ghiChu: string }
+export interface TinDon { khach: string; sdt: string; mauDa: string; ghiChu: string; /** Nơi sẽ cắt; trống là chưa chọn. */ kho: Kho | '' }
 export interface Don extends TinDon { ma: string; giao: string; tenGiao: string; tenTao: string; taoLuc: number; tt: TrangThai; thang: string; coCat: boolean; anh: Uint8Array<ArrayBuffer>; tenSua: string; luc: number; /** Việc khách vừa làm trên Studio, chưa được xử lý. */ web?: KhachLam }
 export interface KhachLam { viec: 'sua' | 'chot'; luc: number; coSua: boolean; ghiChu: string; coAnh: boolean; /** Màu da lúc khách chốt. */ mauDa?: string }
 const thanhKhach = (d: Record<string, unknown>): KhachLam => ({ viec: d.viec === 'chot' ? 'chot' : 'sua', luc: (d.luc as Timestamp).toMillis(), coSua: d.coSua === true, ghiChu: String(d.ghiChu ?? ''), coAnh: d.coAnh === true, ...(d.mauDa ? { mauDa: String(d.mauDa) } : {}) });
 const thanhDon = (ma: string, d: Record<string, unknown>): Don => {
   const s = (k: string) => String(d[k] ?? ''), t = (k: string) => (d[k] as Timestamp).toMillis();
-  return { ma, khach: s('khach'), sdt: s('sdt'), mauDa: s('mauDa'), ghiChu: s('ghiChu'), giao: s('giao'), tenGiao: s('tenGiao'), tenTao: s('tenTao'), taoLuc: t('taoLuc'), tt: d.tt as TrangThai, thang: s('thang'), coCat: d.coCat === true, anh: new Uint8Array((d.anh as Bytes).toUint8Array()), tenSua: s('tenSua'), luc: t('luc'), ...(d.web ? { web: thanhKhach(d.web as Record<string, unknown>) } : {}) };
+  return { ma, khach: s('khach'), sdt: s('sdt'), mauDa: s('mauDa'), ghiChu: s('ghiChu'), kho: s('kho') as Kho | '', giao: s('giao'), tenGiao: s('tenGiao'), tenTao: s('tenTao'), taoLuc: t('taoLuc'), tt: d.tt as TrangThai, thang: s('thang'), coCat: d.coCat === true, anh: new Uint8Array((d.anh as Bytes).toUint8Array()), tenSua: s('tenSua'), luc: t('luc'), ...(d.web ? { web: thanhKhach(d.web as Record<string, unknown>) } : {}) };
 };
 const CHO: TrangThai[] = ['thietke', 'dagui', 'cansua', 'dachot'];
 const vet = (n: Nguoi) => ({ sua: n.uid, tenSua: n.ten, luc: serverTimestamp() });
@@ -170,9 +179,9 @@ export const taiDon = (id: string, phan: PhanDon) => chay(async () => {
   if (!b) throw loiDs('Không thấy bản vẽ của đơn này.');
   return giaiNen(b);
 });
-export const taoDon = (id: string, t: TinDon, anh: Uint8Array, svg: string, n: Nguoi) => chay(async () => {
+export const taoDon = (id: string, { kho, ...t }: TinDon, anh: Uint8Array, svg: string, n: Nguoi) => chay(async () => {
   const b = await nenLai(svg), w = writeBatch(db);
-  w.set(doc(db, 'dsDon', id), { ...t, giao: n.uid, tenGiao: n.ten, tao: n.uid, tenTao: n.ten, taoLuc: serverTimestamp(), tt: 'thietke', thang: '', coCat: false, anh: Bytes.fromUint8Array(anh), ...vet(n) });
+  w.set(doc(db, 'dsDon', id), { ...t, ...(kho ? { kho } : {}), giao: n.uid, tenGiao: n.ten, tao: n.uid, tenTao: n.ten, taoLuc: serverTimestamp(), tt: 'thietke', thang: '', coCat: false, anh: Bytes.fromUint8Array(anh), ...vet(n) });
   w.set(doc(db, 'dsDon', id, 'noiDung', 'demo'), { b });
   await w.commit();
 });
@@ -181,7 +190,7 @@ export const ghiBanVe = (id: string, phan: PhanDon, svg: string, anh: Uint8Array
   const b = await nenLai(svg), r = doc(db, 'dsDon', id);
   return ghiDe(r, phan, b, n, (w) => void (w as WriteBatch).update(r, { ...(anh ? { anh: Bytes.fromUint8Array(anh) } : {}), ...(phan === 'cat' ? { coCat: true } : {}), ...(phan === 'demo' ? { web: deleteField() } : {}), ...vet(n) }));
 });
-export const suaTinDon = (id: string, t: TinDon, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { ...t, ...vet(n) }));
+export const suaTinDon = (id: string, { kho, ...t }: TinDon, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { ...t, kho: kho || deleteField(), ...vet(n) }));
 /** Đổi màu da của đơn, khách vào Xem demo thấy ngay. Khách đã chốt thì không đổi. Trả về lần sửa ngay trước đó. */
 export const doiMauDa = (id: string, mauDa: string, n: Nguoi) => chay(() => runTransaction(db, async (t) => {
   const r = doc(db, 'dsDon', id), s = await t.get(r);
@@ -192,6 +201,8 @@ export const doiMauDa = (id: string, mauDa: string, n: Nguoi) => chay(() => runT
 }));
 const thangNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 export const datTrangThai = (id: string, tt: TrangThai, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { tt, thang: tt === 'dacat' ? thangNay() : '', ...(tt === 'dagui' || tt === 'thietke' ? { web: deleteField() } : {}), ...vet(n) }));
+/** File cắt đã vào kho: nhớ kho của đơn, khách đã chốt rồi thì chuyển đơn sang "Đã gửi file cắt". */
+export const donDaGui = (id: string, kho: Kho, xong: boolean, n: Nguoi) => chay(() => updateDoc(doc(db, 'dsDon', id), { kho, ...(xong ? { tt: 'dacat', thang: thangNay() } : {}), ...vet(n) }));
 export const chuyenDon = (ids: string[], cho: { uid: string; ten: string }, n: Nguoi) => chay(async () => {
   for (let i = 0; i < ids.length; i += 400) { const w = writeBatch(db); for (const id of ids.slice(i, i + 400)) w.update(doc(db, 'dsDon', id), { giao: cho.uid, tenGiao: cho.ten, ...vet(n) }); await w.commit(); }
 });
@@ -235,4 +246,85 @@ export const taiFont = (f: FontMeta) => chay(async () => {
 export const xoaFont = (f: FontMeta) => chay(async () => {
   await deleteDoc(doc(db, 'dsFont', f.id));
   for (let i = 0; i < (f.phan ?? 0); i++) await deleteDoc(doc(db, 'dsFont', f.id, 'phan', soPhan(i)));
+});
+
+// ---- Kho file cắt: mỗi nơi một ngăn riêng, dsKhoCat/{kho}/tep/{id}
+export type TtCat = 'cho' | 'dangcat' | 'dacat' | 'thay';
+export interface TepCat {
+  id: string; kho: Kho; ma: string; ten: string; duoi: 'ai' | 'dxf' | 'cdr'; mauDa: string; soLuong: number; ghiChu: string; anh: Uint8Array<ArrayBuffer>; phan: number; bam: string;
+  /** Lời nhắc khi file này thay cho bản thợ đã lấy. */ nhac: string; gui: string; tenGui: string; luc: number; sua: number; tt: TtCat; thang: string; tenLay: string; layLuc: number; tenXong: string; xongLuc: number;
+}
+const TEP_TOI_DA = 10 * 1024 * 1024;
+const nganCat = (k: Kho) => collection(db, 'dsKhoCat', k, 'tep');
+const thanhTep = (kho: Kho, id: string, d: Record<string, unknown>): TepCat => {
+  const s = (k: string) => String(d[k] ?? ''), l = (k: string) => (d[k] as Timestamp | undefined)?.toMillis() ?? 0;
+  return { id, kho, ma: s('ma'), ten: s('ten'), duoi: d.duoi as TepCat['duoi'], mauDa: s('mauDa'), soLuong: Number(d.soLuong), ghiChu: s('ghiChu'), anh: new Uint8Array((d.anh as Bytes).toUint8Array()), phan: Number(d.phan), bam: s('bam'), nhac: s('nhac'), gui: s('gui'), tenGui: s('tenGui'), luc: l('luc'), sua: l('sua'), tt: d.tt as TtCat, thang: s('thang'), tenLay: s('tenLay'), layLuc: l('layLuc'), tenXong: s('tenXong'), xongLuc: l('xongLuc') };
+};
+const conCat = (t: { tt: TtCat }) => t.tt === 'cho' || t.tt === 'dangcat';
+const CON: TtCat[] = ['cho', 'dangcat'];
+/** File còn phải cắt. Lần sau chỉ hỏi file mới đổi, rồi đếm lại: lệch thì tải hết. Mỗi phút hỏi một lần vẫn không tốn lượt đọc. */
+export const dsTepCat = (kho: Kho, nho?: TepCat[], moc = 0) => chay(async (): Promise<{ ds: TepCat[]; moc: number }> => {
+  const c = nganCat(kho), con = query(c, where('tt', 'in', CON)), doc1 = async (q: typeof con) => (await getDocs(q)).docs.map((d) => thanhTep(kho, d.id, d.data())), mocCua = (x: TepCat[]) => Math.max(moc, ...x.map((t) => t.sua));
+  if (nho && moc) {
+    const moi = await doc1(query(c, where('sua', '>', Timestamp.fromMillis(moc + 1)))), co = new Set(moi.map((t) => t.id)), ds = [...nho.filter((t) => !co.has(t.id)), ...moi.filter(conCat)];
+    if ((await getCount(con)).data().count === ds.length) return { ds, moc: mocCua(moi) };
+  }
+  const ds = await doc1(con);
+  return { ds, moc: mocCua(ds) };
+});
+/** File đã cắt xong hoặc đã bị thay trong một tháng. */
+export const dsTepXong = (kho: Kho, thang: string) => chay(async () => (await getDocs(query(nganCat(kho), where('thang', '==', thang)))).docs.map((d) => thanhTep(kho, d.id, d.data())));
+/** Các file đã gửi của một mã đơn, ở mọi kho mình vào được, kể cả file mình gửi sang kho khác trước đây. */
+export const tepCuaMa = (m: string, n: Nguoi) => chay(async () => (await Promise.all(KHO_IDS.map(async (k) => (await getDocs(query(nganCat(k), where('ma', '==', m), ...(n.kho.includes(k) ? [] : [where('gui', '==', n.uid)])))).docs.map((d) => thanhTep(k, d.id, d.data()))))).flat());
+export interface GuiTep { ma: string; ten: string; duoi: TepCat['duoi']; mauDa: string; soLuong: number; ghiChu: string; anh: Uint8Array; b: Uint8Array<ArrayBuffer> }
+/** Gửi file vào kho và đánh dấu các bản cũ đã bị thay, trong cùng một lần ghi. Trả về bản cũ thợ đã lấy, và bản cũ kịp cắt xong. */
+export const guiTep = (kho: Kho, g: GuiTep, cu: TepCat[], n: Nguoi) => chay(async () => {
+  if (g.b.length > TEP_TOI_DA) throw loiDs('File nặng quá 10 MB, chưa gửi vào kho được.');
+  const nen = await doiNen(g.b, new CompressionStream('gzip')), phan = Math.ceil(nen.length / PHAN), bam = await maFont(g.b.buffer), r = doc(nganCat(kho)), mieng = (i: number) => doc(r, 'phan', soPhan(i));
+  try {
+    for (let i = 0; i < phan; i++) await setDoc(mieng(i), { b: Bytes.fromUint8Array(nen.slice(i * PHAN, (i + 1) * PHAN)) });
+    return await runTransaction(db, async (t) => {
+      const nay = (await Promise.all(cu.map(async (c) => ({ c, d: await t.get(doc(nganCat(c.kho), c.id)) })))).filter((x) => x.d.exists()).map((x) => thanhTep(x.c.kho, x.c.id, x.d.data()!));
+      const thay = nay.filter(conCat), daLay = thay.filter((x) => x.tt === 'dangcat'), daCat = nay.filter((x) => x.tt === 'dacat');
+      for (const x of thay) t.update(doc(nganCat(x.kho), x.id), { tt: 'thay', thang: thangNay(), sua: serverTimestamp(), boi: n.uid });
+      // Bản trước nữa thợ đã lấy thì lời nhắc phải đi tiếp sang bản này.
+      const truoc = [...daLay.map((x) => `${x.ten} ${x.tenLay} đã lấy`), ...thay.flatMap((x) => /^Bản mới\. Bỏ bản cũ (.+)\.$/.exec(x.nhac)?.[1] ?? [])];
+      const nhac = truoc.length ? `Bản mới. Bỏ bản cũ ${[...new Set(truoc)].join(', ').slice(0, 260)}.` : thay.length ? 'Bản mới, thay cho bản gửi trước.' : '';
+      t.set(r, { ma: g.ma, ten: g.ten, duoi: g.duoi, mauDa: g.mauDa, soLuong: g.soLuong, ghiChu: g.ghiChu, anh: Bytes.fromUint8Array(g.anh), phan, co: g.b.length, bam, nhac, gui: n.uid, tenGui: n.ten, luc: serverTimestamp(), sua: serverTimestamp(), boi: n.uid, tt: 'cho', thang: '' });
+      return { daLay, daCat };
+    });
+  } catch (e) {
+    // Chưa vào kho thì dọn các phần đã đẩy lên. Nếu thật ra đã vào rồi thì máy chủ không cho xóa.
+    for (let i = 0; i < phan; i++) void deleteDoc(mieng(i)).catch(() => {});
+    throw e;
+  }
+});
+const cuaTep = (t: TepCat) => doc(nganCat(t.kho), t.id);
+/** Ghi nhật ký, chuyển sang Đang cắt, rồi mới tải được file: máy chủ bắt buộc đúng thứ tự này. */
+export const layTep = (t: TepCat, n: Nguoi) => chay(async () => {
+  await runTransaction(db, async (w) => {
+    const r = cuaTep(t), l = doc(r, 'lay', n.uid), [d, cu] = await Promise.all([w.get(r), w.get(l)]);
+    if (!d.exists()) throw loiDs('File này đã bị xóa khỏi kho.');
+    if (d.get('tt') === 'thay') throw loiDs('File này đã được thay bằng bản mới. Lấy bản mới trong danh sách.');
+    if (cu.exists()) w.update(l, { ten: n.ten, luc: serverTimestamp(), so: increment(1) }); else w.set(l, { ten: n.ten, luc: serverTimestamp(), so: 1 });
+    if (d.get('tt') === 'cho') w.update(r, { tt: 'dangcat', lay: n.uid, tenLay: n.ten, layLuc: serverTimestamp(), sua: serverTimestamp(), boi: n.uid });
+  });
+  const ds = await Promise.all(Array.from({ length: t.phan }, async (_, i) => ((await getDoc(doc(cuaTep(t), 'phan', soPhan(i)))).get('b') as Bytes | undefined)?.toUint8Array() ?? new Uint8Array()));
+  const b = await doiNen(await new Blob(ds.map((x) => new Uint8Array(x))).arrayBuffer(), new DecompressionStream('gzip')).catch(() => null);
+  if (!b || (await maFont(b.buffer)) !== t.bam) throw loiDs('File tải về bị thiếu. Bấm Lấy file lần nữa.');
+  return b;
+});
+export const datTepCat = (t: TepCat, tt: 'cho' | 'dangcat' | 'dacat', n: Nguoi) => chay(() => runTransaction(db, async (w) => {
+  const r = cuaTep(t), d = await w.get(r);
+  if (!d.exists()) throw loiDs('File này đã bị xóa khỏi kho.');
+  if (d.get('tt') === 'thay') throw loiDs('File này đã được thay bằng bản mới. Không cắt bản này nữa.');
+  w.update(r, { tt, thang: tt === 'dacat' ? thangNay() : '', ...(tt === 'dacat' ? { tenXong: n.ten, xongLuc: serverTimestamp() } : {}), sua: serverTimestamp(), boi: n.uid });
+}));
+export const nhatKyLay = (t: TepCat) => chay(async () => (await getDocs(collection(cuaTep(t), 'lay'))).docs.map((d) => ({ ten: String(d.get('ten')), luc: (d.get('luc') as Timestamp).toMillis(), so: Number(d.get('so')) })).sort((a, b) => b.luc - a.luc));
+export const xoaTep = (t: TepCat) => chay(async () => {
+  const w = writeBatch(db), r = cuaTep(t);
+  for (const d of (await getDocs(collection(r, 'lay'))).docs) w.delete(d.ref);
+  for (let i = 0; i < t.phan; i++) w.delete(doc(r, 'phan', soPhan(i)));
+  w.delete(r);
+  await w.commit();
 });

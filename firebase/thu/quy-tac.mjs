@@ -204,6 +204,91 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
     await duoc('admin xóa cả đơn kèm bản cũ', w.commit());
   }
 }
+
+// Phân quyền thiết kế và 3 kho cắt. A: thiết kế + Hà Nội. B: thiết kế + HCM. C: thợ Xưởng. D: chỉ thiết kế. nv: tài khoản cũ.
+{
+  const nguoi = { a: { thietKe: true, kho: ['hanoi'] }, b: { thietKe: true, kho: ['hcm'] }, c: { thietKe: false, kho: ['xuong'] }, c2: { thietKe: false, kho: ['hanoi'] }, d: { thietKe: true, kho: [] }, e: { thietKe: true, kho: ['xuong'] }, k: { thietKe: true, kho: ['xuong'], mo: false } };
+  await env.withSecurityRulesDisabled(async (x) => { for (const [u, q] of Object.entries(nguoi)) await setDoc(doc(x.firestore(), `dsNhanVien/k${u}`), { email: `k${u}@x.vn`, ten: u, mo: true, vai: 'nhanvien', ...q }); });
+  const N = Object.fromEntries(Object.keys(nguoi).map((u) => [u, vai(`k${u}`, `k${u}@x.vn`)]));
+  const T = (kho, id) => `dsKhoCat/${kho}/tep/${id}`;
+  const tep = (u, o = {}) => ({ ma: '123456', ten: '123456.ai', duoi: 'ai', mauDa: 'Đen', soLuong: 1, ghiChu: '', anh: b, phan: 1, co: 1000, bam: F, nhac: '', gui: u, tenGui: u, luc: serverTimestamp(), sua: serverTimestamp(), boi: u, tt: 'cho', thang: '', ...o });
+  const doiT = (x, u, kho, id, o) => updateDoc(doc(x, T(kho, id)), { sua: serverTimestamp(), boi: u, ...o });
+  const lay = (u, so = 1) => ({ ten: u, luc: serverTimestamp(), so });
+  // Thợ không đụng được phần thiết kế
+  for (const [t, x] of [['thợ', N.c]]) {
+    for (const c of ['dsFont', 'dsDemo', 'dsDon', 'dsNhanVien']) await chan(`${t} đọc ${c}`, getDocs(collection(x, c)));
+    await chan(`${t} đọc bản vẽ mẫu`, getDoc(doc(x, 'dsDemo/m1/noiDung/svg')));
+    await chan(`${t} hỏi mã đơn`, getDoc(doc(x, 'dsDon/KHONGCO')));
+    await chan(`${t} tạo đơn`, tao(x, 'KC1', don('kc')));
+    await chan(`${t} thêm font`, setDoc(doc(x, `dsFont/${G}/phan/00`), { b }));
+    await chan(`${t} tự cho mình quyền thiết kế`, updateDoc(doc(x, 'dsNhanVien/kc'), { thietKe: true }));
+    await chan(`${t} tự thêm kho`, updateDoc(doc(x, 'dsNhanVien/kc'), { kho: ['xuong', 'hanoi'] }));
+    await duoc(`${t} đọc quyền của mình`, getDoc(doc(x, 'dsNhanVien/kc')));
+  }
+  await chan('admin đổi kho của người khác', updateDoc(doc(ql, 'dsNhanVien/kd'), { kho: ['hanoi'] }));
+  await duoc('chủ xưởng đổi quyền', updateDoc(doc(qt, 'dsNhanVien/kd'), { thietKe: true, kho: [] }));
+  for (const u of ['a', 'd']) await duoc(`${u} đọc thư viện demo`, getDocs(collection(N[u], 'dsDemo')));
+  await duoc('đơn có kho cắt', tao(N.a, 'KA1', don('ka', { kho: 'xuong' })));
+  await chan('đơn có kho lạ', tao(N.a, 'KA2', don('ka', { kho: 'danang' })));
+  await duoc('đơn đổi kho', doi(N.a, 'KA1', 'ka', { kho: 'hanoi' }));
+  // Gửi vào kho
+  const phan = (x, kho, id, so = '00') => setDoc(doc(x, `${T(kho, id)}/phan/${so}`), { b });
+  await duoc('A đẩy nội dung vào Hà Nội', phan(N.a, 'hanoi', 't1'));
+  await duoc('A gửi vào Hà Nội', setDoc(doc(N.a, T('hanoi', 't1')), tep('ka')));
+  await chan('A thêm phần vào file đã gửi', phan(N.a, 'hanoi', 't1', '01'));
+  await chan('A ghi đè nội dung file đã gửi', phan(N.a, 'hanoi', 't1'));
+  for (const [u, kho] of [['a', 'hcm'], ['a', 'xuong'], ['b', 'hanoi'], ['d', 'xuong'], ['c', 'xuong'], ['k', 'xuong']]) {
+    await chan(`${u} đẩy nội dung vào ${kho}`, phan(N[u], kho, 'x1'));
+    await chan(`${u} gửi vào ${kho}`, setDoc(doc(N[u], T(kho, 'x1')), tep(`k${u}`)));
+  }
+  await chan('tài khoản cũ gửi khi chưa được cấp kho', setDoc(doc(nv, T('xuong', 'x1')), tep('nv')));
+  await chan('admin gửi vào kho lạ', setDoc(doc(ql, T('danang', 'x1')), tep('ql')));
+  for (const [t, o] of [['mạo người gửi', { gui: 'kb' }], ['đã cắt sẵn', { tt: 'dacat', thang: '2026-12' }], ['loại file lạ', { duoi: 'exe' }], ['số lượng 0', { soLuong: 0 }], ['trường lạ', { sdt: '09' }], ['ảnh quá nặng', { anh: Bytes.fromUint8Array(new Uint8Array(60001)) }], ['13 phần', { phan: 13 }], ['giờ giả', { luc: new Date() }]]) await chan(`gửi ${t}`, setDoc(doc(N.a, T('hanoi', 'x2')), tep('ka', o)));
+  await chan('phần quá lớn', setDoc(doc(N.a, `${T('hanoi', 'x2')}/phan/00`), { b: Bytes.fromUint8Array(new Uint8Array(900001)) }));
+  await duoc('dọn phần gửi dở', (async () => { await phan(N.a, 'hanoi', 'do'); await deleteDoc(doc(N.a, `${T('hanoi', 'do')}/phan/00`)); })());
+  await chan('người gửi xóa nội dung file đã gửi', deleteDoc(doc(N.a, `${T('hanoi', 't1')}/phan/00`)));
+  // Đọc đúng kho
+  const xem = (x, kho) => getDocs(query(collection(x, 'dsKhoCat', kho, 'tep'), where('tt', 'in', ['cho', 'dangcat'])));
+  for (const [t, x, co] of [['A', N.a, ['hanoi']], ['B', N.b, ['hcm']], ['C', N.c, ['xuong']], ['D', N.d, []], ['admin', ql, ['hanoi', 'hcm', 'xuong']], ['chủ xưởng', qt, ['hanoi', 'hcm', 'xuong']], ['tài khoản cũ', nv, []], ['bị khóa', N.k, []], ['tự đăng ký', tu, []], ['khách', la, []]])
+    for (const kho of ['hanoi', 'hcm', 'xuong']) await (co.includes(kho) ? duoc : chan)(`${t} xem kho ${kho}`, xem(x, kho));
+  await duoc('A tìm file mình gửi ở kho khác', getDocs(query(collection(N.a, 'dsKhoCat', 'xuong', 'tep'), where('ma', '==', '1'), where('gui', '==', 'ka'))));
+  await chan('A tìm file người khác ở kho khác', getDocs(query(collection(N.a, 'dsKhoCat', 'xuong', 'tep'), where('ma', '==', '1'))));
+  await chan('thợ tìm theo người gửi ở kho khác', getDocs(query(collection(N.c, 'dsKhoCat', 'hanoi', 'tep'), where('gui', '==', 'kc'))));
+  // Lấy file
+  const E1 = T('xuong', 'e1');
+  await duoc('E gửi vào Xưởng', (async () => { await phan(N.e, 'xuong', 'e1'); await setDoc(doc(N.e, E1), tep('ke')); })());
+  await chan('thợ tải nội dung khi chưa ghi nhật ký', getDoc(doc(N.c, `${E1}/phan/00`)));
+  await chan('ghi nhật ký hộ người khác', setDoc(doc(N.c, `${E1}/lay/ke`), lay('E')));
+  await chan('nhật ký ghi sai số lần', setDoc(doc(N.c, `${E1}/lay/kc`), lay('C', 5)));
+  await chan('thợ kho khác ghi nhật ký', setDoc(doc(N.c2, `${E1}/lay/kc2`), lay('C2')));
+  await duoc('thợ ghi nhật ký', setDoc(doc(N.c, `${E1}/lay/kc`), lay('C')));
+  await duoc('thợ tải nội dung', getDoc(doc(N.c, `${E1}/phan/00`)));
+  await chan('thợ xóa nhật ký', deleteDoc(doc(N.c, `${E1}/lay/kc`)));
+  await chan('thợ kho khác tải nội dung', getDoc(doc(N.c2, `${E1}/phan/00`)));
+  await duoc('thợ lấy file', doiT(N.c, 'kc', 'xuong', 'e1', { tt: 'dangcat', lay: 'kc', tenLay: 'C', layLuc: serverTimestamp() }));
+  await chan('ghi người lấy là người khác', doiT(N.c, 'kc', 'xuong', 'e1', { tt: 'dangcat', lay: 'ke', tenLay: 'E', layLuc: serverTimestamp() }));
+  for (const [t, o] of [['số lượng', { soLuong: 9 }], ['ghi chú', { ghiChu: 'x' }], ['mã đơn', { ma: 'x' }], ['ảnh', { anh: b, ten: 'y.ai' }]]) await chan(`thợ sửa ${t}`, doiT(N.c, 'kc', 'xuong', 'e1', o));
+  await chan('thợ ghi đè nội dung', phan(N.c, 'xuong', 'e1'));
+  await chan('thợ xóa file', deleteDoc(doc(N.c, E1)));
+  await chan('thợ đánh dấu đã thay', doiT(N.c, 'kc', 'xuong', 'e1', { tt: 'thay', thang: '2026-12' }));
+  await chan('cắt xong thiếu tháng', doiT(N.c, 'kc', 'xuong', 'e1', { tt: 'dacat' }));
+  await chan('người gửi xóa file', deleteDoc(doc(N.e, E1)));
+  await chan('người thiết kế kho khác đánh dấu đã thay', doiT(N.b, 'kb', 'xuong', 'e1', { tt: 'thay', thang: '2026-12' }));
+  await duoc('người gửi thay bản mới', doiT(N.e, 'ke', 'xuong', 'e1', { tt: 'thay', thang: '2026-12' }));
+  await chan('thợ tải bản đã bị thay', getDoc(doc(N.c, `${E1}/phan/00`)));
+  await chan('thợ mở lại bản đã bị thay', doiT(N.c, 'kc', 'xuong', 'e1', { tt: 'cho', thang: '' }));
+  await duoc('E gửi tiếp', (async () => { await phan(N.e, 'xuong', 'e2'); await setDoc(doc(N.e, T('xuong', 'e2')), tep('ke')); })());
+  await duoc('chủ xưởng chuyển E sang kho Hà Nội', updateDoc(doc(qt, 'dsNhanVien/ke'), { kho: ['hanoi'] }));
+  await chan('E tải file ở kho cũ', getDoc(doc(N.e, `${T('xuong', 'e2')}/phan/00`)));
+  await duoc('E vẫn thay được file mình gửi ở kho cũ', doiT(N.e, 'ke', 'xuong', 'e2', { tt: 'thay', thang: '2026-12' }));
+  await duoc('thợ Hà Nội cắt xong', doiT(N.c2, 'kc2', 'hanoi', 't1', { tt: 'dacat', thang: '2026-12', tenXong: 'C2', xongLuc: serverTimestamp() }));
+  await chan('thay bản đã cắt xong', doiT(N.a, 'ka', 'hanoi', 't1', { tt: 'thay' }));
+  await duoc('thợ đổi lại chưa xong', doiT(N.c2, 'kc2', 'hanoi', 't1', { tt: 'dangcat', thang: '' }));
+  const w = writeBatch(ql);
+  for (const p of ['lay/kc', 'phan/00']) w.delete(doc(ql, `${E1}/${p}`));
+  w.delete(doc(ql, E1));
+  await duoc('admin xóa file kèm nội dung', w.commit());
+}
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();
 process.exit();

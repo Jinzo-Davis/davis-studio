@@ -318,3 +318,20 @@ a.nut { text-decoration: none; color: inherit; display: inline-flex; align-items
 .ds.cu { max-height: 50vh; overflow: auto; }
 .ds.cu button { display: flex; justify-content: space-between; gap: 16px; width: 100%; }
 .ds.cu em { flex: none; font-style: normal; color: var(--mo); font-size: 13px; }
+
+.quyen { display: grid; gap: 0; }
+#nquyen[hidden], #kho[hidden] { display: none; }
+.kho-bang .ma { font-size: 18px; }
+.kho-bang .anh-don { width: 180px; height: 130px; }
+.kho-bang td .canh { margin-bottom: 6px; }
+.kho-bang td:last-child { min-width: 170px; }
+.anh-cat { display: block; max-width: 100%; max-height: 70vh; margin: auto; }
+.don input[type=month] { min-width: 170px; min-height: 44px; }
+@media (max-width: 760px) {
+  .kho-bang thead { display: none; }
+  .kho-bang tr { display: block; padding: 14px 0; border-bottom: 1px solid var(--vien); }
+  .kho-bang td { display: block; padding: 3px 0; border: 0; text-align: left; }
+  .kho-bang td:last-child { text-align: left; }
+  .kho-bang .anh-don { width: 100%; height: 200px; }
+  .kho-bang td .nut { min-height: 48px; }
+}

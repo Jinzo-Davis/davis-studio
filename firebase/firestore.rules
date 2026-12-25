@@ -24,6 +24,15 @@ service cloud.firestore {
       return isAdmin() || (laNhanVien()
         && get(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid)).data.get('vai', '') == 'admin');
     }
+    // Quyền chủ xưởng đặt cho từng người. Tài khoản cũ chưa có trường `thietKe` thì vẫn là người thiết kế.
+    function hoSo() { return get(/databases/$(database)/documents/dsNhanVien/$(request.auth.uid)).data; }
+    function coThietKe() {
+      return isAdmin() || (laNhanVien() && (hoSo().get('thietKe', true) == true || hoSo().get('vai', '') == 'admin'));
+    }
+    // Kho file cắt: 'hanoi', 'hcm', 'xuong'. Admin vào được cả ba.
+    function coKho(k) {
+      return laQuanLy() || (laNhanVien() && k in hoSo().get('kho', []));
+    }
     match /dsNhanVien/{uid} {
       allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid) || laQuanLy();
       allow list: if laQuanLy();
@@ -31,8 +40,8 @@ service cloud.firestore {
     }
     // Kho font chung: nhân viên đọc và thêm, admin sửa và xoá
     match /dsFont/{id} {
-      allow read: if laNhanVien();
-      allow create: if laNhanVien()
+      allow read: if coThietKe();
+      allow create: if coThietKe()
         && id.matches('[0-9a-f]{40}')
         && request.resource.data.keys().hasOnly(['ho', 'dam', 'nghieng', 'bang', 'duDau', 'phan', 'cua', 'tenCua', 'luc'])
         && request.resource.data.cua == request.auth.uid
@@ -45,8 +54,8 @@ service cloud.firestore {
       allow update, delete: if laQuanLy();
       // Nội dung file font, cắt thành từng phần dưới 1 MB. Font đã vào kho rồi thì không ghi đè được.
       match /phan/{so} {
-        allow read: if laNhanVien();
-        allow create, update: if laNhanVien()
+        allow read: if coThietKe();
+        allow create, update: if coThietKe()
           && !exists(/databases/$(database)/documents/dsFont/$(id))
           && id.matches('[0-9a-f]{40}') && so.matches('[0-9]{2}') && int(so) < 12
           && request.resource.data.keys().hasOnly(['b'])
@@ -63,8 +72,8 @@ service cloud.firestore {
     }
     // Thư viện demo: nhân viên đọc, thêm, sửa; admin xoá
     match /dsDemo/{id} {
-      allow read: if laNhanVien();
-      allow create, update: if laNhanVien()
+      allow read: if coThietKe();
+      allow create, update: if coThietKe()
         && request.resource.data.keys().hasOnly(['ma', 'ten', 'anh', 'sua', 'tenSua', 'luc'])
         && request.resource.data.ma is string && request.resource.data.ma.size() > 0 && request.resource.data.ma.size() <= 60
         && request.resource.data.ten is string && request.resource.data.ten.size() <= 100
@@ -82,8 +91,8 @@ service cloud.firestore {
       }
       // Các bản trước khi bị lưu đè. Không ai sửa được.
       match /banCu/{k} {
-        allow read: if laNhanVien();
-        allow create: if laNhanVien()
+        allow read: if coThietKe();
+        allow create: if coThietKe()
           && request.resource.data.keys().hasOnly(['phan', 'b', 'tenSua', 'luc', 'de', 'tenDe', 'giu'])
           && request.resource.data.phan == 'svg' && k == khoaCu(request.resource.data.phan)
           && request.resource.data.b == banDang(request.resource.data.phan).b
@@ -95,17 +104,18 @@ service cloud.firestore {
         allow delete: if isAdmin();
       }
       match /noiDung/{phan} {
-        allow read: if laNhanVien();
-        allow create: if laNhanVien() && phan == 'svg' && noiDungOk();
-        allow update: if laNhanVien() && phan == 'svg' && noiDungOk() && daGiuBanCu(phan, resource.data, request.resource.data);
+        allow read: if coThietKe();
+        allow create: if coThietKe() && phan == 'svg' && noiDungOk();
+        allow update: if coThietKe() && phan == 'svg' && noiDungOk() && daGiuBanCu(phan, resource.data, request.resource.data);
         allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDemo/$(id));
       }
     }
     // Đơn demo của khách. Mã tài liệu là mã đơn. Nhân viên chỉ thấy đơn được giao cho mình, admin thấy hết.
     match /dsDon/{ma} {
-      function cua(d) { return laQuanLy() || (laNhanVien() && d.giao == request.auth.uid); }
+      function cua(d) { return laQuanLy() || (coThietKe() && d.giao == request.auth.uid); }
       function hopLe(d) {
-        return d.keys().hasOnly(['khach', 'sdt', 'mauDa', 'ghiChu', 'giao', 'tenGiao', 'tao', 'tenTao', 'taoLuc', 'tt', 'thang', 'coCat', 'anh', 'sua', 'tenSua', 'luc', 'web'])
+        return d.keys().hasOnly(['khach', 'sdt', 'mauDa', 'ghiChu', 'giao', 'tenGiao', 'tao', 'tenTao', 'taoLuc', 'tt', 'thang', 'coCat', 'anh', 'sua', 'tenSua', 'luc', 'web', 'kho'])
+          && d.get('kho', '') in ['', 'hanoi', 'hcm', 'xuong']
           && d.khach is string && d.khach.size() <= 100
           && d.sdt is string && d.sdt.matches('[0-9]{9,15}')
           && d.mauDa is string && d.mauDa.size() <= 60
@@ -120,7 +130,7 @@ service cloud.firestore {
           && d.sua == request.auth.uid && d.tenSua is string && d.tenSua.size() <= 200
           && d.luc == request.time;
       }
-      allow get: if laNhanVien() && (resource == null || cua(resource.data));
+      allow get: if coThietKe() && (resource == null || cua(resource.data));
       allow list: if cua(resource.data);
       allow create: if ma.matches('[A-Z0-9][A-Z0-9-]{1,39}') && hopLe(request.resource.data)
         && cua(request.resource.data)
@@ -167,6 +177,68 @@ service cloud.firestore {
       // Lịch sử khách gửi yêu cầu và xác nhận: chỉ máy chủ ghi, không ai sửa được.
       match /lichSu/{id} {
         allow read: if cua(get(/databases/$(database)/documents/dsDon/$(ma)).data);
+        allow delete: if laQuanLy();
+      }
+    }
+    // Kho file cắt của từng nơi. Người thiết kế gửi vào, thợ của kho đó lấy ra. File đã gửi thì không ai sửa được nội dung.
+    match /dsKhoCat/{kho}/tep/{id} {
+      function tep() { return get(/databases/$(database)/documents/dsKhoCat/$(kho)/tep/$(id)).data; }
+      function thangDung(d) { return d.tt in ['dacat', 'thay'] ? d.thang.matches('[0-9]{4}-[0-9]{2}') : d.thang == ''; }
+      // Người gửi vẫn thấy file mình đã gửi, để thay được bản cũ khi đơn chuyển sang kho khác.
+      allow read: if coKho(kho) || (coThietKe() && resource.data.gui == request.auth.uid);
+      allow create: if coThietKe() && coKho(kho) && kho in ['hanoi', 'hcm', 'xuong']
+        && request.resource.data.keys().hasOnly(['ma', 'ten', 'duoi', 'mauDa', 'soLuong', 'ghiChu', 'anh', 'phan', 'co', 'bam', 'nhac', 'gui', 'tenGui', 'luc', 'sua', 'boi', 'tt', 'thang'])
+        && request.resource.data.ma is string && request.resource.data.ma.size() > 0 && request.resource.data.ma.size() <= 60
+        && request.resource.data.ten is string && request.resource.data.ten.size() > 0 && request.resource.data.ten.size() <= 80
+        && request.resource.data.duoi in ['ai', 'dxf', 'cdr']
+        && request.resource.data.mauDa is string && request.resource.data.mauDa.size() <= 60
+        && request.resource.data.soLuong is int && request.resource.data.soLuong >= 1 && request.resource.data.soLuong <= 9999
+        && request.resource.data.ghiChu is string && request.resource.data.ghiChu.size() <= 500
+        && request.resource.data.anh is bytes && request.resource.data.anh.size() <= 60000
+        && request.resource.data.phan is int && request.resource.data.phan >= 1 && request.resource.data.phan <= 12
+        && request.resource.data.co is int && request.resource.data.bam is string && request.resource.data.bam.matches('[0-9a-f]{40}')
+        && request.resource.data.nhac is string && request.resource.data.nhac.size() <= 300
+        && request.resource.data.tenGui is string && request.resource.data.tenGui.size() <= 200
+        && request.resource.data.gui == request.auth.uid && request.resource.data.boi == request.auth.uid
+        && request.resource.data.luc == request.time && request.resource.data.sua == request.time
+        && request.resource.data.tt == 'cho' && request.resource.data.thang == '';
+      function doi() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      // Việc của thợ: lấy file, cắt xong, trả lại. File đã bị thay thì không đổi được nữa.
+      function thoLam() {
+        return coKho(kho) && doi().hasOnly(['tt', 'thang', 'lay', 'tenLay', 'layLuc', 'tenXong', 'xongLuc', 'sua', 'boi'])
+          && request.resource.data.tt in ['cho', 'dangcat', 'dacat']
+          && (!doi().hasAny(['lay', 'tenLay', 'layLuc']) || (request.resource.data.lay == request.auth.uid && request.resource.data.layLuc == request.time && request.resource.data.tenLay is string && request.resource.data.tenLay.size() <= 200))
+          && (!doi().hasAny(['tenXong', 'xongLuc']) || (request.resource.data.xongLuc == request.time && request.resource.data.tenXong is string && request.resource.data.tenXong.size() <= 200));
+      }
+      // Người thiết kế gửi bản mới: bản cũ chưa cắt xong thì đánh dấu đã thay.
+      function thayBan() {
+        return coThietKe() && (coKho(kho) || resource.data.gui == request.auth.uid) && resource.data.tt in ['cho', 'dangcat']
+          && doi().hasOnly(['tt', 'thang', 'sua', 'boi']) && request.resource.data.tt == 'thay';
+      }
+      allow update: if resource.data.tt != 'thay' && (thoLam() || thayBan())
+        && request.resource.data.sua == request.time && request.resource.data.boi == request.auth.uid && thangDung(request.resource.data);
+      allow delete: if laQuanLy();
+      // Nội dung file. Chỉ đọc được sau khi đã ghi tên vào nhật ký lấy file, và khi bản này chưa bị thay.
+      match /phan/{so} {
+        allow get: if coKho(kho) && tep().tt != 'thay' && exists(/databases/$(database)/documents/dsKhoCat/$(kho)/tep/$(id)/lay/$(request.auth.uid));
+        allow create: if coThietKe() && coKho(kho) && kho in ['hanoi', 'hcm', 'xuong']
+          && !exists(/databases/$(database)/documents/dsKhoCat/$(kho)/tep/$(id))
+          && so.matches('[0-9]{2}') && int(so) < 12
+          && request.resource.data.keys().hasOnly(['b'])
+          && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
+        allow delete: if laQuanLy() || (coThietKe() && coKho(kho) && !exists(/databases/$(database)/documents/dsKhoCat/$(kho)/tep/$(id)));
+      }
+      // Nhật ký: ai đã lấy file, lần gần nhất lúc nào, mấy lần.
+      match /lay/{uid} {
+        function layOk() {
+          return coKho(kho) && uid == request.auth.uid && tep().tt != 'thay'
+            && request.resource.data.keys().hasOnly(['ten', 'luc', 'so'])
+            && request.resource.data.ten is string && request.resource.data.ten.size() <= 200
+            && request.resource.data.luc == request.time && request.resource.data.so is int;
+        }
+        allow read: if coKho(kho);
+        allow create: if layOk() && request.resource.data.so == 1;
+        allow update: if layOk() && request.resource.data.so == resource.data.so + 1;
         allow delete: if laQuanLy();
       }
     }

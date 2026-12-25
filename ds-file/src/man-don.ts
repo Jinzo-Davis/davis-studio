@@ -63,17 +63,18 @@ const coHinh = (ds: Hinh[]) => ds.some((h) => !h.an);
 
 /** Hộp nhập thông tin đơn. Trả null nếu hủy. */
 async function hoiTin(tieuDe: string, nut: string, cu: Partial<mc.TinDon> & { ma?: string }, suaMa: boolean, xong: (ma: string, t: mc.TinDon, chiChon: boolean) => Promise<string | void>, chon?: { so: number; con: number; sot: number }): Promise<boolean> {
-  let chiChon = !!chon && chon.so > 1, ma = cu.ma ?? '', t: mc.TinDon = { khach: cu.khach ?? '', sdt: cu.sdt ?? '', mauDa: cu.mauDa ?? '', ghiChu: cu.ghiChu ?? '' }, nhac = '';
+  let chiChon = !!chon && chon.so > 1, ma = cu.ma ?? '', t: mc.TinDon = { khach: cu.khach ?? '', sdt: cu.sdt ?? '', mauDa: cu.mauDa ?? '', ghiChu: cu.ghiChu ?? '', kho: cu.kho ?? (suaMa && toi!.kho.length === 1 ? toi!.kho[0] : '') }, nhac = '';
   const mau = await mc.dsMauDa().catch(() => []);
   for (;;) {
     const c = await hoiForm(tieuDe, `${chon ? (chon.so && chon.con ? `<label class="tich"><input type="checkbox" id="ddchon"${chiChon ? ' checked' : ''}><span>Demo chỉ gồm ${chon.so} hình đang chọn. ${chon.con} hình còn lại là phần cắt, vẫn nằm trong đơn, khách không thấy.</span></label>${chon.sot ? `<p class="canh">Có ${chon.sot} hình nằm trong vùng demo mà chưa được chọn. Kiểm tra lại vùng quét.</p>` : ''}` : '<p class="mo nho">Cả bản vẽ sẽ là demo cho khách xem. Bản vẽ có cả file cắt thì bấm Hủy, quét chọn vùng demo rồi tạo đơn lại.</p>') : ''}<div class="o2">${suaMa ? `<label class="o">Mã đơn<input type="text" id="ddma" maxlength="40" autocomplete="off" value="${thoat(ma)}"></label>` : `<div class="o">Mã đơn<b>${thoat(ma)}</b></div>`}<label class="o">Số điện thoại khách<input type="tel" id="ddsdt" maxlength="20" autocomplete="off" value="${thoat(t.sdt)}"></label></div>
 <label class="o">Tên khách<input type="text" id="ddkh" maxlength="100" autocomplete="off" value="${thoat(t.khach)}"></label><label class="o">Màu da<input type="text" id="ddda" maxlength="60" autocomplete="off" list="dsda" value="${thoat(t.mauDa)}"></label><datalist id="dsda">${mau.map((m) => `<option value="${thoat(m.ten)}">`).join('')}</datalist>
+<label class="o">Kho cắt<select id="ddkho"><option value="">Chưa chọn</option>${mc.KHO_IDS.map((k) => `<option value="${k}"${k === t.kho ? ' selected' : ''}>${mc.KHO[k]}</option>`).join('')}</select></label>
 <label class="o">Ghi chú, yêu cầu của khách<textarea id="ddgc" rows="3" maxlength="500">${thoat(t.ghiChu)}</textarea></label>${nhac ? `<p class="canh" role="alert">${thoat(nhac)}</p>` : ''}`, [nut, 'Hủy']);
     if (c !== 0) return false;
     const v = (s: string) => $<HTMLInputElement>(s).value.trim();
     if (suaMa) ma = chuanMa(v('#ddma'));
     chiChon = !!document.querySelector<HTMLInputElement>('#ddchon')?.checked;
-    t = { khach: v('#ddkh'), sdt: chuanSdt(v('#ddsdt')), mauDa: timMauDa(mau, v('#ddda'))?.ten ?? v('#ddda'), ghiChu: v('#ddgc') };
+    t = { khach: v('#ddkh'), sdt: chuanSdt(v('#ddsdt')), mauDa: timMauDa(mau, v('#ddda'))?.ten ?? v('#ddda'), ghiChu: v('#ddgc'), kho: v('#ddkho') as mc.Kho | '' };
     if (ma.length < 2) { nhac = 'Nhập mã đơn, gồm chữ, số và dấu gạch ngang.'; continue; }
     if (t.sdt.length < 9 || t.sdt.length > 15) { nhac = 'Số điện thoại chưa đúng. Khách sẽ dùng số này để xem demo.'; continue; }
     try { const l = await xong(ma, t, chiChon); if (!l) return true; nhac = l; } catch (e) { nhac = nhacQuyen((e as Error).message); }
@@ -171,7 +172,7 @@ async function sauXuat1() {
 let canLam = -1, dangDem = false;
 export const nhanDon = () => `Chờ chốt demo${canLam > 0 ? ` <b class="so" title="Đơn khách đã chốt hoặc cần sửa">${canLam}</b>` : ''}`;
 export async function demLai() {
-  if (!toi || dangDem || document.hidden || !navigator.onLine) return;
+  if (!toi?.thietKe || dangDem || document.hidden || !navigator.onLine) return;
   dangDem = true;
   try {
     const n = await mc.demCanLam(toi), cu = canLam;
@@ -206,7 +207,7 @@ export async function manDon(veLai: () => void) {
     anh.forEach(URL.revokeObjectURL);
     anh = hien.map((d) => URL.createObjectURL(new Blob([d.anh])));
     nd.innerHTML = hien.length ? `<table class="nv don-bang"><thead><tr>${ql ? '<th><input type="checkbox" id="het" aria-label="Chọn tất cả đơn đang hiện"></th>' : ''}<th>Demo</th><th>Đơn</th><th>Màu da, ghi chú</th>${ql ? '<th>Người thiết kế</th>' : ''}<th>Trạng thái</th><th></th></tr></thead><tbody>${hien.map((d, i) => `<tr data-ma="${d.ma}">${ql ? `<td><input type="checkbox" data-chon aria-label="Chọn đơn ${d.ma}"></td>` : ''}
-<td><button class="anh-don" data-mo aria-label="Mở bản vẽ đơn ${d.ma}"><img src="${anh[i]}" alt=""></button></td><td><b>${d.ma}</b><br>${thoat(d.khach || 'Không ghi tên')}<br><span class="mo">${thoat(d.sdt)}</span></td><td>${thoat(d.mauDa)}<br><span class="mo nho">${thoat(d.ghiChu)}</span></td>${ql ? `<td>${thoat(d.tenGiao)}</td>` : ''}
+<td><button class="anh-don" data-mo aria-label="Mở bản vẽ đơn ${d.ma}"><img src="${anh[i]}" alt=""></button></td><td><b>${d.ma}</b><br>${thoat(d.khach || 'Không ghi tên')}<br><span class="mo">${thoat(d.sdt)}</span></td><td>${thoat(d.mauDa)}${d.kho ? `<br>Cắt ở ${mc.KHO[d.kho]}` : ''}<br><span class="mo nho">${thoat(d.ghiChu)}</span></td>${ql ? `<td>${thoat(d.tenGiao)}</td>` : ''}
 <td><select data-doi class="tt-${d.tt}" aria-label="Trạng thái đơn ${d.ma}">${Object.entries(TT).map(([k, t]) => `<option value="${k}"${k === d.tt ? ' selected' : ''}>${t}</option>`).join('')}</select><br><span class="mo nho">${ngay(d.luc)}, ${thoat(d.tenSua)}</span>${d.web ? `<br><b class="khach-lam">${d.web.viec === 'chot' ? 'Khách tự chốt' : 'Khách gửi yêu cầu'} ${ngay(d.web.luc)}</b>` : ''}</td>
 <td><button class="nut" data-mo>Mở bản vẽ</button> ${d.web ? '<button class="nut chinh" data-khach>Xem khách gửi</button> ' : ''}<button class="nut" data-cu>Bản cũ</button> <button class="nut" data-tin>Thông tin</button>${ql ? ' <button class="nut" data-xoa>Xóa</button>' : ''}</td></tr>`).join('')}</tbody></table>`
       : `<div class="trong"><p>${q.length ? 'Không có đơn nào khớp.' : loc === 'dacat' ? 'Tháng này chưa có đơn nào.' : ds.length ? 'Không có đơn nào ở mục này.' : 'Chưa có đơn nào đang chờ. Mở một mẫu demo, sửa theo yêu cầu của khách, rồi bấm "Tạo đơn từ bản đang vẽ".'}</p></div>`;
@@ -253,7 +254,7 @@ export async function manDon(veLai: () => void) {
       ds = moi; nv = nv1; loi(''); void demLai();
       if (nguoi && $<HTMLSelectElement>('#cho').options.length === 0) {
         nguoi.insertAdjacentHTML('beforeend', nv.map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}${n.mo ? '' : ' (đã khóa)'}</option>`).join(''));
-        $('#cho').innerHTML = nv.filter((n) => n.mo).map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}</option>`).join('');
+        $('#cho').innerHTML = nv.filter((n) => n.mo && n.thietKe).map((n) => `<option value="${thoat(n.uid)}">${thoat(n.ten)}</option>`).join('');
       }
       ve();
     } catch (e) { if (l === luot && nd.isConnected) { nd.innerHTML = ''; loi(nhacQuyen((e as Error).message)); } }
