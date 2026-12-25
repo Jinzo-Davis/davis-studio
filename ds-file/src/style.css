@@ -335,3 +335,5 @@ a.nut { text-decoration: none; color: inherit; display: inline-flex; align-items
   .kho-bang .anh-don { width: 100%; height: 200px; }
   .kho-bang td .nut { min-height: 48px; }
 }
+.mk-moi { font-size: 22px; letter-spacing: 1px; user-select: all; }
+.nv td:last-child .nut { margin: 2px 0; }

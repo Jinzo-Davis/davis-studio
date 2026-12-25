@@ -32,6 +32,10 @@ Cột **Được vào** (chỉ chủ xưởng đổi được):
 - **Kho cắt Hà Nội / Hồ Chí Minh / Xưởng**: thấy và lấy file của kho đó. Có thêm Thiết kế thì gửi được file vào kho đó.
 - Thợ cắt chỉ tích kho cắt, bỏ tích Thiết kế. Tài khoản tạo từ trước vẫn có Thiết kế, chưa có kho nào.
 
+**Nhân viên quên mật khẩu**: bấm **Tạo mật khẩu mới** ở dòng của người đó, app hiện mật khẩu mới một lần. Mục này dùng chìa khóa ở mục 6.
+
+**Email đăng nhập không cần có thật.** Nên đặt dạng `ten@nhanvien.davis.vn` (đừng tạo hộp thư thật cho địa chỉ này). Dùng Gmail riêng của nhân viên thì ai chiếm được Gmail đó cũng lấy lại được mật khẩu qua thư.
+
 Nếu app báo email đã có tài khoản: người đó đăng nhập DS File một lần, gửi anh mã hiện trên màn hình, anh dán vào ô **Mã tài khoản**.
 
 ## 4. Đưa font của xưởng vào kho

@@ -3,7 +3,7 @@ import { docMauDa, type MauDa } from '../../loi/mau-da';
 import type { SuaKhach } from '../../loi/sua-khach';
 import '../../studio/firebase-config.js';
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
-import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth';
+import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, EmailAuthProvider, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword, type Auth } from 'firebase/auth';
 import { Bytes, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getCount, getDoc, getDocs, getFirestore, increment, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentReference, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
 import type { FontMeta } from './kho-font';
 
@@ -56,6 +56,22 @@ export async function hoiQuyen(u: { uid: string; email: string }): Promise<Nguoi
 export const dangNhap = (email: string, mk: string) => chay(() => signInWithEmailAndPassword(auth, email, mk));
 export const dangXuat = () => signOut(auth);
 export const quenMatKhau = (email: string) => chay(async () => { auth.languageCode = 'vi'; await sendPasswordResetEmail(auth, email); });
+
+/** Tự đổi mật khẩu ngay trong app, phải nhập đúng mật khẩu đang dùng. */
+export const doiMatKhau = (cu: string, moi: string) => chay(async () => {
+  const u = auth.currentUser;
+  if (!u?.email) throw loiDs('Đăng nhập lại rồi thử tiếp.');
+  try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, cu)); } catch (e) { if (/invalid-credential|wrong-password/.test(ma(e))) throw loiDs('Mật khẩu đang dùng chưa đúng.'); throw e; }
+  await updatePassword(u, moi);
+});
+/** Chủ xưởng tạo mật khẩu mới cho nhân viên. Máy chủ kiểm quyền, app chỉ hiện mật khẩu một lần. */
+export const matKhauMoiCho = (uid: string) => chay(async () => {
+  const the = await auth.currentUser?.getIdToken();
+  const r = await fetch('/api/matkhau', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${the}` }, body: JSON.stringify({ uid }) }).catch(() => { throw loiDs('Không có mạng. Kiểm tra mạng rồi thử lại.'); });
+  const j = await r.json().catch(() => ({})) as { mk?: string; ghi?: string };
+  if (!r.ok || !j.mk) throw loiDs(j.ghi ?? 'Máy chủ chưa trả lời. Thử lại sau ít phút.');
+  return j.mk;
+});
 
 // ---- Nhân viên (chủ xưởng quản lý; admin chỉ xem tên để chuyển đơn)
 export const dsNhanVien = (toi: Nguoi) => chay(async () => {

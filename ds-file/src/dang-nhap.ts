@@ -1,5 +1,5 @@
 // Màn hình đăng nhập, menu tài khoản, nối kho font của xưởng.
-import { $, bao, hoi, thoat } from './chung';
+import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { datKhoXuong, type FontMeta } from './kho-font';
 import { khoXuong } from './man-font';
 import { themFontMoi } from './man-them-font';
@@ -43,7 +43,7 @@ async function hoiLai(u: { uid: string; email: string }) {
 function manDangNhap(nhac: string, email: string): Promise<void> {
   $('#app').innerHTML = `<main class="dn"><form id="dn" novalidate><h1>DS File</h1><p class="mo">App vẽ file cắt khắc của xưởng Davis.</p>
 <label class="o">Email<input type="email" id="em" autocomplete="username" value="${thoat(email)}"></label><label class="o">Mật khẩu<input type="password" id="mk" autocomplete="current-password"></label>
-<p class="canh" id="loi" role="alert"${nhac ? '' : ' hidden'}>${thoat(nhac)}</p><button class="nut chinh" id="vao">Đăng nhập</button><button type="button" class="nut" id="quen">Quên mật khẩu</button></form></main>`;
+<p class="canh" id="loi" role="alert"${nhac ? '' : ' hidden'}>${thoat(nhac)}</p><button class="nut chinh" id="vao">Đăng nhập</button><button type="button" class="nut" id="quen">Quên mật khẩu</button><p class="mo nho">Nhân viên quên mật khẩu thì nhờ chủ xưởng tạo mật khẩu mới.</p></form></main>`;
   const loi = (s: string) => { $('#loi').textContent = s; $('#loi').hidden = !s; }, em = $<HTMLInputElement>('#em'), mk = $<HTMLInputElement>('#mk');
   (email ? mk : em).focus();
   $('#quen').onclick = async () => {
@@ -81,10 +81,19 @@ async function taiLai() {
   }
 }
 
+async function doiMatKhau() {
+  for (let nhac = ''; ;) {
+    if ((await hoiForm('Đổi mật khẩu', `<label class="o">Mật khẩu đang dùng<input type="password" id="mkcu" autocomplete="current-password"></label><label class="o">Mật khẩu mới, ít nhất 8 ký tự<input type="password" id="mkmoi" autocomplete="new-password"></label><label class="o">Nhập lại mật khẩu mới<input type="password" id="mklai" autocomplete="new-password"></label>${nhac ? `<p class="canh" role="alert">${thoat(nhac)}</p>` : ''}`, ['Đổi mật khẩu', 'Hủy'])) !== 0) return;
+    const [cu, moi, lai] = ['#mkcu', '#mkmoi', '#mklai'].map((s) => $<HTMLInputElement>(s).value);
+    if (moi.length < 8) { nhac = 'Mật khẩu mới phải có ít nhất 8 ký tự.'; continue; }
+    if (moi !== lai) { nhac = 'Hai lần nhập mật khẩu mới chưa giống nhau.'; continue; }
+    try { await mc.doiMatKhau(cu, moi); return bao('Đã đổi mật khẩu.'); } catch (e) { nhac = (e as Error).message; }
+  }
+}
 export const menuToi = () => `<details class="menu toi"><summary>${thoat(toi!.ten)}</summary><div><p class="mo nho">${thoat(toi!.email)}</p>${toi!.quanTri ? '<button id="nv">Nhân viên</button>' : ''}<button id="doimk">Đổi mật khẩu</button><button id="thoatra">Đăng xuất</button></div></details>`;
 export function ganMenuToi(duocRoi: () => Promise<boolean>, manNhanVien: () => void) {
   const dong = () => { document.querySelector<HTMLDetailsElement>('.toi')!.open = false; };
   $('#nv')?.addEventListener('click', () => { dong(); manNhanVien(); });
-  $('#doimk').onclick = async () => { dong(); try { await mc.quenMatKhau(toi!.email); bao(`Đã gửi thư đổi mật khẩu tới ${toi!.email}.`); } catch (e) { bao((e as Error).message); } };
+  $('#doimk').onclick = () => { dong(); void doiMatKhau(); };
   $('#thoatra').onclick = async () => { dong(); if (!(await duocRoi())) return; await khoXoa('nguoi').catch(() => {}); for (const k of await khoKhoa().catch(() => [])) if (/^(nhap|bangTam|cu:)/.test(String(k))) await khoXoa(String(k)).catch(() => {}); await mc.dangXuat(); location.reload(); };
 }

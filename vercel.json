@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "regions": ["sin1"],
-  "functions": { "api/demo.js": { "maxDuration": 20 } },
+  "functions": { "api/demo.js": { "maxDuration": 20 }, "api/matkhau.js": { "maxDuration": 30 } },
   "headers": [
     {
       "source": "/(.*)",

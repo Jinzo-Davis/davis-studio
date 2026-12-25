@@ -1,5 +1,5 @@
 // Trang Nhân viên: chỉ quản trị thấy.
-import { $, bao, hoi, thoat } from './chung';
+import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import * as mc from './may-chu';
 
@@ -15,7 +15,7 @@ export async function manNhanVien(veLai: () => void) {
 <aside class="cot"><section><h2>Thêm nhân viên</h2><label class="o">Tên<input type="text" id="nten" maxlength="60" autocomplete="off"></label><label class="o">Email<input type="email" id="nem" autocomplete="off"></label>
 <label class="o">Quyền<select id="nvai"><option value="nv">Nhân viên</option><option value="ad">Admin</option></select></label><div class="o" id="nquyen">Được vào${oQuyen({ thietKe: true, kho: [] }, 'Quyền của nhân viên mới')}</div>
 <label class="o">Mật khẩu tạm<input type="text" id="nmk" autocomplete="off" value="${matKhauMoi()}"></label><label class="o" id="oma" hidden>Mã tài khoản<input type="text" id="nma" autocomplete="off"></label><p class="canh" id="nloi" role="alert" hidden></p><button class="nut chinh" id="nthem">Tạo tài khoản</button>
-<p class="mo nho">Gửi email và mật khẩu tạm cho nhân viên. Họ tự đổi bằng "Đổi mật khẩu" trong app.</p></section></aside></div>`;
+<p class="mo nho">Email chỉ là tên đăng nhập, không cần có thật. Đặt dạng ten@nhanvien.davis.vn thì không ai lấy lại mật khẩu qua thư được, chỉ chủ xưởng tạo mới. Gửi email và mật khẩu tạm cho nhân viên. Họ tự đổi bằng "Đổi mật khẩu" trong app.</p></section></aside></div>`;
   $('#ve').onclick = veLai;
   $<HTMLSelectElement>('#nvai').onchange = (e) => { $('#nquyen').hidden = (e.target as HTMLSelectElement).value === 'ad'; };
   const loi = (s: string) => { $('#nloi').textContent = s; $('#nloi').hidden = !s; }, o = (s: string) => $<HTMLInputElement>(s);
@@ -24,7 +24,7 @@ export async function manNhanVien(veLai: () => void) {
     try {
       const ds = await mc.dsNhanVien(toi!);
       if (!e.isConnected) return;
-      e.innerHTML = ds.length ? `<table class="nv"><thead><tr><th>Tên</th><th>Email</th><th>Quyền</th><th>Được vào</th><th>Trạng thái</th><th></th></tr></thead><tbody>${ds.map((n) => `<tr><td><b>${thoat(n.ten)}</b></td><td>${thoat(n.email)}</td><td>${n.chu ? 'Chủ xưởng' : `<select data-vai="${thoat(n.uid)}" aria-label="Quyền của ${thoat(n.ten)}"><option value="nv">Nhân viên</option><option value="ad"${n.admin ? ' selected' : ''}>Admin</option></select>`}</td><td data-oq="${thoat(n.uid)}">${n.chu || n.admin ? '<span class="mo">Thiết kế và cả 3 kho cắt</span>' : oQuyen(n, `Quyền của ${n.ten}`)}</td><td>${n.mo ? 'Đang dùng' : '<span class="ho">Đã khóa</span>'}</td><td>${n.chu ? '' : `<button class="nut" data-uid="${thoat(n.uid)}">${n.mo ? 'Khóa' : 'Mở lại'}</button>`}</td></tr>`).join('')}</tbody></table><p class="mo nho">Có <b>Thiết kế</b>: vẽ, làm đơn của mình, dùng thư viện demo và font. Có <b>kho cắt</b>: thấy và lấy file của kho đó; thêm Thiết kế thì gửi file vào kho đó được. Thợ cắt chỉ tích kho cắt. Admin thấy hết đơn, chuyển đơn cho người khác, xóa mẫu demo và font. Chỉ chủ xưởng tạo, khóa tài khoản và đổi quyền.</p>` : '<p class="mo">Chưa có nhân viên nào. Tạo tài khoản đầu tiên ở cột bên phải.</p>';
+      e.innerHTML = ds.length ? `<table class="nv"><thead><tr><th>Tên</th><th>Email</th><th>Quyền</th><th>Được vào</th><th>Trạng thái</th><th></th></tr></thead><tbody>${ds.map((n) => `<tr><td><b>${thoat(n.ten)}</b></td><td>${thoat(n.email)}</td><td>${n.chu ? 'Chủ xưởng' : `<select data-vai="${thoat(n.uid)}" aria-label="Quyền của ${thoat(n.ten)}"><option value="nv">Nhân viên</option><option value="ad"${n.admin ? ' selected' : ''}>Admin</option></select>`}</td><td data-oq="${thoat(n.uid)}">${n.chu || n.admin ? '<span class="mo">Thiết kế và cả 3 kho cắt</span>' : oQuyen(n, `Quyền của ${n.ten}`)}</td><td>${n.mo ? 'Đang dùng' : '<span class="ho">Đã khóa</span>'}</td><td>${n.chu ? '' : `<button class="nut" data-mk="${thoat(n.uid)}">Tạo mật khẩu mới</button> <button class="nut" data-uid="${thoat(n.uid)}">${n.mo ? 'Khóa' : 'Mở lại'}</button>`}</td></tr>`).join('')}</tbody></table><p class="mo nho">Có <b>Thiết kế</b>: vẽ, làm đơn của mình, dùng thư viện demo và font. Có <b>kho cắt</b>: thấy và lấy file của kho đó; thêm Thiết kế thì gửi file vào kho đó được. Thợ cắt chỉ tích kho cắt. Admin thấy hết đơn, chuyển đơn cho người khác, xóa mẫu demo và font. Chỉ chủ xưởng tạo, khóa tài khoản và đổi quyền.</p>` : '<p class="mo">Chưa có nhân viên nào. Tạo tài khoản đầu tiên ở cột bên phải.</p>';
       e.querySelectorAll<HTMLSelectElement>('[data-vai]').forEach((s) => {
         s.onchange = async () => {
           const n = ds.find((q) => q.uid === s.dataset.vai)!, ad = s.value === 'ad';
@@ -46,6 +46,17 @@ export async function manNhanVien(veLai: () => void) {
             khoa(false);
           };
         });
+      });
+      e.querySelectorAll<HTMLButtonElement>('[data-mk]').forEach((b) => {
+        b.onclick = async () => {
+          const n = ds.find((q) => q.uid === b.dataset.mk)!;
+          if ((await hoi('Tạo mật khẩu mới?', `Mật khẩu cũ của ${n.ten} (${n.email}) sẽ không dùng được nữa. Các máy đang đăng nhập tài khoản này cũng phải đăng nhập lại, chậm nhất sau khoảng một giờ.`, ['Tạo mật khẩu mới', 'Không'])) !== 0) return;
+          b.disabled = true;
+          try {
+            const mk = await mc.matKhauMoiCho(n.uid);
+            if ((await hoiForm(`Mật khẩu mới của ${thoat(n.ten)}`, `<p>Email: <b>${thoat(n.email)}</b></p><p>Mật khẩu: <b class="mk-moi">${thoat(mk)}</b></p><p class="mo nho">Chỉ hiện một lần này. Gửi riêng cho đúng người đó.</p>`, ['Chép mật khẩu', 'Đóng'])) === 0) { await navigator.clipboard.writeText(mk).then(() => bao('Đã chép mật khẩu.'), () => hoi('Chưa chép được', `Mật khẩu mới: ${mk}`, ['Đóng'])); }
+          } catch (x) { bao((x as Error).message); } finally { b.disabled = false; }
+        };
       });
       e.querySelectorAll<HTMLButtonElement>('[data-uid]').forEach((b) => {
         b.onclick = async () => {
