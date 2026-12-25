@@ -286,7 +286,8 @@ service cloud.firestore {
     match /dsTk/{id} {
       function banOk(b) { return b is string && existsAfter(/databases/$(database)/documents/dsTk/$(id)/ban/$(b)); }
       function chung(d) {
-        return d.keys().hasOnly(['ten', 'tm', 'ban', 'xem', 'nguon', 'sua', 'tenSua', 'suaLuc', 'xoa', 'tenXoa', 'xoaLuc', 'nk', 'luc', 'truoc'])
+        return d.keys().hasOnly(['ten', 'tm', 'ban', 'xem', 'nguon', 'sua', 'tenSua', 'suaLuc', 'xoa', 'tenXoa', 'xoaLuc', 'nk', 'luc', 'truoc', 'goc'])
+          && d.get('goc', '') is string && d.get('goc', '').size() <= 100
           && d.get('truoc', '') is string && d.ten is string && d.ten.size() > 0 && d.ten.size() <= 200
           && d.tm is string && d.tm.size() > 0 && d.tm.size() <= 60
           && d.xem is string && d.xem.size() <= 500
@@ -297,7 +298,7 @@ service cloud.firestore {
       }
       allow read: if coThietKe();
       allow create: if coThietKe() && id.matches('[0-9a-f-]{36}') && chung(request.resource.data)
-        && (request.resource.data.nguon == '' || laQuanLy()) && request.resource.data.get('truoc', '') == ''
+        && ((request.resource.data.nguon == '' && request.resource.data.get('goc', '') == '') || laQuanLy()) && request.resource.data.get('truoc', '') == ''
         && request.resource.data.xoa == '' && request.resource.data.sua == request.auth.uid && request.resource.data.suaLuc == request.time
         && banOk(request.resource.data.ban) && daGhi(request.resource.data.nk, id, ['tao']);
       function doi() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -316,7 +317,8 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/dsTk/$(id)/ban/$(request.resource.data.ban)) && daGhi(request.resource.data.nk, id, ['khoiphuc']);
       }
       function suaBan() {
-        return doi().hasOnly(['ban', 'sua', 'tenSua', 'suaLuc', 'xem', 'nk', 'luc', 'truoc']) && resource.data.xoa == ''
+        return doi().hasOnly(['ban', 'sua', 'tenSua', 'suaLuc', 'xem', 'nk', 'luc', 'truoc', 'goc']) && resource.data.xoa == ''
+          && (!doi().hasAny(['goc']) || laQuanLy())
           && request.resource.data.sua == request.auth.uid && request.resource.data.suaLuc == request.time
           && request.resource.data.ban != resource.data.ban && banOk(request.resource.data.ban)
           && ((giuTruoc() && daGhi(request.resource.data.nk, id, ['sua'])) || layLai());

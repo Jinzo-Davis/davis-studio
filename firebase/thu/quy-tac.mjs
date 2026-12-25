@@ -343,6 +343,18 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await chan('ảnh quá nặng', them(N.a, 'ka', I, B1, { bn: { anh: Bytes.fromUint8Array(new Uint8Array(60001)) } }));
   await chan('nhân viên đưa file ngoài vào kho', them(N.a, 'ka', I, B1, { t: { nguon: 'v8.cdr' } }));
   await duoc('admin đưa file ngoài vào kho', them(ql, 'ql', uuid(), uuid(), { t: { nguon: 'v8.cdr' } }));
+  await chan('nhân viên ghi dấu file NAS', them(N.a, 'ka', uuid(), uuid(), { t: { goc: '1:2:3' } }));
+  await chan('dấu file NAS quá dài', them(ql, 'ql', uuid(), uuid(), { t: { goc: 'x'.repeat(101) } }));
+  await chan('dấu file NAS không phải chữ', them(ql, 'ql', uuid(), uuid(), { t: { goc: 5 } }));
+  const G = uuid(), G1 = uuid(), G2 = uuid();
+  await duoc('admin chuyển file từ NAS', them(ql, 'ql', G, G1, { t: { nguon: 'v8.cdr', goc: `1:2:${G1}` } }));
+  await chan('admin đưa vào lại đúng mã đó', them(ql, 'ql', G, uuid(), { t: { nguon: 'v8.cdr', goc: '1:3:x' } }));
+  await chan('thợ cắt chuyển file từ NAS', them(N.c, 'kc', uuid(), uuid(), { t: { goc: '1:2:3' } }));
+  await chan('nhân viên lưu đè kèm đổi dấu NAS', luuDe(N.a, 'ka', G, uuid(), 'sua', { truoc: G1, goc: '1:9:x' }));
+  await chan('nhân viên đổi riêng dấu NAS', doiTk(N.a, 'ka', G, 'chuyen', { goc: '1:9:x' }));
+  await chan('admin đổi riêng dấu NAS', doiTk(ql, 'ql', G, 'chuyen', { goc: '1:9:x' }));
+  await duoc('admin cập nhật từ NAS', luuDe(ql, 'ql', G, G2, 'sua', { truoc: G1, goc: `1:9:${G2}`, xem: '' }));
+  await duoc('nhân viên lưu đè file từ NAS, dấu giữ nguyên', luuDe(N.a, 'ka', G, uuid(), 'sua', { truoc: G2 }));
   await duoc('A thêm file', them(N.a, 'ka', I, B1));
   for (const [t, x, u] of ngoai) {
     await chan(`${t} đẩy nội dung`, phan(x, uuid(), uuid()));

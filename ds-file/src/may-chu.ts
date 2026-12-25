@@ -34,10 +34,11 @@ const LOI: Record<string, string> = {
   'auth/invalid-credential': 'Email hoặc mật khẩu chưa đúng.', 'auth/user-not-found': 'Email hoặc mật khẩu chưa đúng.', 'auth/wrong-password': 'Email hoặc mật khẩu chưa đúng.',
   'auth/invalid-email': 'Email chưa đúng.', 'auth/user-disabled': 'Tài khoản này đã bị khóa.', 'auth/too-many-requests': 'Thử sai nhiều lần quá. Đợi vài phút rồi làm lại.',
   'auth/network-request-failed': 'Không có mạng. Kiểm tra mạng rồi thử lại.', 'auth/weak-password': 'Mật khẩu phải có ít nhất 6 ký tự.',
+  'resource-exhausted': 'Firebase báo đã hết mức dùng miễn phí trong ngày.',
   'permission-denied': 'Tài khoản này không có quyền làm việc đó.', unavailable: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
 };
 export const ma = (e: unknown) => (e as { code?: string }).code ?? '';
-const bangLoi = (e: unknown) => new Error(LOI[ma(e)] ?? `Máy chủ báo lỗi: ${ma(e) || (e as Error).message}`);
+const bangLoi = (e: unknown) => Object.assign(new Error(LOI[ma(e)] ?? `Máy chủ báo lỗi: ${ma(e) || (e as Error).message}`), { code: ma(e) });
 export const chay = async <T>(f: () => Promise<T>): Promise<T> => { try { return await f(); } catch (e) { throw e instanceof Error && e.name === 'DS' ? e : bangLoi(e); } };
 
 /** Tài khoản đang nhớ trên máy này; null là chưa đăng nhập. */

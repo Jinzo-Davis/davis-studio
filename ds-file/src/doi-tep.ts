@@ -36,7 +36,7 @@ export async function docHetTep(f: File): Promise<KetQuaDoi> {
   if (!dxf) try { const hinh = docSvg(chu); return coNet({ ban: hinh.length ? [{ duoi: '', hinh, giong: docGiong(chu) }] : [], nho }); } catch (e) { if (!(e instanceof FileNgoai)) throw e; }
   const q = dxf ? nhapDxf(chu) : nhapSvg(chu);
   // Đoán sai đơn vị là cắt sai cỡ, nên không đoán thay.
-  if (q.donVi && q.hinh.length) throw new Error('File không ghi đơn vị đo. Mở file này bằng nút Mở, chọn đúng kích thước, rồi bấm Lưu vào…, Kho thiết kế.');
+  if (q.donVi && q.hinh.length) throw new Error('File không ghi đơn vị đo. Mở file này bằng nút Mở, chọn đúng kích thước, rồi bấm Lưu, Lưu vào Kho thiết kế.');
   const hinh = gom(q, nho);
   return coNet({ ban: hinh.length ? [{ duoi: '', hinh }] : [], nho });
 }

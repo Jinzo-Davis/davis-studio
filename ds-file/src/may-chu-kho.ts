@@ -1,5 +1,6 @@
 // Kho thiết kế chung trên máy chủ: thư mục, file, các bản đã lưu, thùng rác, nhật ký.
 import { Bytes, collection, doc, deleteDoc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, writeBatch, type QueryDocumentSnapshot, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
+import { ghiDau } from '../../loi/chuyen-kho';
 import { chay, db, docPhan, doPhan, lanSuaCua, loiDs, theoLanSua, type Nguoi } from './may-chu';
 
 /** Hai gốc có sẵn, không nằm trong danh sách thư mục. */
@@ -9,6 +10,7 @@ export interface Tk {
   id: string; ten: string; tm: string; ban: string; /** Việc cần xem lại sau khi đổi từ file khác; trống là không có. */ xem: string;
   nguon: string; /** Mã người lưu gần nhất. */ sua: string; tenSua: string; suaLuc: number; xoa: '' | 'rac' | 'han'; tenXoa: string; xoaLuc: number; luc: number;
   /** Bản trước lần sửa gần nhất, bản cũ duy nhất được giữ. */ truoc?: string;
+  /** File chuyển từ NAS: cỡ, giờ sửa của file nguồn và bản đã đưa vào. */ goc?: string;
 }
 export type Viec = 'mo' | 'tao' | 'sua' | 'xuat' | 'chuyen' | 'xem' | 'xoa' | 'khoiphuc' | 'xoahan' | 'thumuc';
 export const VIEC: Record<Viec, string> = { mo: 'Mở', tao: 'Đưa vào kho', sua: 'Lưu đè', xuat: 'Xuất ra', chuyen: 'Đổi tên, chuyển', xem: 'Đánh dấu đã xem lại', xoa: 'Bỏ vào thùng rác', khoiphuc: 'Khôi phục', xoahan: 'Xóa hẳn', thumuc: 'Thư mục' };
@@ -16,7 +18,7 @@ export const VIEC: Record<Viec, string> = { mo: 'Mở', tao: 'Đưa vào kho', s
 const cTk = collection(db, 'dsTk'), cTm = collection(db, 'dsThuMuc'), cNk = collection(db, 'dsNhatKy');
 const l = (v: unknown) => (v as Timestamp | undefined)?.toMillis() ?? 0, s = (v: unknown) => String(v ?? '');
 type Tl = QueryDocumentSnapshot;
-const thanhTk = (d: Tl): Tk => ({ id: d.id, ten: s(d.get('ten')), tm: s(d.get('tm')), ban: s(d.get('ban')), xem: s(d.get('xem')), nguon: s(d.get('nguon')), sua: s(d.get('sua')), tenSua: s(d.get('tenSua')), suaLuc: l(d.get('suaLuc')), xoa: d.get('xoa') as Tk['xoa'], tenXoa: s(d.get('tenXoa')), xoaLuc: l(d.get('xoaLuc')), luc: l(d.get('luc')), truoc: s(d.get('truoc')) });
+const thanhTk = (d: Tl): Tk => ({ id: d.id, ten: s(d.get('ten')), tm: s(d.get('tm')), ban: s(d.get('ban')), xem: s(d.get('xem')), nguon: s(d.get('nguon')), sua: s(d.get('sua')), tenSua: s(d.get('tenSua')), suaLuc: l(d.get('suaLuc')), xoa: d.get('xoa') as Tk['xoa'], tenXoa: s(d.get('tenXoa')), xoaLuc: l(d.get('xoaLuc')), luc: l(d.get('luc')), truoc: s(d.get('truoc')), goc: s(d.get('goc')) });
 const thanhTm = (d: Tl): ThuMuc => ({ id: d.id, ten: s(d.get('ten')), cha: s(d.get('cha')), xoa: d.get('xoa') === true, luc: l(d.get('luc')) });
 
 /** Chỉ hỏi phần đổi từ mốc cũ, lùi 10 giây phòng hai máy ghi cùng lúc. Không có gì bị xóa hẳn khỏi danh sách nên không cần đếm lại. */
@@ -55,14 +57,23 @@ const datBan = (w: Transaction, id: string, ban: string, nd: NoiDungTk, p: { pha
 /** Đứt mạng lúc chờ trả lời: có khi máy chủ đã ghi xong rồi, hỏi lại trước khi báo lỗi. */
 const daGhi = async (id: string, ban: string) => (await docTk1(id).catch(() => null))?.ban === ban;
 const chuBan = (svg: string) => new TextEncoder().encode(svg);
-export const themTk = (t: { ten: string; tm: string; xem?: string; nguon?: string }, nd: NoiDungTk, n: Nguoi) => chay(async (): Promise<{ id: string; ban: string }> => {
-  const id = crypto.randomUUID(), ban = crypto.randomUUID(), p = await doPhan(doc(cTk, id, 'ban', ban), chuBan(nd.svg));
+/** File trên NAS lúc đọc. */
+type Nas = { co: number; sua: number };
+/** `id` có sẵn (chuyển từ NAS): file đã có trong kho thì giữ nguyên, trả `co`. */
+export const themTk = (t: { ten: string; tm: string; xem?: string; nguon?: string; id?: string; nas?: Nas; ghi?: string }, nd: NoiDungTk, n: Nguoi) => chay(async (): Promise<{ id: string; ban: string; co?: boolean }> => {
+  const id = t.id ?? crypto.randomUUID(), ban = crypto.randomUUID(), p = await doPhan(doc(cTk, id, 'ban', ban), chuBan(nd.svg));
   try {
-    await runTransaction(db, async (w) => {
+    const co = await runTransaction(db, async (w) => {
+      if (t.id && (await w.get(doc(cTk, id))).exists()) return true;
       datBan(w, id, ban, nd, p, n);
-      w.set(doc(cTk, id), { ten: t.ten, tm: t.tm, ban, xem: (t.xem ?? '').slice(0, 500), nguon: (t.nguon ?? '').slice(0, 200), sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp(), xoa: '', tenXoa: '', nk: ghiNk(w, 'tao', id, t.ten, n, t.nguon), luc: serverTimestamp() });
+      w.set(doc(cTk, id), { ten: t.ten, tm: t.tm, ban, xem: (t.xem ?? '').slice(0, 500), nguon: (t.nguon ?? '').slice(0, 200), sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp(), xoa: '', tenXoa: '', ...(t.nas ? { goc: ghiDau(t.nas, ban) } : {}), nk: ghiNk(w, 'tao', id, t.ten, n, t.ghi ?? t.nguon), luc: serverTimestamp() });
+      return false;
     });
-  } catch (e) { if (!(await daGhi(id, ban))) { p.don(); throw e; } }
+    if (co) { p.don(); return { id, ban: '', co }; }
+  } catch (e) {
+    const nay = await docTk1(id).catch(() => null);
+    if (nay?.ban !== ban) { p.don(); if (nay && t.id) return { id, ban: nay.ban, co: true }; throw e; } // máy khác vừa đưa vào
+  }
   return { id, ban };
 });
 /** Bỏ các bản không còn là bản đang dùng hay bản trước. Chưa dọn được thì lần lưu sau dọn tiếp. */
@@ -80,7 +91,7 @@ async function donBan(id: string) {
   } catch { /* lần lưu sau dọn tiếp */ }
 }
 /** Lưu đè. `tu` là bản lúc mở: người khác đã lưu bản khác thì ném LechBan, chưa ghi gì. */
-export const luuTk = (id: string, tu: string, nd: NoiDungTk, n: Nguoi) => chay(async (): Promise<string> => {
+export const luuTk = (id: string, tu: string, nd: NoiDungTk, n: Nguoi, nas?: Nas & { xem: string }) => chay(async (): Promise<string> => {
   const kiem = (t: Tk | null) => { if (!t || t.xoa || t.ban !== tu) throw new LechBan(t); return t; };
   kiem(await docTk1(id));
   const ban = crypto.randomUUID(), p = await doPhan(doc(cTk, id, 'ban', ban), chuBan(nd.svg));
@@ -88,7 +99,7 @@ export const luuTk = (id: string, tu: string, nd: NoiDungTk, n: Nguoi) => chay(a
     await theoLanSua(lanSuaCua(n), (cung) => runTransaction(db, async (w) => {
       const d = await w.get(doc(cTk, id)), t = kiem(d.exists() ? thanhTk(d) : null), truoc = t.truoc && cung(await w.get(doc(cTk, id, 'ban', t.ban))) ? t.truoc : t.ban;
       datBan(w, id, ban, nd, p, n);
-      w.update(doc(cTk, id), { ban, truoc, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp(), nk: ghiNk(w, 'sua', id, t.ten, n), luc: serverTimestamp() });
+      w.update(doc(cTk, id), { ban, truoc, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp(), ...(nas ? { goc: ghiDau(nas, ban), xem: nas.xem.slice(0, 500) } : {}), nk: ghiNk(w, 'sua', id, t.ten, n, nas ? 'Cập nhật từ NAS' : ''), luc: serverTimestamp() });
     }));
   } catch (e) { if (!(await daGhi(id, ban))) { p.don(); throw e; } }
   void donBan(id);
@@ -137,4 +148,11 @@ export const xoaHan = (t: Tk, n: Nguoi) => chay(async () => {
 // ---- Nhật ký
 export interface DongNk { id: string; uid: string; ten: string; viec: Viec; tep: string; tenTep: string; ghi: string; luc: number }
 export const NK_TOI_DA = 3000;
-export const dsNhatKy = (tu: number, den: number) => chay(async () => (await getDocs(query(cNk, where('luc', '>=', Timestamp.fromMillis(tu)), where('luc', '<', Timestamp.fromMillis(den)), orderBy('luc', 'desc'), limit(NK_TOI_DA)))).docs.map((d): DongNk => ({ id: d.id, uid: s(d.get('uid')), ten: s(d.get('ten')), viec: d.get('viec') as Viec, tep: s(d.get('tep')), tenTep: s(d.get('tenTep')), ghi: s(d.get('ghi')), luc: l(d.get('luc')) })));
+/** Đầu ghi chú của dòng "Đưa vào kho" do công cụ chuyển từ NAS ghi. */
+export const NK_NAS = 'NAS: ';
+/** Mỗi lần tải một phần, mới nhất trước. `tiep` tải phần cũ hơn, không có là đã hết. */
+export interface TrangNk { ds: DongNk[]; tiep?: () => Promise<TrangNk> }
+export const dsNhatKy = (tu: number, den: number, sau?: Tl): Promise<TrangNk> => chay(async () => {
+  const r = (await getDocs(query(cNk, where('luc', '>=', Timestamp.fromMillis(tu)), where('luc', '<', Timestamp.fromMillis(den)), orderBy('luc', 'desc'), ...(sau ? [startAfter(sau)] : []), limit(NK_TOI_DA)))).docs;
+  return { tiep: r.length < NK_TOI_DA ? undefined : () => dsNhatKy(tu, den, r[r.length - 1]), ds: r.map((d): DongNk => ({ id: d.id, uid: s(d.get('uid')), ten: s(d.get('ten')), viec: d.get('viec') as Viec, tep: s(d.get('tep')), tenTep: s(d.get('tenTep')), ghi: s(d.get('ghi')), luc: l(d.get('luc')) })) };
+});

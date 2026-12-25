@@ -17,17 +17,18 @@ const soTen = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' });
 const theoTen = (a: { ten: string }, b: { ten: string }) => soTen.compare(a.ten, b.ten);
 const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Kho thiết kế chưa mở: chưa dán quy tắc mới vào Firebase (xem docs/DS-FILE-THU-KHO-THIET-KE.md).' : s);
 /** Việc cần xem lại, trừ phần chữ: chữ và font thiếu được nhắc lúc mở file, không nhắc trong kho. */
-const boChu = (s: string) => s.split('; ').filter((x) => x && !/^(thiếu font |\d+ chữ dựng lại$)/.test(x)).join('; ');
+export const boChu = (s: string) => s.split('; ').filter((x) => x && !/^(thiếu font |\d+ chữ dựng lại$)/.test(x)).join('; ');
 const canXem = (t: Tk) => (t.xem ? boChu(t.xem) : '');
 const coHinh = () => bv.hinh.some((h) => !h.an) || (bao('Bản vẽ chưa có hình nào.'), false);
 
 // ---- Danh sách nhớ trong máy, mỗi lần chỉ hỏi máy chủ phần vừa đổi
-let tep: Tk[] | null = null, muc: ThuMuc[] = [], dangTai: Promise<void> | null = null;
+export let tep: Tk[] | null = null, muc: ThuMuc[] = [];
+let dangTai: Promise<void> | null = null;
 async function napNho() {
   if (tep) return;
   [tep, muc] = await Promise.all([khoDoc<Tk[]>('dsTk').then((x) => x ?? []), khoDoc<ThuMuc[]>('dsTm').then((x) => x ?? [])]).catch(() => [[], []] as [Tk[], ThuMuc[]]);
 }
-const lamMoi = (dem?: (n: number) => void) => (dangTai ??= (async () => {
+export const lamMoi = (dem?: (n: number) => void) => (dangTai ??= (async () => {
   await napNho();
   const [t, m] = await Promise.all([kho.dsTk(tep!, dem), kho.dsThuMuc(muc)]), khac = (a: { id: string; luc: number }[], b: { id: string; luc: number }[]) => { const c = new Map(b.map((x) => [x.id, x.luc])); return a.length !== b.length || a.some((x) => c.get(x.id) !== x.luc); };
   const ghiT = khac(t, tep!), ghiM = khac(m, muc);
@@ -39,7 +40,7 @@ const lamMoi = (dem?: (n: number) => void) => (dangTai ??= (async () => {
 // ---- Cây thư mục
 interface Cay { con: Map<string, ThuMuc[]>; ten: Map<string, ThuMuc> }
 const laGoc = (id: string): id is keyof typeof kho.GOC => id in kho.GOC;
-function dungCay(): Cay {
+export function dungCay(): Cay {
   const ten = new Map(muc.filter((m) => !m.xoa).map((m) => [m.id, m])), con = new Map<string, ThuMuc[]>();
   // Thư mục cha đã bị xóa, hoặc hai người chuyển chéo nhau thành vòng: đưa ra gốc để không thư mục nào bị khuất.
   const lac = (m: ThuMuc) => { const qua = new Set<string>(); for (let x: ThuMuc | undefined = m; x; x = ten.get(x.cha)) { if (qua.has(x.id)) return true; qua.add(x.id); if (laGoc(x.cha)) return false; } return true; };
@@ -54,7 +55,7 @@ function duongToi(c: Cay, id: string): string[] {
   const ra: string[] = [];
   for (let x = laGoc(id) || c.ten.has(id) ? id : 'mau'; ; x = c.ten.get(x)!.cha) { ra.unshift(x); if (laGoc(x)) return ra; }
 }
-const chuDuong = (c: Cay, id: string) => duongToi(c, id).map((x) => tenMuc(c, x)).join(' / ');
+export const chuDuong = (c: Cay, id: string) => duongToi(c, id).map((x) => tenMuc(c, x)).join(' / ');
 const nhanh = (c: Cay, id: string): string[] => [id, ...(c.con.get(id) ?? []).flatMap((m) => nhanh(c, m.id))];
 const cuaMuc = (c: Cay, t: Tk) => (laGoc(t.tm) || c.ten.has(t.tm) ? t.tm : 'mau');
 function chonMuc(c: Cay, dang: string, tru = new Set<string>()): string {
@@ -64,7 +65,7 @@ function chonMuc(c: Cay, dang: string, tru = new Set<string>()): string {
 const trungTen = (c: Cay, tm: string, ten: string, tru = '') => tep!.find((t) => !t.xoa && t.id !== tru && cuaMuc(c, t) === tm && gon(t.ten) === gon(ten));
 
 // ---- Lưu
-const noiDung = async (hinh: typeof bv.hinh, giong: Giong): Promise<kho.NoiDungTk> => ({ svg: ghiSvg(hinh, giong), anh: await anhCat(hinh) });
+export const noiDung = async (hinh: typeof bv.hinh, giong: Giong): Promise<kho.NoiDungTk> => ({ svg: ghiSvg(hinh, giong), anh: await anhCat(hinh) });
 const khongLuu = (e: unknown) => hoi('Chưa lưu được vào kho', `${nhacQuyen((e as Error).message)} Bản vẽ vẫn còn nguyên trên màn hình.`, ['Đã hiểu']);
 noiKho.xuat = (ghi) => {
   const k = bv.kho ?? bv.tuKho;
@@ -191,7 +192,7 @@ const nhoKieu = () => { try { localStorage.setItem('ds-kho-kieu', JSON.stringify
 const theoXep = (a: Tk, b: Tk) => (xep.k === 'luc' ? (a.xoa ? a.xoaLuc - b.xoaLuc : a.suaLuc - b.suaLuc) : xep.k === 'ai' ? soTen.compare(a.xoa ? a.tenXoa : a.tenSua, b.xoa ? b.tenXoa : b.tenSua) : 0) * (xep.xuoi ? 1 : -1) || theoTen(a, b) * (xep.k === 'ten' && !xep.xuoi ? -1 : 1);
 
 export async function manKho(veLai: () => void) {
-  $('#app').innerHTML = `${dauKhu('khotk', `${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}${toi!.quanLy ? '<button id="vao" class="chinh">Đưa file vào kho</button>' : ''}`)}
+  $('#app').innerHTML = `${dauKhu('khotk', `${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}${toi!.quanLy ? '<button id="chuyen">Chuyển từ thư mục</button><button id="vao" class="chinh">Đưa file vào kho</button>' : ''}`)}
 <div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="hang"><div class="nhom" id="vmuc"></div><div class="hien"><label>Xếp <select id="xep">${Object.entries(XEP).map(([k, s]) => `<option value="${k}">${s}</option>`).join('')}</select></label><div class="kieu-hien" role="group" aria-label="Kiểu hiện">${(Object.keys(KIEU) as Kieu[]).map((k) => `<button data-kieu="${k}" title="${KIEU[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIEU[k][1]}"/></svg><span>${KIEU[k][0]}</span></button>`).join('')}</div></div></div><p class="canh" id="dloi" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div id="nd"></div></main></div>`;
   $('#ve').onclick = veLai;
   const nd = $('#nd'), con = () => nd.isConnected, loi = (s: string) => { if (con()) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
@@ -408,6 +409,7 @@ export async function manKho(veLai: () => void) {
   }
   $<HTMLInputElement>('#tim').oninput = (e) => { chuTim = (e.target as HTMLInputElement).value; if (che === 'xem') che = 'muc'; ve(); };
   $('#nky')?.addEventListener('click', () => void import('./man-nhat-ky').then((m) => m.manNhatKy(lai)));
+  $('#chuyen')?.addEventListener('click', () => void import('./man-chuyen-kho').then((m) => m.manChuyenKho(lai)));
   $('#vao')?.addEventListener('click', () => {
     const o = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: '.cdr,.svg,.dxf' });
     o.onchange = () => { if (o.files?.length) void manVao([...o.files], che === 'muc' ? dangO : mucGan, lai); };

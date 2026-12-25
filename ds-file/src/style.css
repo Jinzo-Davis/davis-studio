@@ -479,3 +479,17 @@ dialog label.o:not(.o2 > *), dialog .o2 { margin-top: 14px; }
 .nv:not(.don-bang) td:nth-last-child(2) { overflow-wrap: normal; }
 #atile { width: 100%; }
 #anet { width: 100%; }
+.chuyen-kho .nv { max-width: none; margin-top: 12px; }
+.chuyen-kho .so td:not(:first-child):not(.mo), .chuyen-kho .so th:not(:first-child) { white-space: nowrap; }
+.chuyen-kho .so tfoot td { border-bottom: 0; background: #fafaf9; }
+.chuyen-kho .so td { font-variant-numeric: tabular-nums; }
+.chuyen-kho progress { width: 100%; max-width: 560px; height: 10px; accent-color: var(--muc, #1b1e21); }
+.chuyen-kho .do { color: #a93a0a; }
+.che-do { border: 0; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.che-do legend { padding: 0 0 8px; font-weight: 600; }
+.che-do label { display: flex; gap: 8px; align-items: center; }
+.tom { max-width: 760px; padding: 12px 14px; border-radius: 10px; background: #eef5ef; }
+.tom.lech { background: #fdeee6; }
+.nhom-ck { margin-top: 24px; }
+.nhom-ck .kq-kho { max-height: 320px; overflow: auto; }
+.chuyen-kho h1 { margin-bottom: 12px; }
