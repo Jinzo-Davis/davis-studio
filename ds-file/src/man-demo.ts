@@ -1,7 +1,7 @@
 // Thư viện demo: mẫu lưu sẵn theo mã sản phẩm, dùng chung cho cả xưởng.
 import { khongDau } from '../../loi/hinh-hoc';
 import { ghiSvg } from '../../loi/svg';
-import { bv, daLuuDemo, giuBan, moDemo } from './ban-ve';
+import { bv, daLuuDemo, giuBan, moDemo, noiMau, type MauGoc } from './ban-ve';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuGoc, thanhAnh } from './man-anh';
@@ -42,8 +42,8 @@ export async function manDemo(veLai: () => void) {
         try { await f(ds!.find((m) => m.id === b.dataset[s])!); } catch (e) { loi((e as Error).message); } finally { ban = false; }
       };
     });
-    bam('mo', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m))) { veLai(); bao('Đây là bản sao. Mẫu trong thư viện không bị thay đổi.'); } });
-    bam('sua', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m), { id: m.id, ma: m.ma, ten: m.ten, luc: m.luc })) { veLai(); bao('Đang sửa mẫu gốc. Xong thì bấm Demo, chọn "Lưu vào thư viện".'); } });
+    bam('mo', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m), { id: m.id, ma: m.ma, ten: m.ten, luc: m.luc }, true)) { veLai(); bao('Đây là bản sao. Sửa xong muốn lưu đè mẫu gốc thì bấm Lưu.'); } });
+    bam('sua', async (m) => { if (await moDemo([m.ma, m.ten].filter(Boolean).join(' '), await noiDung(m), { id: m.id, ma: m.ma, ten: m.ten, luc: m.luc })) { veLai(); bao('Đang sửa mẫu gốc. Xong thì bấm Lưu.'); } });
     bam('xoa', async (m) => {
       if ((await hoi('Xóa mẫu demo?', `Mẫu ${m.ma} ${m.ten} sẽ mất khỏi thư viện của cả xưởng, không lấy lại được.`, ['Xóa mẫu', 'Giữ lại'])) !== 0) return;
       await mc.xoaDemo(m.id);
@@ -69,34 +69,61 @@ export async function manDemo(veLai: () => void) {
   }
 }
 
+/** Trước khi ghi đè: mẫu đã bị người khác sửa hoặc xóa thì hỏi. Trả về mã mẫu sẽ ghi, null là thôi. */
+async function soat(cu: MauGoc): Promise<string | null> {
+  const nay = await mc.docDemo(cu.id);
+  if (nay?.luc === cu.luc) return cu.id;
+  const g = await hoi(nay ? 'Mẫu gốc đã bị người khác sửa' : 'Mẫu gốc đã bị xóa', nay ? `${nay.tenSua} vừa sửa mẫu này. Nên lưu thành mẫu mới để không mất phần của ai.` : 'Lưu bản này thành mẫu mới?', nay ? ['Lưu thành mẫu mới', 'Ghi đè', 'Hủy'] : ['Lưu thành mẫu mới', 'Hủy']);
+  return g === 0 ? crypto.randomUUID() : nay && g === 1 ? cu.id : null;
+}
+async function ghiMau(id: string, ma: string, ten: string) {
+  const { hinh, giong } = bv;
+  bao('Đang lưu vào thư viện…');
+  await mc.ghiDemo(id, { ma, ten, anh: new Uint8Array(await (await anhNho(hinh)).arrayBuffer()), svg: ghiSvg(hinh, giong) }, toi!);
+  // Đã ghi xong; không đọc lại được mốc thì lần lưu sau chỉ hỏi thêm một câu.
+  const luc = (await mc.docDemo(id).catch(() => null))?.luc ?? 0;
+  daLuuDemo({ id, ma, ten, luc }, hinh, giong);
+  bao(`Đã lưu ${ma} vào thư viện demo.`);
+}
+const coHinh = () => bv.hinh.some((h) => !h.an) || (bao('Bản vẽ chưa có hình nào.'), false);
+noiMau.luu = async () => {
+  const cu = bv.demo ?? bv.tuMau;
+  if (!cu || !coHinh()) return false;
+  try {
+    const id = await soat(cu);
+    if (!id) return false;
+    await ghiMau(id, cu.ma, cu.ten);
+    return true;
+  } catch (e) { await hoi('Chưa lưu được vào thư viện', `${nhacQuyen((e as Error).message)} Bản vẽ vẫn còn nguyên trên màn hình.`, ['Đã hiểu']); return false; }
+};
+
 export const luuDemo = () => giuBan(luuDemo1);
 async function luuDemo1() {
-  const { hinh, giong } = bv, cu = bv.demo;
-  if (!hinh.some((h) => !h.an)) return bao('Bản vẽ chưa có hình nào.');
-  let ma = cu?.ma ?? '', ten = cu?.ten ?? '', nhac = '';
-  const dien = [...new Set(hinh.map((h) => h.dien).filter(Boolean))];
+  if (!coHinh()) return;
+  const cu = bv.demo ?? bv.tuMau;
+  // Bản sao mở từ trước, chưa nhớ mẫu gốc: đoán theo tên để điền sẵn.
+  const doan = cu ?? (await nhoDs())?.find((m) => tim1(m.ma + m.ten) === tim1(bv.ten));
+  let ma = doan?.ma ?? '', ten = doan?.ten ?? '', nhac = '';
+  const dien = [...new Set(bv.hinh.map((h) => h.dien).filter(Boolean))];
   for (;;) {
     const c = await hoiForm(cu ? 'Lưu mẫu gốc' : 'Lưu vào thư viện demo', `<label class="o">Mã sản phẩm<input type="text" id="dma" maxlength="60" autocomplete="off" value="${thoat(ma)}"></label><label class="o">Tên mẫu, không bắt buộc<input type="text" id="dten" maxlength="100" autocomplete="off" value="${thoat(ten)}"></label>
 <p class="mo nho">${dien.length ? `Chỗ điền nhanh: ${thoat(dien.join(', '))}.` : 'Chưa có chỗ điền nhanh. Muốn có: chọn dòng chữ hoặc khung giữ chỗ, đặt nhãn ở ô "Chỗ điền nhanh".'}</p>${nhac ? `<p class="canh" role="alert">${thoat(nhac)}</p>` : ''}`, cu ? ['Cập nhật mẫu gốc', 'Lưu thành mẫu mới', 'Hủy'] : ['Lưu', 'Hủy']);
     if (c < 0 || c === (cu ? 2 : 1)) return;
     ma = $<HTMLInputElement>('#dma').value.trim(); ten = $<HTMLInputElement>('#dten').value.trim();
     if (!ma) { nhac = 'Nhập mã sản phẩm.'; continue; }
-    let id = cu && c === 0 ? cu.id : crypto.randomUUID();
     try {
-      if (cu && c === 0) {
-        const nay = await mc.docDemo(cu.id);
-        if (nay?.luc !== cu.luc) {
-          const g = await hoi(nay ? 'Mẫu gốc đã bị người khác sửa' : 'Mẫu gốc đã bị xóa', nay ? `${nay.tenSua} vừa sửa mẫu này. Nên lưu thành mẫu mới để không mất phần của ai.` : 'Lưu bản này thành mẫu mới?', nay ? ['Lưu thành mẫu mới', 'Ghi đè', 'Hủy'] : ['Lưu thành mẫu mới', 'Hủy']);
-          if (g === 0) id = crypto.randomUUID(); else if (!nay || g !== 1) return;
+      let id: string | null = crypto.randomUUID();
+      if (cu && c === 0) id = await soat(cu);
+      else {
+        const trung = (await mc.dsDemo(await nhoDs())).filter((m) => tim1(m.ma + m.ten) === tim1(ma + ten)), mot = trung.length === 1 ? trung[0] : null;
+        if (trung.length) {
+          const g = await hoi('Đã có mẫu này', `Thư viện đã có mẫu ${ma} ${ten}${mot ? `, ${mot.tenSua} lưu lúc ${new Date(mot.luc).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : ''}. ${mot ? 'Lưu đè lên mẫu đó, hay lưu thêm một mẫu nữa?' : 'Vẫn lưu thêm một mẫu nữa?'}`, mot ? ['Lưu đè mẫu đó', 'Lưu thêm', 'Hủy'] : ['Lưu thêm', 'Hủy']);
+          if (g < 0 || g === (mot ? 2 : 1)) return;
+          if (mot && g === 0) id = mot.id;
         }
-      } else if ((await mc.dsDemo(await nhoDs())).some((m) => tim1(m.ma + m.ten) === tim1(ma + ten)) && (await hoi('Đã có mẫu này', `Thư viện đã có mẫu ${ma} ${ten}. Vẫn lưu thêm một mẫu nữa?`, ['Lưu thêm', 'Hủy'])) !== 0) return;
-      bao('Đang lưu vào thư viện…');
-      const anh = new Uint8Array(await (await anhNho(hinh)).arrayBuffer());
-      const svg = ghiSvg(hinh, giong);
-      await mc.ghiDemo(id, { ma, ten, anh, svg }, toi!);
-      const luc = (await mc.docDemo(id))?.luc ?? 0;
-      daLuuDemo({ id, ma, ten, luc }, hinh, giong);
-      bao(`Đã lưu ${ma} vào thư viện demo.`);
+      }
+      if (!id) return;
+      await ghiMau(id, ma, ten);
       return;
     } catch (e) { nhac = `Chưa lưu được. ${nhacQuyen((e as Error).message)}`; }
   }
