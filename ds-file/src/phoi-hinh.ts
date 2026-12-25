@@ -2,7 +2,9 @@
 import { ghepHinh, vienNgoai } from '../../loi/ghep';
 import { khungDang, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
 import { bv, dangChon, gopLai, sua, suaDuoc, tenMoi, thu } from './ban-ve';
+import { xepLop, type XepLop } from '../../loi/xep-lop';
 import { bao } from './chung';
+import { ALT, CTRL } from './phim';
 
 export type Phoi = 'gop' | 'ghep' | 'tru' | 'giao' | 'giandon' | 'trentru' | 'duoitru' | 'vien';
 /** Mã, tên, tên trong Corel, giải thích, nét vẽ biểu tượng, phần tô đậm (phần còn lại sau khi phối). */
@@ -54,14 +56,24 @@ export function phoi(kieu: Phoi) {
   bv.chon = new Set([cuoi.id]);
   sua(bv.hinh.flatMap((h) => (h.id === cuoi.id ? [moi] : bo.has(h.id) ? [] : [h])));
 }
-/** Đưa hình đang chọn lên trên cùng hoặc xuống dưới cùng. */
-export function doiTang(len: boolean) {
+/** Đổi lớp của hình đang chọn. */
+export function doiTang(kieu: XepLop) {
   if (!suaDuoc()) return;
-  const a = bv.hinh.filter((h) => bv.chon.has(h.id)), b = bv.hinh.filter((h) => !bv.chon.has(h.id));
-  sua(len ? [...b, ...a] : [...a, ...b]);
+  const moi = xepLop(bv.hinh, (h) => bv.chon.has(h.id), kieu);
+  if (moi.every((h, i) => h === bv.hinh[i])) return bao(kieu === 'dau' || kieu === 'len' ? 'Hình này đã ở trên cùng.' : 'Hình này đã ở dưới cùng.');
+  sua(moi);
 }
+const LOP: [XepLop, string, string, string, string][] = [
+  ['dau', 'Trên cùng', 'Đưa lên trên cùng (Shift+PgUp)', 'M10 10h10v10H10z', 'M4 4h10v10H4z'],
+  ['len', 'Lên 1', `Lên một lớp (${CTRL}+])`, 'M12 6V3H3v9h3M12 18v3h9v-9h-3', 'M7 7h10v10H7z'],
+  ['xuong', 'Xuống 1', `Xuống một lớp (${CTRL}+[)`, 'M9 9h11v11H9z', 'M9 14H4V4h10v5H9z'],
+  ['cuoi', 'Dưới cùng', 'Đưa xuống dưới cùng (Shift+PgDn)', 'M4 4h8v8H4zM12 12h8v8h-8z', 'M12 8h4v4h-4zM8 12h4v4H8z'],
+];
+export const htmlLop = (ds: Hinh[], bi: boolean) => (!ds.length || bv.hinh.length < 2 ? '' : `<section><h2>Xếp lớp</h2><div class="lop">${LOP.map(([id, ten, giai, net, dac]) =>
+  `<button class="nut" data-lop="${id}" data-giu="lop-${id}" title="${giai}"${bi ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${net}"/><path d="${dac}" fill="currentColor"/></svg><span>${ten}</span></button>`).join('')}</div><p class="mo nho">Giữ ${ALT} rồi bấm: chọn hình nằm khuất bên dưới.</p></section>`);
 
 /** Bảng nút ở cột phải, hiện khi chọn từ hai hình. */
 export const htmlPhoi = (ds: Hinh[], bi: boolean) => (ds.length < 2 || ds.every((h) => h.dang.loai === 'lo') ? '' : `<section><h2>Cắt, phối hình</h2><div class="o2 phoi">${NUT.map(([id, ten, corel, giai, net, dac]) =>
   `<button class="nut" data-phoi="${id}" data-giu="p-${id}" title="${giai}"${bi ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${net}" stroke-dasharray="2 2"/><path d="${dac}" fill="currentColor" fill-opacity=".28" fill-rule="evenodd"/></svg><span>${ten}<small>${corel}</small></span></button>`).join('')}</div></section>`);
 export const ganPhoi = (cot: HTMLElement) => cot.querySelectorAll<HTMLElement>('[data-phoi]').forEach((b) => { b.onclick = () => phoi(b.dataset.phoi as Phoi); });
+export const ganLop = (cot: HTMLElement) => cot.querySelectorAll<HTMLElement>('[data-lop]').forEach((b) => { b.onclick = () => doiTang(b.dataset.lop as XepLop); });

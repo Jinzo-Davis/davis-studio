@@ -172,6 +172,7 @@ const vuaChon = () => { const k = khungCua(dangChon()); if (k) vuaKhung(k); };
 const PHIM_CTRL: Record<string, () => void> = {
   g: nhomLai, u: boNhom, d: nhanBan, c: chep, v: () => void danBang(), y: lamLai, k: tachRoi, l: gopLai, e: () => $('#xuat').click(), i: () => void moTep(), f9: () => moBang('song'),
   x: () => { chep(); xoa(); },
+  ']': () => doiTang('len'), '[': () => doiTang('xuong'),
   q: () => suaChon(doiSangDuong),
   a: () => { bv.chon = new Set(bv.hinh.filter((h) => !h.an && !h.khoa).map((h) => h.id)); lam(); },
 };
@@ -196,7 +197,7 @@ addEventListener('keydown', (e) => {
   else if (phim === 'delete' || phim === 'backspace') { if (!xoaGiong()) xoa(); }
   else if (phim === 'escape') { bv.chon.clear(); datCongCu('chon'); }
   else if (e.shiftKey && phim === 'f2') vuaChon();
-  else if (e.shiftKey && (phim === 'pageup' || phim === 'pagedown')) doiTang(phim === 'pageup');
+  else if (e.shiftKey && (phim === 'pageup' || phim === 'pagedown')) doiTang(phim === 'pageup' ? 'dau' : 'cuoi');
   else if (PHIM_DON[phim]) PHIM_DON[phim]();
   else if (e.shiftKey && PHIM_GIAN[phim]) { if (bv.chon.size) gian(...PHIM_GIAN[phim]); }
   else if (PHIM_CAN[phim] && !e.shiftKey) { if (bv.chon.size) canHang(PHIM_CAN[phim]); }

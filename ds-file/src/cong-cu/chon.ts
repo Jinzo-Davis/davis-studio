@@ -3,7 +3,7 @@ import { coGian } from '../../../loi/song-song';
 import { bv, cungNhom, dan, dangChon, lam, sua, suaDuoc } from '../ban-ve';
 import { soVn } from '../chung';
 import { dangGo, lopGo, moGo } from './go-chu';
-import { batDiem, batKhoi, congCu, datTam, goTay, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, ve, veKhung } from '../khung-ve';
+import { batDiem, batKhoi, congCu, datTam, goTay, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, trungDuoi, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
 /** Đang kéo bản sao, hình gốc đứng yên. */
@@ -31,6 +31,7 @@ congCu.chon = {
     p0 = p; kieu = ''; qua = false; datNhan(false); choBam = undefined;
     const num = bam.getAttribute('data-num'), b = khungCua(dangChon());
     if (num && b) { if (suaDuoc()) { [u, v] = num.split(',').map(Number); cu = b; kieu = 'gian'; } return; }
+    if (ev.altKey) { const d = trungDuoi(p); if (d) bv.chon = new Set(cungNhom(d).filter((q) => !q.an).map((q) => q.id)); lam(); return; }
     const h = trung(p);
     if (b && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !(h && daChon(h)) && trongChon(p)) { choBam = h ?? null; cu = b; kieu = 'doi'; moc = mocKhoi(dangChon(), b, p); return; }
     if (!h) { if (!ev.shiftKey) bv.chon.clear(); kieu = 'quet'; lam(); return; }

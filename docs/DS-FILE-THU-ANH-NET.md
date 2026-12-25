@@ -27,3 +27,9 @@ Mở DS File, bấm **Từ ảnh** ở cuối cột công cụ bên trái. Có b
 3. Bấm vào đường chỉ để đổi màu chỉ hoặc sửa số.
 4. Vào **Demo, Ảnh gửi khách**: đường chỉ hiện trên miếng da.
 5. Bấm **Xuất cho RDWorks**: đường chỉ không có trong file cắt, màn hình có dòng nhắc.
+
+# Thử xếp lớp
+
+1. Chọn một hình: cột phải có mục **Xếp lớp** với bốn nút Trên cùng, Lên 1, Xuống 1, Dưới cùng.
+2. Phím tắt: Shift+PgUp và Shift+PgDn (trên cùng, dưới cùng), Ctrl+] và Ctrl+[ (lên, xuống một lớp).
+3. Giữ Alt rồi bấm nhiều lần vào một chỗ: chọn lần lượt các hình nằm bên dưới.

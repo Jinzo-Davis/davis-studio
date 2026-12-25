@@ -1,7 +1,8 @@
 // Vùng vẽ: thước, lưới, phóng to, bắt điểm. Từng công cụ nằm trong cong-cu/.
 import { muiChi, cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
 import { batNet } from '../../loi/bat-net';
-import { bv, duongHo, lam, sua } from './ban-ve';
+import { khongCat } from '../../loi/anh-demo';
+import { bv, cungNhom, duongHo, lam, sua } from './ban-ve';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
 
 export interface CongCu {
@@ -142,20 +143,31 @@ export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boole
 export const boBat = () => { dau = null; };
 
 /** Bấm gần nét thì chọn hình đó; bấm bên trong thì chọn hình kín nhỏ nhất chứa điểm. */
-export function trung(p: Diem): Hinh | undefined {
+/** Hình ở chỗ bấm. Hai nét sát nhau thì lấy lớp trên; hình đã tô thì che các hình bên dưới. `bo`: các hình bỏ qua. */
+export function trung(p: Diem, bo?: Set<string>): Hinh | undefined {
   const d = 6 / nhin.k, dc = 14 / nhin.k;
   let gan: Hinh | undefined, kc = d, trong: Hinh | undefined, dt = Infinity;
   for (let i = bv.hinh.length - 1; i >= 0; i--) {
     const h = bv.hinh[i], k = khungDang(h.dang);
-    if (h.an || h.khoa || p.x < k.x - d || p.y < k.y - d || p.x > k.x + k.w + d || p.y > k.y + k.h + d) continue;
+    if (h.an || h.khoa || bo?.has(h.id) || p.x < k.x - d || p.y < k.y - d || p.x > k.x + k.w + d || p.y > k.y + k.h + d) continue;
     const net = netGay(h.dang), lo = h.dang.loai === 'lo' ? h.dang.dia / 2 : 0;
     let nho = Infinity;
-    for (const q of net) { const x = ganNhat(p, q.diem).d - lo; nho = Math.min(nho, x); if (x < kc) { kc = x; gan = h; } }
+    for (const q of net) { const x = ganNhat(p, q.diem).d - lo; nho = Math.min(nho, x); if (x < kc - (gan && gan !== h ? 1.5 / nhin.k : 0)) { kc = x; gan = h; } }
+    const phu = !lo && net.filter((q) => q.kin && trongDaGiac(p, q.diem)).length % 2 === 1;
     // Chữ: bấm vào khe giữa các nét cũng trúng.
     if (h.dang.loai === 'chu' && nho < dc && k.w * k.h < dt) { trong = h; dt = k.w * k.h; }
-    else if (!lo && k.w * k.h < dt && net.filter((q) => q.kin && trongDaGiac(p, q.diem)).length % 2) { trong = h; dt = k.w * k.h; }
+    else if (phu && k.w * k.h < dt) { trong = h; dt = k.w * k.h; }
+    if (phu && h.to && !khongCat(h)) break;
   }
   return gan ?? trong;
+}
+
+/** Giữ Alt và bấm: mỗi lần bấm chọn hình kế tiếp nằm bên dưới, hết thì quay lại hình trên cùng. */
+export function trungDuoi(p: Diem): Hinh | undefined {
+  const ds: Hinh[] = [], bo = new Set<string>();
+  for (let h = trung(p, bo); h && ds.length < 60; h = trung(p, bo)) { ds.push(h); for (const q of cungNhom(h)) bo.add(q.id); }
+  const i = ds.reduce((a, h, j) => (bv.chon.has(h.id) ? j : a), -1);
+  return ds[(i < 0 ? 1 : i + 1) % (ds.length || 1)] ?? ds[0];
 }
 
 // ---- Vẽ
@@ -245,8 +257,8 @@ export function ganKhung() {
     if (ev.button !== 1 && !go) (document.activeElement as HTMLElement | null)?.blur?.();
     e.setPointerCapture(ev.pointerId);
     if (ev.button === 1 || phimCach) { ev.preventDefault(); keo = 'trang'; cu = { x: q.x - nhin.gx, y: q.y - nhin.gy }; return; }
-    dup = ev.timeStamp - bamCu.t < 400 && gan(q);
-    bamCu = { t: dup ? -1e9 : ev.timeStamp, ...q };
+    dup = !ev.altKey && ev.timeStamp - bamCu.t < 400 && gan(q);
+    bamCu = { t: dup || ev.altKey ? -1e9 : ev.timeStamp, ...q };
     if (go) { keo = go; go.xuong(mm(q), ev, ev.target as Element); return; }
     const thuoc = q.x < THUOC || q.y < THUOC, g = thuoc || ve.congCu !== 'chon' || (ev.target as Element).hasAttribute('data-num') || congCu.chon.giu?.(mm(q)) || trung(mm(q)) ? null : ganGiong(mm(q));
     giongChon = g;
