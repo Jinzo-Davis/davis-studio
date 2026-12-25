@@ -1,9 +1,8 @@
 import { doi } from '../../loi/hinh-hoc';
 import type { MocGian, Truc } from '../../loi/gian-deu';
 import { khongCat } from '../../loi/anh-demo';
-import { FileNgoai } from '../../loi/svg';
 import { batCo, dongBang, lamMoiCot, moBang, veCot } from './bang';
-import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, danBang, dangChon, coSua, chuyenTab, daSua, doiSangDuong, donCu, dongTab, dsTab, duocThoat, duongHo, ghiNgay, giuBan, gian, hoanTac, khiDoi, lam, lamLai, luu, moChu, moNhap, nhanBan, nhapLuc, nhomLai, noiKinHet, noiMan, quayQuanhTam, sua, suaChon, taoMoi, tenBan, themTab, xoa, type Can } from './ban-ve';
+import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, danBang, dangChon, coSua, chuyenTab, daSua, doiSangDuong, donCu, dongTab, dsTab, duocThoat, duongHo, ghiNgay, giuBan, gian, hoanTac, khiDoi, lam, lamLai, luu, moNhap, nhanBan, nhapLuc, nhomLai, noiMan, quayQuanhTam, sua, suaChon, taoMoi, tenBan, themTab, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
@@ -22,7 +21,7 @@ import { demLai, duaKhacVao, manDon, nhanDon, taoDon } from './man-don';
 import { manMo } from './man-mo';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
-import { nhapNgoai } from './nhap-ngoai';
+import { moTepNay } from './nhap-ngoai';
 import { chonMo, daHuy, docTep, type TepMo } from './tep';
 
 const app = $('#app');
@@ -71,7 +70,7 @@ function manVe() {
   oVe = true;
   lamMoiCot();
   app.innerHTML = `<header class="dau"><strong>DS File</strong><div class="ten"><span id="ten"></span><span id="tt" class="nho"></span></div>
-<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="don">${nhanDon()}</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="dcu">Bản cũ của bản đang mở</button><button id="danh">Ảnh gửi khách</button><button id="dkhac">Đưa phần khắc vào file cắt</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
+<button id="ht">Hoàn tác</button><button id="ll">Làm lại</button><button id="mo">Mở</button><button id="don">${nhanDon()}</button><details class="menu tren"><summary>Demo</summary><div><button id="dtao">Tạo đơn demo</button><button id="dmo">Thư viện demo</button><button id="dluu">Lưu vào thư viện</button><button id="dcu">Bản cũ của bản đang mở</button><button id="danh">Ảnh gửi khách</button><button id="dkhac">Chép phần khắc từ demo sang file cắt</button></div></details><button id="luu">Lưu</button><button id="lm">Lưu bản mới</button><button id="xuat" class="chinh">Xuất cho RDWorks</button>${menuToi()}</header>
 <div class="tabs"><div class="day-tab" role="tablist" aria-label="Các bản vẽ đang mở"></div><button id="tab" title="Mở thêm bản vẽ mới" aria-label="Tab mới">+</button><a id="cuaso" href="${location.pathname}" target="_blank" title="Mở thêm một cửa sổ DS File, để xem hai bản cạnh nhau">Mở cửa sổ khác</a></div>
 <div class="thanh lenh">${LENH.map(([id, ten, d]) => (!id ? '<span class="vach"></span>' : id === 'can' ? `<details class="menu"><summary class="nut">${hinhVe(d)}${ten}</summary><div>${CAN.map(([c, t, k]) => `<button data-can="${c}">${t}<kbd>${k}</kbd></button>`).join('')}<b class="nho">Giãn đều</b>${GIAN.map(([r, m, t, k]) => `<button data-gian="${r},${m}">${t}<kbd>Shift+${k}</kbd></button>`).join('')}</div></details>` : `<button class="nut" data-lenh="${id}"${PHIM_LENH[id] ? ` title="${ten} (${PHIM_LENH[id]})"` : ''}>${hinhVe(d)}<span>${ten}</span></button>`)).join('')}</div>
 <div class="thanh"><div id="ngu"></div><button class="nut" id="nho" aria-label="Thu nhỏ">−</button><button class="nut" id="to" aria-label="Phóng to">+</button><button class="nut" id="vua">Vừa màn hình</button><button class="nut" id="luoi">Lưới 10 mm</button><button class="nut" id="bat">Bắt điểm</button><button class="nut" id="phim">Phím tắt</button></div>
@@ -81,7 +80,7 @@ function manVe() {
     ht: hoanTac, ll: lamLai, mo: () => { roi(); void manMo({ veLai: manVe, moTep, moi }); }, luu: () => void luu(), lm: () => void luu(true),
     xuat: () => { if (!bv.hinh.some((h) => !h.an && !khongCat(h))) return bao('Bản vẽ chưa có hình nào để xuất.'); roi(); manXuat(manVe); },
     don: () => { roi(); void manDon(manVe); }, dtao: () => void taoDon(),
-    dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), dcu: () => void banCuDangMo(), danh: () => void giuBan(anhKhach), dkhac: () => void duaKhacVao(), anhnet: () => { roi(); void manAnhNet(manVe); },
+    dmo: () => { roi(); void manDemo(manVe); }, dluu: () => void luuDemo(), dcu: () => void banCuDangMo(), danh: () => void giuBan(anhKhach), dkhac: () => void duaKhacVao(() => { roi(); void manDon(manVe); }), anhnet: () => { roi(); void manAnhNet(manVe); },
     tab: () => { themTab(); },
     phim: bangPhim, to: () => phong(1.25), nho: () => phong(0.8), vua: () => vuaKhung(), luoi: () => { ve.luoi = !ve.luoi; lam(); }, bat: () => { ve.bat = !ve.bat; lam(); },
   };
@@ -169,7 +168,7 @@ function nguCanh() {
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];
-  e.innerHTML = (ho.length ? `<span class="ho" role="status">${ho.length} đường chưa khép kín: ${thoat(ten.slice(0, 2).join(', '))}${ten.length > 2 ? '…' : ''}</span><button class="nut" id="xemho">Xem</button><button class="nut" id="noikin">Nối kín</button>` : '')
+  e.innerHTML = (ho.length ? `<span class="ho" role="status">${ho.length} chỗ hở dưới 1 mm: ${thoat(ten.slice(0, 2).join(', '))}${ten.length > 2 ? '…' : ''}</span><button class="nut" id="xemho">Xem</button>` : '')
     + (xem.length ? `<span class="ho" role="status">${xem.length} chữ từ file .cdr cần xem lại</span><button class="nut" id="xemchu">Xem</button>${xem.length > 1 && xem.some((h) => h.xem === 'lech') ? '<button class="nut" id="xemhet">Đã xem hết</button>' : ''}` : '')
     + (ve.congCu === 'dagiac' ? `<label class="ngang">Số cạnh <input type="text" inputmode="numeric" id="canh" value="${ve.canh}"></label>` : '')
     + (n?.cn ? '<button class="nut" id="ntach">Chỉnh từng điểm</button>' : n ? ([['nthem', 'Thêm điểm', n.doan], ['nxoa', 'Xóa điểm', n.nut], ['ncong', 'Uốn cong', n.doan], ['nthang', 'Làm thẳng', n.doan], ['nnhon', 'Góc nhọn', n.nut], ['nmem', 'Cong mềm', n.nut]] as const).map(([id, t, co]) => `<button class="nut" id="${id}"${co ? '' : ' disabled'}>${t}</button>`).join('') : '')
@@ -179,7 +178,6 @@ function nguCanh() {
   gan('xemho', () => { const ds = duongHo(), o = ds[i++ % ds.length]; bv.chon = new Set([o.h.id]); ve.congCu = 'chon'; lam(); const c = o.p.dau, d = o.p.doan[o.p.doan.length - 1].d, r = Math.max(o.mm, 8); vuaKhung({ x: (c.x + d.x) / 2 - r, y: (c.y + d.y) / 2 - r, w: 2 * r, h: 2 * r }); });
   gan('xemchu', () => { const ds = chuCanXem(), h = ds[(ds.findIndex((q) => bv.chon.has(q.id)) + 1) % ds.length]; bv.chon = new Set([h.id]); ve.congCu = 'chon'; lam(); const k = khungCua([h])!, r = Math.max(k.w, k.h) * 0.6; vuaKhung({ x: k.x - r, y: k.y - r, w: k.w + 2 * r, h: k.h + 2 * r }); });
   gan('xemhet', () => sua(bv.hinh.map((h) => (h.xem === 'lech' && !h.an ? { ...h, xem: undefined } : h))));
-  gan('noikin', noiKinHet);
   gan('nnhon', () => doiNut('nhon'));
   gan('nmem', () => doiNut('mem'));
   gan('nxoa', xoaNut);
@@ -195,14 +193,7 @@ async function moTep(cho?: TepMo) {
   try {
     const f = cho ?? (await chonMo());
     if (!f) return;
-    let xong: boolean;
-    try {
-      xong = f.byte || /\.dxf$/i.test(f.ten) ? await nhapNgoai(f) : await moChu(f.ten, f.chu, f.tep);
-    } catch (e) {
-      if (!(e instanceof FileNgoai)) throw e;
-      xong = await nhapNgoai(f);
-    }
-    if (xong) manVe();
+    if (await moTepNay(f)) manVe();
   } catch (e) {
     if (!daHuy(e)) await hoi('Không mở được file', (e as Error).message, ['Đóng']);
   }

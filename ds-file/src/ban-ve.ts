@@ -401,16 +401,20 @@ export const nhanBan = () => dan(bv.hinh.filter((h) => bv.chon.has(h.id)));
 // ---- Đường cắt chưa khép kín (đường khắc xanh lá được phép hở)
 export interface Ho { h: Hinh; p: DuongCon; mm: number }
 let nhoHo: { hinh: Hinh[] | null; ds: Ho[] } = { hinh: null, ds: [] };
-export function duongHo(): Ho[] {
+function hoHet(): Ho[] {
   if (nhoHo.hinh !== bv.hinh) nhoHo = { hinh: bv.hinh, ds: bv.hinh.flatMap((h) => (h.an || khongCat(h) || h.mau === 'xanh' || h.dang.loai !== 'duong' ? [] : h.dang.duong.filter((p) => !p.kin).map((p) => {
     const c = p.doan[p.doan.length - 1].d;
     return { h, p, mm: Math.sqrt((c.x - p.dau.x) ** 2 + (c.y - p.dau.y) ** 2) };
   }))) };
   return nhoHo.ds;
 }
+/** Khe hở nhỏ thường do vẽ lỡ tay. Hở trên 1 mm là thiết kế (khe nam châm, đường xẻ), không nhắc. */
+export const duongHo = () => hoHet().filter((o) => o.mm >= 0.02 && o.mm <= 1);
+/** Đường hở đang chọn, hở bao nhiêu cũng nối được. Đoạn thẳng một nét thì không có gì để nối. */
+export const hoDangChon = () => hoHet().filter((o) => bv.chon.has(o.h.id) && o.p.doan.length > 1);
 export function noiKinHet() {
-  const ds = duongHo(), chon = ds.filter((o) => bv.chon.has(o.h.id)), lam = chon.length ? chon : ds.length === 1 ? ds : [];
-  if (!lam.length) return bao('Có nhiều đường hở. Bấm chọn đường cần nối rồi bấm Nối kín.');
+  const lam = hoDangChon();
+  if (!lam.length) return;
   if (lam.some((o) => o.h.khoa)) return bao('Đường này đang khóa. Mở khóa rồi làm lại.');
   const id = new Set(lam.map((o) => o.h.id));
   sua(bv.hinh.map((h) => (id.has(h.id) && h.dang.loai === 'duong' ? { ...h, dang: { loai: 'duong', duong: h.dang.duong.map(noiKin) } } : h)));

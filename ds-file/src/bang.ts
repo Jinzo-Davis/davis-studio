@@ -4,7 +4,7 @@ import { MAU_CHI } from '../../loi/anh-demo';
 import { chuanMau, DAI_MAU, laQuyUoc, MAU, MAU_IDS, mauCua, type MauId } from '../../loi/mau';
 import { raiLo, songSong, vienDaDoi } from '../../loi/song-song';
 import { xoayToi } from './cong-cu/chon';
-import { bv, cungNhom, dangChon, datKhung, gian, khoi, lam, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
+import { bv, cungNhom, dangChon, datKhung, gian, hoDangChon, khoi, lam, noiKinHet, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
 import { $, bao, docSo, soVn, thoat } from './chung';
 import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenHien } from './cong-cu/chu';
 import { ganLop, ganPhoi, htmlLop, htmlPhoi } from './phoi-hinh';
@@ -138,7 +138,7 @@ export function veCot() {
   if (bang && bang.id !== maChon()) dongBang();
   const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo') && (ds.every(laChi) || !ds.some(laChi)), chi = lo && laChi(ds[0]);
   const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
-  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, bang?.chi, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.anh, h.dang.loai])]);
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, bang?.chi, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), mot?.dien, hoDangChon().length, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.anh, h.dang.loai])]);
   const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
   if (khoa === khoaCot && cot.childElementCount) {
     cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });
@@ -161,6 +161,7 @@ export function veCot() {
     : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';
   if (mot) html += htmlDanhDau(mot, bi);
   html += htmlAnh(ds, bi);
+  if (hoDangChon().length) html += `<div class="hang"><span class="mo nho">Đường này để hở.</span><button class="nut" id="noikin" data-giu="noikin"${bi ? ' disabled' : ''}>Nối kín</button></div>`;
   html += '</section>' + (ds.length ? '' : htmlDien()) + (khoi().length > 2 ? `<section><h2>Giãn đều</h2><div class="o2"><button class="nut" data-gian="n" data-giu="g-n" title="Shift+E"${bi ? ' disabled' : ''}>Hàng ngang</button><button class="nut" data-gian="d" data-giu="g-d" title="Shift+C"${bi ? ' disabled' : ''}>Hàng dọc</button></div><p class="mo nho">Hình đầu và hình cuối đứng yên.</p></section>` : '') + htmlLop(ds, bi) + htmlPhoi(ds, bi) + htmlChu(ds, bi, o);
   if (bang) html += `<section class="noi"><h2>${bang.loai === 'lo' ? (bang.chi ? 'Rải mũi chỉ demo' : 'Rải lỗ khâu') : 'Contour (đường song song)'}</h2>${bang.loai === 'lo'
     ? `<div class="o2 kieu-lo" role="group" aria-label="Kiểu"><button class="mau" data-kieulo="" data-giu="kl-0" aria-pressed="${!bang.chi}"><span><b>Lỗ tròn</b><span>Laser cắt để khâu</span></span></button><button class="mau" data-kieulo="1" data-giu="kl-1" aria-pressed="${bang.chi}"><span><b>Mũi chỉ</b><span>Chữ nhật, chỉ để demo</span></span></button></div><div class="${bang.chi ? 'o4' : 'o3'}">${bang.chi ? b('dai', 'Dài mũi') + b('dia', 'Rộng mũi') + b('buoc', 'Bước mũi') : b('dia', 'Đường kính') + b('buoc', 'Bước lỗ')}${b('cach', 'Cách viền')}</div><p class="mo nho">Cách viền tính vào phía trong. Số âm là ra ngoài, 0 là ngay trên nét.${bang.chi ? ' Bước mũi tính từ giữa mũi này tới giữa mũi kế.' : ''}</p>`
@@ -177,6 +178,7 @@ export function veCot() {
   veBang();
   gan(cot);
   ganDien(cot);
+  cot.querySelector('#noikin')?.addEventListener('click', noiKinHet);
   ganPhoi(cot);
   ganLop(cot);
   ganChu(cot, () => { lamMoiCot(); lam(); });

@@ -1,10 +1,11 @@
 // Chờ chốt demo: đơn khách đang thiết kế, theo dõi tới khi khách chốt và gửi file cắt.
-import { khongDau, laChi, type Hinh } from '../../loi/hinh-hoc';
+import { khongDau, khungCua, type Hinh } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg } from '../../loi/svg';
 import { coKhac, dauKhac, duaKhac, TU_DEMO } from '../../loi/dua-khac';
 import { timMauDa } from '../../loi/mau-da';
 import { apSua, KHOA_THEM } from '../../loi/sua-khach';
 import { dung } from './cong-cu/chu';
+import { vuaKhung } from './khung-ve';
 import { bv, daLuuDon, daSua, datLucDon, giuBan, luu, maBan, moCuaDon, noiDon, sotLai, sua, lam as veLaiBan } from './ban-ve';
 import { CHUA_GIU, $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
@@ -12,6 +13,8 @@ import { kieuDemo } from './man-anh';
 import { manAnhNet } from './man-anh-net';
 import { anhNho } from './man-demo';
 import * as mc from './may-chu';
+import { moTepNay } from './nhap-ngoai';
+import { chonMo, daHuy } from './tep';
 
 export const TT: Record<mc.TrangThai, string> = { thietke: 'Đang thiết kế', dagui: 'Đã gửi khách', cansua: 'Khách cần sửa', dachot: 'Khách đã chốt', dacat: 'Đã gửi file cắt' };
 const PHAN: Record<mc.PhanDon, string> = { demo: 'Demo', cat: 'File cắt' };
@@ -38,11 +41,14 @@ async function xemYeuCau(d: mc.Don, veLai: () => void) {
   if (c === 1 && anh) await manAnhNet(veLai, { anh: new Blob([anh]), ten: `Ảnh khách đơn ${d.ma}` });
 }
 /** Đưa phần khắc của bản demo vào file cắt đang mở, đúng miếng, đúng chỗ. */
-export const duaKhacVao = () => giuBan(duaKhacVao1);
-async function duaKhacVao1() {
+export const duaKhacVao = (moKhu?: () => void) => giuBan(() => duaKhacVao1(moKhu));
+async function duaKhacVao1(moKhu?: () => void) {
   const d = bv.don, ban = maBan();
-  if (!d) return void hoi('Mở file cắt của đơn trước', 'Vào "Chờ chốt demo", bấm "Mở file cắt" ở đơn cần làm, rồi chọn lại mục này.', ['Đã hiểu']);
-  if (d.phan !== 'cat') return void hoi('Đây là bản demo', `Vào "Chờ chốt demo", bấm "Mở file cắt" ở đơn ${d.ma}, rồi chọn lại mục này.`, ['Đã hiểu']);
+  if (d?.phan !== 'cat') {
+    const o = d ? `ở đơn ${d.ma}` : 'ở đơn khách đã chốt';
+    if ((await hoi('Chép tên, số, logo từ demo sang file cắt', `Khách chốt demo xong, mục này chép tên, số, logo trong demo sang đúng miếng da của file cắt, khỏi chép tay. Cần mở file cắt trước: vào "Chờ chốt demo", bấm "Mở file cắt" hoặc "Làm file cắt" ${o}.`, ['Mở Chờ chốt demo', 'Đóng'])) === 0) moKhu?.();
+    return;
+  }
   try {
     const nay = await mc.docDon(d.ma);
     if (!nay || nay === 'khac') return bao('Đơn này đã bị xóa hoặc đã chuyển cho người khác.');
@@ -53,8 +59,10 @@ async function duaKhacVao1() {
     sua(r.hinh);
     bv.chon = new Set(r.moi);
     veLaiBan();
+    const k = khungCua(r.hinh.filter((h) => bv.chon.has(h.id)));
+    if (k) vuaKhung({ x: k.x - 25, y: k.y - 25, w: k.w + 50, h: k.h + 50 });
     const ke = (a: string[]) => a.slice(0, 4).map((s) => `"${s}"`).join(', ') + (a.length > 4 ? '…' : '');
-    await hoi(r.moi.length ? 'Đã đưa phần khắc vào file cắt' : 'Không có gì để thêm', [
+    await hoi(r.moi.length ? 'Đã chép phần khắc sang file cắt' : 'Không có gì để thêm', [
       r.khop && r.moi.length > r.chua.length && `${r.khop} phần khắc đã vào ${r.mieng} miếng cắt cùng dáng.`,
       r.khop && !r.moi.length && 'Phần khắc của demo đã có sẵn đúng chỗ trong file cắt.',
       r.chua.length && `Chưa tìm được miếng cắt cho ${ke(r.chua)}, đã để ngay dưới file cắt, kéo vào chỗ cần khắc.`,
@@ -237,6 +245,18 @@ export async function manDon(veLai: () => void) {
     ban = true; loi('');
     try { await f(); } catch (e) { loi(nhacQuyen((e as Error).message)); ve(); } finally { ban = false; }
   }
+  async function luuLamCat(d: mc.Don) {
+    await giuBan(async () => {
+      const { hinh, giong } = bv;
+      if (!coHinh(hinh)) throw new Error('File này không có hình nào.');
+      await mc.ghiBanVe(d.ma, 'cat', ghiSvg(hinh, giong), null, toi!);
+      const s = await mc.docDon(d.ma);
+      daLuuDon({ ma: d.ma, phan: 'cat', luc: s && s !== 'khac' ? s.luc : 0 }, tenDon(d, 'cat'), hinh, giong);
+    });
+    veLai();
+    bao(`Đã lưu làm file cắt của đơn ${d.ma}. File gốc trên máy giữ nguyên.`);
+    await nhacKhac(d);
+  }
   async function mo(d: mc.Don, phan: mc.PhanDon) {
     const don = { ma: d.ma, phan, luc: d.luc };
     if (phan === 'demo' || d.coCat) {
@@ -245,27 +265,19 @@ export async function manDon(veLai: () => void) {
       return;
     }
     const dangCo = coHinh(bv.hinh) && !bv.don;
-    const c = await hoi('Đơn này chưa có file cắt', `File cắt là bản trải phẳng, khác hình demo. ${d.tt === 'dachot' ? '' : 'Khách chưa chốt demo, phần khắc còn có thể đổi. '}Bắt đầu từ phần khắc trong demo thì mở bản mới có sẵn tên, số, logo đúng cỡ; sau đó chép miếng cắt từ file mẫu vào.`, ['Bắt đầu từ phần khắc trong demo', ...(dangCo ? ['Dùng bản đang vẽ làm file cắt'] : []), 'Hủy']);
+    const c = await hoi('Đơn này chưa có file cắt', `Chọn file cắt của mẫu này (.cdr, .svg hoặc .dxf). App lưu một bản vào đơn ${d.ma} rồi chép tên, số, logo từ demo sang.`, ['Chọn file cắt trên máy hoặc NAS', ...(dangCo ? ['Dùng bản đang vẽ làm file cắt'] : []), 'Hủy']);
     if (c === 0) {
-      const khac = (await docDemo(d)).hinh.filter((h) => !h.an && !laChi(h) && (h.mau === 'xanh' || h.dang.loai === 'chu') && !(h.dang.loai === 'chu' && h.dang.ghiChu)).map((h) => ({ ...h, khoa: undefined, dien: undefined }));
-      if (!khac.length) return loi('Bản demo chưa có phần khắc nào (chữ, hoặc hình màu xanh lá).');
-      if (await moCuaDon(tenDon(d, 'cat'), ghiSvg(khac, docGiong('<svg/>')), don, false)) { veLai(); bao(`Có ${khac.length} hình khắc từ demo. Mở file mẫu (nằm ở tab khác), chép miếng cắt rồi dán vào đây.`); }
-    } else if (dangCo && c === 1) {
-      await giuBan(async () => {
-        const { hinh, giong } = bv;
-        await mc.ghiBanVe(d.ma, 'cat', ghiSvg(hinh, giong), null, toi!);
-        const s = await mc.docDon(d.ma);
-        daLuuDon({ ...don, luc: s && s !== 'khac' ? s.luc : 0 }, tenDon(d, 'cat'), hinh, giong);
-      });
-      veLai();
-      bao(`Đã lưu bản đang vẽ làm file cắt của đơn ${d.ma}.`);
-    }
+      try {
+        const f = await chonMo();
+        if (f && (await moTepNay(f))) await luuLamCat(d);
+      } catch (e) { if (!daHuy(e)) throw e; }
+    } else if (dangCo && c === 1) await luuLamCat(d);
   }
   /** Khách đã chốt: phần khắc chưa có trong file cắt, hoặc demo đã đổi từ lần đưa trước, thì nhắc. */
   async function nhacKhac(d: mc.Don) {
     const demo = (await docDemo(d).catch(() => null))?.hinh, cu = bv.hinh.filter((h) => h.id.startsWith(TU_DEMO));
     if (!demo || !coKhac(demo) || cu.some((h) => h.id.startsWith(`${TU_DEMO}${dauKhac(demo)}-`))) return;
-    if ((await hoi(cu.length ? 'Phần khắc trong demo đã đổi' : 'Đưa phần khắc vào file cắt?', cu.length ? 'Phần khắc đang có trong file cắt là của bản demo trước. Thay bằng phần khắc khách đã chốt?' : 'Khách đã chốt demo. App tìm miếng cắt cùng dáng và đặt tên, số, logo vào đúng chỗ khách đã chốt.', [cu.length ? 'Thay bằng bản đã chốt' : 'Đưa vào', 'Để sau'])) === 0) await duaKhacVao();
+    if ((await hoi(cu.length ? 'Phần khắc trong demo đã đổi' : 'Chép phần khắc từ demo sang file cắt?', cu.length ? 'Phần khắc đang có trong file cắt là của bản demo trước. Thay bằng phần khắc khách đã chốt?' : `${d.tt === 'dachot' || d.tt === 'dacat' ? 'Khách đã chốt demo.' : 'Khách chưa chốt demo, phần khắc còn có thể đổi.'} App tìm miếng cắt cùng dáng và đặt tên, số, logo vào đúng chỗ như trong demo.`, [cu.length ? 'Thay bằng bản đã chốt' : 'Chép sang', 'Để sau'])) === 0) await duaKhacVao();
   }
   async function tai() {
     const l = ++luot, th = loc === 'dacat' ? $<HTMLInputElement>('#thang').value || thangNay() : '';

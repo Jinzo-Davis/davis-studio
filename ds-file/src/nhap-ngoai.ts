@@ -4,10 +4,11 @@ import { chuanMau, MAU, MAU_IDS, type MauId } from '../../loi/mau';
 import { doanMau, thanhHinh } from '../../loi/nhap';
 import { nhapDxf } from '../../loi/nhap-dxf';
 import { nhapSvg } from '../../loi/nhap-svg';
-import { moNhapNgoai } from './ban-ve';
+import { moChu, moNhapNgoai } from './ban-ve';
 import type { KetQuaNhapCdr } from '../../loi/nhap-cdr';
 import type { TepMo } from './tep';
 import { $, bao, hoi, hoiForm, soVn, thoat } from './chung';
+import { FileNgoai } from '../../loi/svg';
 
 /** Đọc .cdr, hỏi trang nếu file có nhiều trang. Trả null là đổi ý. */
 async function nhapCdr(ten: string, byte: ArrayBuffer): Promise<KetQuaNhapCdr | null> {
@@ -53,4 +54,10 @@ export async function nhapNgoai({ ten, chu, byte }: TepMo): Promise<boolean> {
   if (!(await moNhapNgoai(ten.replace(/\.(svg|dxf|cdr)$/i, ''), hinh))) return false;
   bao(`Đã nhập ${hinh.length} hình. Bấm Lưu để giữ thành file mới; file gốc không bị đổi.`);
   return true;
+}
+
+/** Mở file bất kỳ thành một bản vẽ: .svg của DS File thì mở thẳng, còn lại thì nhập. */
+export async function moTepNay(f: TepMo): Promise<boolean> {
+  if (f.byte || /\.dxf$/i.test(f.ten)) return nhapNgoai(f);
+  try { return await moChu(f.ten, f.chu, f.tep); } catch (e) { if (!(e instanceof FileNgoai)) throw e; return nhapNgoai(f); }
 }
