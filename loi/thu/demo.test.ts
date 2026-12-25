@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest';
-import { laCho, phanVai, svgDemo } from '../anh-demo';
+import { laCho, phanLop, phanVai, svgDemo } from '../anh-demo';
 import { daoChieu, thanhDuong, type Hinh } from '../hinh-hoc';
 import { docSvg, ghiSvg } from '../svg';
 
@@ -33,4 +33,27 @@ test('ảnh demo dùng màu tô; miếng da có tô vẫn hở lỗ', () => {
   const s2 = svgDemo([h({}), { ...lo, to: '#ffed00' }], k).svg;
   expect(s2.indexOf('#ffed00')).toBeGreaterThan(s2.lastIndexOf('fill="#ffffff"'));
   expect(svgDemo([h({}), h({ id: 'c', mau: 'xanh', to: '#ef7f1a', dang: lo.dang })], { ...k, toKin: false }).svg).toContain('fill="#ef7f1a"');
+});
+
+test('miếng da chồng lên được tô màu da, lỗ thủng vẫn hở', () => {
+  const k = { da: '#8a5530', khac: '#000000', nen: '#ffffff', toKin: true };
+  const h = (id: string, x: number, y: number, w: number, c: number, o: Partial<Hinh> = {}): Hinh => ({ id, ten: id, mau: 'do', dang: { loai: 'cn', x, y, w, h: c, r: 0 }, ...o });
+  // Quai cài chung mép dưới, miếng tem có khắc, lỗ camera trống.
+  const vi = h('vi', 0, 0, 200, 100), quai = h('quai', 80, 40, 20, 60), tem = h('tem', 150, 20, 20, 30), khac = h('k', 155, 25, 8, 8, { mau: 'xanh' }), cam = h('cam', 20, 20, 20, 20);
+  const mau = (ds: Hinh[]) => svgDemo(ds, k).svg;
+  expect((mau([vi, quai, tem, khac, cam]).match(/fill="#8a5530"/g) ?? []).length).toBe(3);
+  expect((mau([vi, cam]).match(/fill="#8a5530"/g) ?? []).length).toBe(1);
+  // Người vẽ tự chọn thì theo người vẽ.
+  expect((mau([vi, { ...cam, anh: 'da' }]).match(/fill="#8a5530"/g) ?? []).length).toBe(2);
+  expect((mau([vi, { ...quai, anh: 'thung' }]).match(/fill="#8a5530"/g) ?? []).length).toBe(1);
+  // Ống kính tô màu trong lỗ camera không làm lỗ thành miếng da.
+  expect((mau([vi, cam, h('ok', 24, 24, 10, 10, { to: '#1b1b1b', dang: { loai: 'tron', x: 24, y: 24, w: 10, h: 10 } })]).match(/fill="#8a5530"/g) ?? []).length).toBe(1);
+  // Lỗ trên miếng chồng: thấy da bên dưới, không thấy nền.
+  const s = mau([vi, quai, h('khe', 85, 60, 8, 20)]);
+  expect(s).toContain('fill-opacity=".3"'); expect(s).not.toMatch(/<path[^>]*fill="#ffffff"/);
+  expect(phanLop([cn(0, 0, 200, 100), cn(80, 40, 20, 60), cn(85, 60, 8, 20)]).map((c) => c.vai)).toEqual(['mieng', 'lop', 'lo']);
+});
+test('lựa chọn miếng da, lỗ thủng được lưu trong file', () => {
+  const t = ghiSvg([{ id: 'a', ten: 'a', mau: 'do', anh: 'da', dang: { loai: 'cn', x: 0, y: 0, w: 5, h: 5, r: 0 } }]);
+  expect(docSvg(t)[0].anh).toBe('da');
 });

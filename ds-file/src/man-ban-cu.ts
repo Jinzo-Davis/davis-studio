@@ -56,10 +56,13 @@ export async function manBanCu(cua: { kho: 'dsDemo' | 'dsDon'; id: string }, qua
     nd.querySelectorAll<HTMLElement>('[data-xem]').forEach((b) => { b.onclick = () => void lam(() => xem(ds[+b.dataset.xem!], ten)); });
     nd.querySelectorAll<HTMLElement>('[data-kp]').forEach((b) => { b.onclick = () => void lam(() => khoiPhuc(ds[+b.dataset.kp!])); });
     document.getElementById('them')?.addEventListener('click', () => { so += MOI_LAN; void lam(tai); });
-    for (const [i, b] of ds.entries()) {
+    void veAnh(ds); // không chờ: ảnh vẽ xong hay chưa vẫn bấm nút được
+  }
+  async function veAnh(cua: mc.BanTruoc[]) {
+    for (const [i, b] of cua.entries()) {
       const e = nd.querySelector<HTMLImageElement>(`[data-anh="${i}"]`);
-      if (!e) return;
-      try { anh.push((e.src = URL.createObjectURL(await anhNho(docSvg(b.svg))))); } catch { e.replaceWith('Không dựng được ảnh'); }
+      if (!e || cua !== ds) return;
+      try { const t = await anhNho(docSvg(b.svg)); if (cua !== ds) return; anh.push((e.src = URL.createObjectURL(t))); } catch { e.replaceWith('Không dựng được ảnh'); }
     }
   }
   await lam(tai).catch(() => {});

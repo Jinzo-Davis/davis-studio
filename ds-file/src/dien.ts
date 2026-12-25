@@ -31,6 +31,13 @@ export function ganDien(cot: HTMLElement) {
     o.onblur = () => { ngatGop(); capNhatDien(cot); };
   });
   cot.querySelectorAll<HTMLElement>('[data-dienhinh]').forEach((b) => { b.onclick = () => void dienHinh(b.dataset.dienhinh!); });
+  cot.querySelectorAll<HTMLSelectElement>('[data-anhdemo]').forEach((o) => {
+    o.onchange = () => {
+      const v = o.value, id = new Set(bv.chon);
+      if (v === '-' || !suaDuoc()) return;
+      sua(bv.hinh.map((h) => (id.has(h.id) && coAnh(h) ? { ...h, anh: v === 'da' || v === 'thung' ? v : undefined } : h)));
+    };
+  });
   cot.querySelectorAll<HTMLInputElement>('[data-nhandien]').forEach((i) => {
     i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
     i.onchange = () => {
@@ -39,6 +46,14 @@ export function ganDien(cot: HTMLElement) {
       sua(bv.hinh.map((h) => (id.has(h.id) ? { ...h, dien: n || undefined } : h)));
     };
   });
+}
+/** Miếng da chồng lên hay lỗ thủng trong ảnh demo, cho hình cắt đang chọn. */
+const coAnh = (h: Hinh) => h.mau !== 'xanh' && h.dang.loai !== 'lo' && h.dang.loai !== 'chu' && !laCho(h);
+export function htmlAnh(ds: Hinh[], bi: boolean): string {
+  const c = ds.filter(coAnh);
+  if (!c.length) return '';
+  const v = c.every((h) => h.anh === c[0].anh) ? c[0].anh ?? '' : null;
+  return `<label class="o">Trong ảnh demo<select data-anhdemo${bi ? ' disabled' : ''}>${v === null ? '<option value="-" selected>Nhiều kiểu</option>' : ''}${[['', 'App tự nhận'], ['da', 'Miếng da chồng lên'], ['thung', 'Lỗ thủng']].map(([k, t]) => `<option value="${k}"${v === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 }
 /** Ô đánh dấu chỗ điền cho hình đang chọn. */
 export const htmlDanhDau = (h: Hinh, bi: boolean) => (h.dang.loai === 'lo' ? '' : `<label class="o">Chỗ điền nhanh<input type="text" data-nhandien data-giu="nhandien" autocomplete="off" maxlength="40" value="${thoat(h.dien ?? '')}" placeholder="${h.dang.loai === 'chu' ? 'Ví dụ: Tên khách' : 'Ví dụ: Logo khách'}"${bi ? ' disabled' : ''}></label>${laCho(h) ? '<p class="mo nho">Khung này chỉ để giữ chỗ cho hình khắc, không cắt.</p>' : ''}`);

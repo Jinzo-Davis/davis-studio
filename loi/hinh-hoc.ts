@@ -55,7 +55,7 @@ export type Dang =
   | DangLo
   | DangChu;
 
-export interface Hinh { id: string; ten: string; mau: MauId; /** Màu tô, chỉ để xem và làm ảnh demo. Máy luôn chạy theo `mau`. */ to?: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean; /** Chữ dựng lại từ .cdr cần xem lại: có thể lệch chỗ, hoặc kho thiếu font nên chỉ là khung giữ chỗ. */ xem?: 'lech' | 'font'; /** Nhãn chỗ điền nhanh trong mẫu demo, như "Tên khách". */ dien?: string; /** Góc đã xoay, độ, ngược chiều kim đồng hồ như Corel. Chỉ để hiện số; nét thật nằm trong `dang`. */ quay?: number }
+export interface Hinh { id: string; ten: string; mau: MauId; /** Màu tô, chỉ để xem và làm ảnh demo. Máy luôn chạy theo `mau`. */ to?: MauId; dang: Dang; nhom?: string; khoa?: boolean; an?: boolean; /** Chữ dựng lại từ .cdr cần xem lại: có thể lệch chỗ, hoặc kho thiếu font nên chỉ là khung giữ chỗ. */ xem?: 'lech' | 'font'; /** Nhãn chỗ điền nhanh trong mẫu demo, như "Tên khách". */ dien?: string; /** Góc đã xoay, độ, ngược chiều kim đồng hồ như Corel. Chỉ để hiện số; nét thật nằm trong `dang`. */ quay?: number; /** Trong ảnh demo: miếng da chồng lên hay lỗ thủng. Không có thì app tự đoán. */ anh?: 'da' | 'thung' }
 
 export const PT_MM = 25.4 / 72;
 const KAPPA = 0.5522847498307936;

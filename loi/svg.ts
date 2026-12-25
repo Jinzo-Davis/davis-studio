@@ -12,7 +12,7 @@ export function ghiSvg(ds: Hinh[], giong: Giong = { d: [], n: [] }): string {
   const k = khungCua(ds) ?? { x: 0, y: 0, w: 100, h: 100 };
   const [x, y, w, h] = [k.x, k.y, k.w, k.h].map((n) => +n.toFixed(4));
   const dong = ds.map((q) =>
-    `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.dien ? ` data-ds-dien="${thoat(q.dien)}"` : ''}${q.xem ? ` data-ds-xem="${q.xem}"` : ''}${q.an ? ' display="none"' : ''}${q.quay ? ` data-ds-quay="${+q.quay.toFixed(4)}"` : ''} data-ds-mau="${q.mau}"${q.to ? ` data-ds-to="${q.to}"` : ''} data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="${q.to ? mauCua(q.to).hex : 'none'}"${q.to ? ' fill-rule="evenodd"' : ''} stroke="${mauCua(q.mau).hex}" stroke-width="0.0762"/>`);
+    `<path data-ds-id="${thoat(q.id)}" data-ds-ten="${thoat(q.ten)}"${q.nhom ? ` data-ds-nhom="${thoat(q.nhom)}"` : ''}${q.khoa ? ' data-ds-khoa="1"' : ''}${q.dien ? ` data-ds-dien="${thoat(q.dien)}"` : ''}${q.xem ? ` data-ds-xem="${q.xem}"` : ''}${q.anh ? ` data-ds-anh="${q.anh}"` : ''}${q.an ? ' display="none"' : ''}${q.quay ? ` data-ds-quay="${+q.quay.toFixed(4)}"` : ''} data-ds-mau="${q.mau}"${q.to ? ` data-ds-to="${q.to}"` : ''} data-ds-hinh="${thoat(JSON.stringify(q.dang, gonSo))}" d="${chuoiD(thanhDuong(q.dang))}" fill="${q.to ? mauCua(q.to).hex : 'none'}"${q.to ? ' fill-rule="evenodd"' : ''} stroke="${mauCua(q.mau).hex}" stroke-width="0.0762"/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${x} ${y} ${w} ${h}" data-ds-file="${ds.some(laChi) ? 5 : ds.some((h) => h.xem) ? 4 : ds.some((h) => h.dang.loai === 'chu' || h.dien || h.to || !laQuyUoc(h.mau)) ? 3 : 2}"${giong.d.length + giong.n.length ? ` data-ds-giong="${thoat(JSON.stringify(giong, gonSo))}"` : ''}>\n${dong.join('\n')}${dong.length ? '\n' : ''}</svg>\n`;
 }
 
@@ -84,7 +84,7 @@ export function docSvg(chu: string): Hinh[] {
     let id = e.getAttribute('data-ds-id') || crypto.randomUUID();
     if (ids.has(id)) id = crypto.randomUUID();
     ids.add(id);
-    const nhom = e.getAttribute('data-ds-nhom'), dien = e.getAttribute('data-ds-dien'), xem = e.getAttribute('data-ds-xem'), quay = Number(e.getAttribute('data-ds-quay'));
-    return { id, ten: e.getAttribute('data-ds-ten') || 'Hình', mau, ...(to ? { to: to as MauId } : {}), dang, ...(nhom ? { nhom } : {}), ...(dien ? { dien } : {}), ...(xem ? { xem: xem === 'font' ? 'font' : 'lech' } : {}), ...(quay > 0 && quay < 360 ? { quay } : {}), ...(e.hasAttribute('data-ds-khoa') ? { khoa: true } : {}), ...(e.getAttribute('display') === 'none' ? { an: true } : {}) };
+    const nhom = e.getAttribute('data-ds-nhom'), dien = e.getAttribute('data-ds-dien'), xem = e.getAttribute('data-ds-xem'), anh = e.getAttribute('data-ds-anh'), quay = Number(e.getAttribute('data-ds-quay'));
+    return { id, ten: e.getAttribute('data-ds-ten') || 'Hình', mau, ...(to ? { to: to as MauId } : {}), dang, ...(nhom ? { nhom } : {}), ...(dien ? { dien } : {}), ...(xem ? { xem: xem === 'font' ? 'font' : 'lech' } : {}), ...(anh === 'da' || anh === 'thung' ? { anh } : {}), ...(quay > 0 && quay < 360 ? { quay } : {}), ...(e.hasAttribute('data-ds-khoa') ? { khoa: true } : {}), ...(e.getAttribute('display') === 'none' ? { an: true } : {}) };
   });
 }
