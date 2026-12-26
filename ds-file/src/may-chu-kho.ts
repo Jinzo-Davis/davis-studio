@@ -43,6 +43,9 @@ export function ghiNk(w: Transaction | WriteBatch, viec: Viec, tep: string, tenT
 }
 export const ghiXuat = (tep: string, tenTep: string, ghi: string, n: Nguoi) => chay(async () => { const w = writeBatch(db); ghiNk(w, 'xuat', tep, tenTep, n, ghi); await w.commit(); });
 
+/** Lần sao lưu về NAS gần nhất. null là chưa cài. */
+export const tinhSaoLuu = () => chay(async () => { const d = await getDoc(doc(db, 'dsSaoLuu', 'tinhHinh')); return d.exists() ? { tot: l(d.get('tot')), luc: l(d.get('luc')), so: Number(d.get('so') ?? 0), xoa: Number(d.get('xoa') ?? 0), loi: s(d.get('loi')), nhac: s(d.get('nhac')) } : null; });
+
 // ---- Thư mục
 const tm = (ten: string, cha: string, xoa: boolean, n: Nguoi) => ({ ten, cha, xoa, nguoi: n.uid, luc: serverTimestamp() });
 export const ghiThuMuc = (id: string, ten: string, cha: string, xoa: boolean, n: Nguoi, ghi: string) => chay(async () => { const w = writeBatch(db); w.set(doc(cTm, id), tm(ten, cha, xoa, n)); ghiNk(w, 'thumuc', '', ten, n, ghi); await w.commit(); });

@@ -11,6 +11,6 @@
     "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["loi", "ds-file/src", "xem-demo/xem.ts"],
+  "include": ["loi", "ds-file/src", "xem-demo/xem.ts", "sao-luu/*.ts"],
   "exclude": ["loi/thu"]
 }

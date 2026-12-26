@@ -545,6 +545,17 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await duoc('kho: chủ xưởng dọn ảnh', deleteDoc(doc(qt, `dsTk/${I}/anhNen/ds/goc/${G1}`)));
   await duoc('kho: chủ xưởng dọn danh sách', deleteDoc(doc(qt, `dsTk/${I}/anhNen/ds`)));
 }
+{ // Tình hình sao lưu: quản lý chỉ xem, không ai ghi
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'dsSaoLuu/tinhHinh'), { so: 1 }));
+  const S = 'dsSaoLuu/tinhHinh';
+  await duoc('sao lưu: chủ xưởng xem', getDoc(doc(qt, S)));
+  await duoc('sao lưu: admin xem', getDoc(doc(ql, S)));
+  await chan('sao lưu: nhân viên xem', getDoc(doc(nv, S)));
+  await chan('sao lưu: người lạ xem', getDoc(doc(la, S)));
+  await chan('sao lưu: chủ xưởng ghi', setDoc(doc(qt, S), { so: 2 }));
+  await chan('sao lưu: admin xóa', deleteDoc(doc(ql, S)));
+  await chan('sao lưu: chỗ lạ', getDoc(doc(qt, 'dsSaoLuu/khac')));
+}
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();
 process.exit();

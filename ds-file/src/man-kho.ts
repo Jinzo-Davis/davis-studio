@@ -202,12 +202,23 @@ try { const k = JSON.parse(localStorage.getItem('ds-kho-kieu') ?? '{}'); if (k.k
 const nhoKieu = () => { try { localStorage.setItem('ds-kho-kieu', JSON.stringify({ kieu, ...xep })); } catch { /* máy không cho nhớ */ } };
 const theoXep = (a: Tk, b: Tk) => (xep.k === 'luc' ? (a.xoa ? a.xoaLuc - b.xoaLuc : a.suaLuc - b.suaLuc) : xep.k === 'ai' ? soTen.compare(a.xoa ? a.tenXoa : a.tenSua, b.xoa ? b.tenXoa : b.tenSua) : 0) * (xep.xuoi ? 1 : -1) || theoTen(a, b) * (xep.k === 'ten' && !xep.xuoi ? -1 : 1);
 
+const QUA_HAN = 36 * 3600_000;
+/** Dòng báo cho chủ xưởng và admin. */
+function chuSaoLuu(x: { tot: number; luc: number; so: number; xoa: number; loi: string; nhac: string }): { chu: string; xau: boolean } {
+  const tot = x.tot ? `Bản sao gần nhất: ${gioNgay(x.tot)}.` : 'Chưa có bản sao nào.';
+  if (x.loi) return { chu: `Sao lưu về NAS bị lỗi lúc ${gioNgay(x.luc)}: ${x.loi} ${tot}`, xau: true };
+  if (Date.now() - x.tot > QUA_HAN) return { chu: `Đã quá 36 giờ chưa sao lưu về NAS. ${tot} Kiểm tra NAS có bật và có mạng không.`, xau: true };
+  if (x.xoa > 200 && x.xoa > x.so * 0.05) return { chu: `Đêm qua có ${x.xoa.toLocaleString('vi-VN')} mục bị xóa khỏi app, nhiều hơn bình thường. Bản sao cũ trên NAS vẫn còn đủ. ${tot}`, xau: true };
+  return { chu: `Đã sao lưu về NAS lúc ${gioNgay(x.tot)}.${x.nhac ? ` ${x.nhac}` : ''}`, xau: !!x.nhac };
+}
+
 export async function manKho(veLai: () => void) {
   $('#app').innerHTML = `${dauKhu('khotk', `${toi!.quanTri ? '<button id="nky">Nhật ký</button>' : ''}${toi!.quanLy ? '<button id="chuyen">Chuyển từ thư mục</button><button id="vao" class="chinh">Đưa file vào kho</button>' : ''}`)}
-<div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="hang"><div class="nhom" id="vmuc"></div><div class="hien"><label>Xếp <select id="xep">${Object.entries(XEP).map(([k, s]) => `<option value="${k}">${s}</option>`).join('')}</select></label><div class="kieu-hien" role="group" aria-label="Kiểu hiện">${(Object.keys(KIEU) as Kieu[]).map((k) => `<button data-kieu="${k}" title="${KIEU[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIEU[k][1]}"/></svg><span>${KIEU[k][0]}</span></button>`).join('')}</div></div></div><p class="canh" id="dloi" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div id="nd"></div></main></div>`;
+<div class="than"><nav class="muc cay" aria-label="Thư mục trong kho"></nav><main class="mo-file kho-tk"><div class="hang"><h1 id="td"></h1><input type="search" id="tim" placeholder="Tìm tên hoặc mã trong cả kho" aria-label="Tìm tên hoặc mã trong cả kho" value="${thoat(chuTim)}"></div><div class="hang"><div class="nhom" id="vmuc"></div><div class="hien"><label>Xếp <select id="xep">${Object.entries(XEP).map(([k, s]) => `<option value="${k}">${s}</option>`).join('')}</select></label><div class="kieu-hien" role="group" aria-label="Kiểu hiện">${(Object.keys(KIEU) as Kieu[]).map((k) => `<button data-kieu="${k}" title="${KIEU[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIEU[k][1]}"/></svg><span>${KIEU[k][0]}</span></button>`).join('')}</div></div></div><p class="canh" id="dloi" hidden></p><p id="slu" hidden></p><p class="mo" id="dem" role="status">Đang tải…</p><div id="nd"></div></main></div>`;
   $('#ve').onclick = veLai;
   const nd = $('#nd'), con = () => nd.isConnected, loi = (s: string) => { if (con()) { $('#dloi').textContent = s; $('#dloi').hidden = !s; } };
   const lai = () => void manKho(veLai);
+  if (toi!.quanLy) void kho.tinhSaoLuu().then((x) => { if (!x || !con()) return; const c = chuSaoLuu(x); $('#slu').textContent = c.chu; $('#slu').className = c.xau ? 'canh' : 'mo'; $('#slu').hidden = false; }, () => { /* chưa dán quy tắc, hoặc mất mạng */ });
   let cay = dungCay(), loc: Tk[] = [], hien = 0, ban = false, anh: string[] = [];
   const lam = async (f: () => Promise<unknown>) => { if (ban) return; ban = true; loi(''); try { await f(); } catch (e) { loi(nhacQuyen((e as Error).message)); } finally { ban = false; } };
   /** Làm xong một việc thì lấy phần vừa đổi rồi vẽ lại. Việc đã xong mà mất mạng lúc này thì vẫn là đã xong. */

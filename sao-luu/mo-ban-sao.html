@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width"><title>Mở bản sao lưu DS File</title><style>/*KIEU*/</style></head>
+<body><main>
+<h1>Mở bản sao lưu DS File</h1>
+<p class="mo">Chạy ngay trên máy này, không cần mạng, không sửa gì trong bản sao.</p>
+<section id="b1"><h2>1. Chọn thư mục DS-File-sao-luu</h2><p class="mo">Trình duyệt hỏi "tải lên" thì cứ đồng ý: file chỉ được đọc trên máy này.</p><input type="file" id="tm" webkitdirectory aria-label="Thư mục sao lưu"></section>
+<section id="b2" hidden><h2>2. Chọn đêm và nhập mã khôi phục</h2><p><label>Bản sao đêm <select id="dem"></select></label></p><label for="nhap">Mã khôi phục</label><input type="text" id="nhap" autocomplete="off" spellcheck="false"><p></p><button class="chinh" id="mo">Mở bản sao</button></section>
+<p role="alert" id="loi"></p><p role="status" id="tin" class="mo"></p>
+<section id="b3" hidden><div class="hang"><select id="loai" aria-label="Loại"></select><input type="search" id="tim" placeholder="Tìm tên, mã đơn, tên khách" aria-label="Tìm"><button id="het">Tải cả danh sách này</button></div><p class="mo" id="dem2"></p><table><thead><tr><th>Tên</th><th>Lưu lúc</th><th></th></tr></thead><tbody id="ds"></tbody></table></section>
+</main><script type="module">/*MA*/</script></body></html>

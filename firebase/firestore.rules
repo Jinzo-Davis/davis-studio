@@ -416,6 +416,8 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/dsTk/$(id)) && daGhi(request.resource.data.nk, id, ['mo']);
       }
     }
+    // Tình hình sao lưu về NAS: chỉ máy chủ ghi.
+    match /dsSaoLuu/tinhHinh { allow get: if laQuanLy(); }
     // Mọi thứ khác: khoá
     match /{document=**} {
       allow read, write: if false;
