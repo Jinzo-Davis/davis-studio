@@ -10,7 +10,7 @@ import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenH
 import { ganLop, ganPhoi, htmlLop, htmlPhoi } from './phoi-hinh';
 import { capNhatDien, ganDien, htmlAnh, htmlDanhDau, htmlDien, khoaDien } from './dien';
 import { tam, veKhung } from './khung-ve';
-import { anhChon, capNhatAnhNen, dongAnh, ganAnhNen, htmlAnhNen, khoaCotAnh } from './anh-nen';
+import { anhChon, capNhatAnhNen, dongAnh, anhKem, chonKem, ganAnhNen, htmlCatAnh, htmlAnhNen, khoaCotAnh } from './anh-nen';
 
 /** Bảng đang mở khi bấm Song song hoặc Rải lỗ. Số để trống: xưởng tự nhập, app không đặt sẵn. */
 let bang: null | { loai: 'song' | 'lo'; id: string; mm: string; phia: 'ngoai' | 'trong'; chi: boolean; dai: string; dia: string; buoc: string; cach: string; loi: string } = null;
@@ -173,7 +173,7 @@ export function veCot() {
   if (chi) html += `<section><h2>Màu chỉ</h2>${daiMau(ds, bi)}</section>`;
   else html += `<section><h2>${ds.length ? 'Màu viền, máy chạy theo màu này' : 'Màu cho hình vẽ tiếp theo'}</h2><div class="o2">${MAU_IDS.map((m) => `<button class="mau" data-mau="${m}" data-giu="m-${m}" aria-pressed="${ds.length ? ds.every((h) => h.mau === m) : bv.mau === m}"${bi ? ' disabled' : ''}><i class="o-mau" style="background:${MAU[m].hex}"></i><span><b>${MAU[m].ten}</b><span>${MAU[m].dung}</span></span></button>`).join('')}</div>${daiMau(ds, bi)}</section>`;
   const anh = ds.length ? undefined : anhChon();
-  if (anh) html = htmlAnhNen(anh);
+  if (anh) html = htmlAnhNen(anh); else html = htmlCatAnh() + html;
   html += `<section><div class="hang"><h2>Đối tượng</h2><span class="mo nho">Giữ Shift để chọn nhiều</span></div>${danhSach()}</section>`;
   cot.innerHTML = html;
   cot.scrollTop = cuon;
@@ -264,7 +264,9 @@ function gan(cot: HTMLElement) {
   moi('[data-an]', (n) => batCo(cua(n.dataset.an!), 'an'));
   moi('[data-dong]', (n, e) => {
     const ds = cua(n.dataset.dong!);
+    const kem = e.shiftKey ? anhKem() ?? anhChon() : undefined;
     if (e.shiftKey) { const co = ds.every((h) => bv.chon.has(h.id)); ds.forEach((h) => { bv.chon.delete(h.id); if (!co) bv.chon.add(h.id); }); } else bv.chon = new Set(ds.map((h) => h.id));
+    if (kem) chonKem(kem.id);
     lam();
   });
   cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => {

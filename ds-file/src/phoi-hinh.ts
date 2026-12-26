@@ -4,6 +4,7 @@ import { khungDang, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
 import { bv, dangChon, gopLai, sua, suaDuoc, tenMoi, thu } from './ban-ve';
 import { xepLop, type XepLop } from '../../loi/xep-lop';
 import { bao } from './chung';
+import { anhBiCat, anhKem, catAnhTheoHinh } from './anh-nen';
 import { ALT, CTRL } from './phim';
 
 export type Phoi = 'gop' | 'ghep' | 'tru' | 'giao' | 'giandon' | 'trentru' | 'duoitru' | 'vien';
@@ -21,6 +22,8 @@ const NUT: [Phoi, string, string, string, string, string][] = [
 
 export function phoi(kieu: Phoi) {
   if (kieu === 'gop') return gopLai();
+  if ((kieu === 'giao' && anhBiCat()) || (kieu === 'tru' && anhKem())) return catAnhTheoHinh(kieu);
+  if (anhKem()) return bao('Với ảnh thì dùng Giao nhau để giữ phần nằm trong hình, hoặc Cắt trừ để khoét bỏ phần đó.');
   const ds = dangChon();
   if (ds.length < 2) return bao(kieu === 'tru' ? 'Chọn hình dùng để cắt trước, rồi giữ Shift chọn hình bị cắt sau cùng.' : 'Chọn ít nhất hai hình.');
   if (!suaDuoc()) return;

@@ -2,7 +2,7 @@ import { doi } from '../../loi/hinh-hoc';
 import type { MocGian, Truc } from '../../loi/gian-deu';
 import { khongCat } from '../../loi/anh-demo';
 import { batCo, dongBang, lamMoiCot, moBang, veCot } from './bang';
-import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, danBang, dangChon, coSua, chuyenTab, daSua, doiSangDuong, donCu, dongTab, dsTab, duocThoat, duongHo, ghiNgay, giuBan, gian, hoanTac, khiDoi, lam, lamLai, luu, moNhap, nhanBan, nhapLuc, nhomLai, noiMan, quayQuanhTam, sua, suaChon, taoMoi, tenBan, themTab, xoa, type Can } from './ban-ve';
+import { chuCanXem, boNhom, bv, canHang, chep, tachRoi, gopLai, coSau, coTruoc, dan, danBang, dangChon, coSua, chuyenTab, daSua, doiSangDuong, donCu, dongTab, dsTab, duocThoat, duongHo, ghiNgay, giuBan, gian, hoanTac, khiDoi, lam, lamLai, luu, moNhap, nhanBan, nhapLuc, nhomLai, noiMan, quayQuanhTam, sua, suaChon, suaDuoc, taoMoi, tenBan, themTab, xoa, type Can } from './ban-ve';
 import { $, bao, hoi, thoat } from './chung';
 import './cong-cu/chon';
 import './cong-cu/chu';
@@ -25,7 +25,7 @@ import { hoiCu, manMo } from './man-mo';
 import { coThieuFont, hoiThayFont } from './man-thay-font';
 import { manXuat } from './man-xuat';
 import { doiTang, phoi } from './phoi-hinh';
-import { chonAnh, dangDo, nhacDo, nhichAnh, noiNet, themAnh, thoiDo, xoaAnh } from './anh-nen';
+import { anhKem, boKem, chonAnh, dangDo, dichKem, nhacDo, nhichAnh, noiNet, themAnh, thoiDo, xoaAnh } from './anh-nen';
 import { moTepNay } from './nhap-ngoai';
 import { chonMo, daHuy, docTep, type TepMo } from './tep';
 
@@ -258,7 +258,7 @@ addEventListener('keydown', (e) => {
   else if (lenh && phim === 'v' && !e.altKey && !e.shiftKey) return choDan(); // để trình duyệt báo có ảnh hay không
   else if (lenh) { if (e.altKey || e.shiftKey || !PHIM_CTRL[phim]) return; PHIM_CTRL[phim](); }
   else if (e.altKey) { if (/^Digit[1-9]$/.test(e.code)) { const t = dsTab()[+e.code[5] - 1]; if (t) chuyenTab(t.id); return e.preventDefault(); } if (phim !== 'z') return; $('#bat').click(); }
-  else if (phim === 'delete' || phim === 'backspace') { if (!xoaAnh() && !xoaGiong()) xoa(); }
+  else if (phim === 'delete' || phim === 'backspace') { if (!xoaAnh() && !xoaGiong()) { if (!anhKem()) xoa(); else if (suaDuoc()) sua(bv.hinh.filter((h) => !bv.chon.has(h.id)), bv.giong, '', boKem()); } }
   else if (phim === 'escape' && chonMot.f) { chonMot.f = null; lam(); }
   else if (phim === 'escape' && dangDo()) { thoiDo(); lam(); }
   else if (phim === 'escape') { bv.chon.clear(); chonAnh(''); datCongCu('chon'); }
@@ -269,7 +269,7 @@ addEventListener('keydown', (e) => {
   else if (PHIM_CAN[phim] && !e.shiftKey) { if (bv.chon.size) canHang(PHIM_CAN[phim]); }
   else if (PHIM[phim] && !e.shiftKey) datCongCu(PHIM[phim]);
   else if (phim === ' ' && !tren) { if (!e.repeat) daKeoTrang = false; datPhimCach(true); }
-  else if (nhich[phim]) { const [x, y] = nhich[phim], s = e.shiftKey ? 1 : 0.1; if (!nhichAnh(x * s, y * s) && bv.chon.size) suaChon((h) => ({ ...h, dang: doi(h.dang, x * s, y * s) })); }
+  else if (nhich[phim]) { const [x, y] = nhich[phim], s = e.shiftKey ? 1 : 0.1; if (!nhichAnh(x * s, y * s) && bv.chon.size && suaDuoc()) sua(bv.hinh.map((h) => !bv.chon.has(h.id) ? h : { ...h, dang: doi(h.dang, x * s, y * s) }), bv.giong, '', dichKem(x * s, y * s)); }
   else return;
   e.preventDefault();
 });

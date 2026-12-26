@@ -1,10 +1,11 @@
 // Ảnh đặt trên bản vẽ để đo và vẽ theo. Chỉ nằm trong máy này, không đưa lên máy chủ và không có trong file bản vẽ.
+import type { DuongCon } from '../../loi/hinh-hoc';
 import { dpiAnh } from '../../loi/co-anh';
 import { toi } from './dang-nhap';
 import { khoDoc, khoGhi, khoGhiChac, khoKhoa, khoXoa } from './tep';
 
 /** Ô ảnh tính theo mm khi chưa xoay; `quay` là độ xoay quanh tâm, ngược chiều kim đồng hồ như các hình khác. */
-export interface AnhNen { id: string; goc: string; ten: string; x: number; y: number; w: number; h: number; quay: number; mo: number; /** Đã đúng cỡ thật. */ that?: boolean; khoa?: boolean; an?: boolean; /** Phần giữ lại sau khi cắt, theo tỉ lệ 0 đến 1 của ảnh gốc. Ảnh gốc còn nguyên nên bỏ cắt được. */ cat?: { x: number; y: number; w: number; h: number } }
+export interface AnhNen { id: string; goc: string; ten: string; x: number; y: number; w: number; h: number; quay: number; mo: number; /** Đã đúng cỡ thật. */ that?: boolean; khoa?: boolean; an?: boolean; /** Phần giữ lại sau khi cắt, theo tỉ lệ 0 đến 1 của ảnh gốc. Ảnh gốc còn nguyên nên bỏ cắt được. */ cat?: { x: number; y: number; w: number; h: number }; /** Đường viền sau khi cắt theo một hình, tính theo ô ảnh từ 0 đến 1; không có là chữ nhật. */ vien?: DuongCon[] }
 interface Nha { luc: number; anh: AnhNen[] }
 /** Ảnh lớn hơn thì thu lại cho nhẹ, vẫn đủ nét để đo ảnh scan khổ A4. */
 const CANH = 3600, NGAY = 86_400_000, GIU = 60 * NGAY;

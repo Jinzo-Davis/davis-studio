@@ -4,12 +4,12 @@ import { bv, cungNhom, dan, dangChon, lam, ngatGop, sua, suaDuoc, xoayThem } fro
 import { soVn } from '../chung';
 import { suaChu, truot } from './chu';
 import { dangGo, lopGo, moGo } from './go-chu';
-import { anhBo, anhKeo, anhTha, anhXuong, chonAnh, dangDo, lopChonAnh } from '../anh-nen';
+import { anhBo, anhChon, anhKem, anhKeo, anhTha, anhXuong, chonAnh, chonKem, dichKem, doiKem, keoKem, khungAnh, trungAnh, dangDo, lopChonAnh } from '../anh-nen';
 import { batDiem, batKhoi, chonMot, congCu, datTam, goTay, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, trungDuoi, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' | 'quay' | 'tam' | 'truot' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
 /** Đang kéo bản sao, hình gốc đứng yên. */
-let nhanBan = false, cuoi: [Diem, PointerEvent] | null = null;
+let dKem: Diem | null = null, nhanBan = false, cuoi: [Diem, PointerEvent] | null = null;
 const datNhan = (b: boolean) => { nhanBan = b; cuoi = null; congCu.chon.contro = b ? 'copy' : 'default'; };
 const daChon = (h: Hinh) => bv.chon.has(h.id);
 let moc: Moc, choBam: Hinh | null | undefined, chonTruoc = '';
@@ -60,12 +60,15 @@ congCu.chon = {
     if (num && b) { if (suaDuoc()) { [u, v] = num.split(',').map(Number); cu = b; kieu = 'gian'; } return; }
     if (ev.altKey) { const d = trungDuoi(p); if (d) bv.chon = new Set(cungNhom(d).filter((q) => !q.an).map((q) => q.id)); lam(); return; }
     const h = trung(p);
-    if (b && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !(h && daChon(h)) && trongChon(p)) { choBam = h ?? null; cu = b; kieu = 'doi'; moc = mocKhoi(dangChon(), b, p); return; }
+    const kem = anhKem();
+    if (b && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !(h && daChon(h)) && (trongChon(p) || (kem && !h && trungAnh(p)?.id === kem.id && !dangChon().some((q) => q.khoa)))) { choBam = h ?? null; cu = b; kieu = 'doi'; moc = mocKhoi(dangChon(), b, p); return; }
     if (!h) { if (!ev.shiftKey) { bv.chon.clear(); if (anhXuong(p, bam, true)) return; } kieu = 'quet'; lam(); return; }
-    chonAnh('');
+    // Shift: giữ ảnh đang chọn để chọn chung với hình.
+    const cungAnh = ev.shiftKey ? kem ?? anhChon() : undefined;
+    if (!cungAnh && !(kem && daChon(h))) chonAnh('');
     // Giữ Ctrl để chọn riêng một hình trong nhóm.
     const ds = ev.ctrlKey || ev.metaKey ? [h] : cungNhom(h).filter((q) => !q.an);
-    if (ev.shiftKey) { const co = ds.every(daChon); ds.forEach((q) => { bv.chon.delete(q.id); if (!co) bv.chon.add(q.id); }); }
+    if (ev.shiftKey) { const co = ds.every(daChon); ds.forEach((q) => { bv.chon.delete(q.id); if (!co) bv.chon.add(q.id); }); if (cungAnh) chonKem(cungAnh.id); }
     else if (!ds.every(daChon) || ev.ctrlKey || ev.metaKey) bv.chon = new Set(ds.map((q) => q.id));
     lam();
     const k = khungCua(dangChon());
@@ -108,6 +111,7 @@ congCu.chon = {
       const d = batKhoi(cu, dx, dy, boQua ?? (() => false), moc);
       if (ev.shiftKey) { if (!dx) d.x = 0; if (!dy) d.y = 0; }
       n = { ...cu, x: cu.x + d.x, y: cu.y + d.y };
+      if (anhKem()) { dKem = nhanBan ? null : d; keoKem(dKem); }
     } else {
       // Giữ Shift như Corel: tâm đứng yên, giãn đều ra các phía.
       const q = batDiem(p, boQua), giua = ev.shiftKey, tx = cu.x + cu.w / 2, ty = cu.y + cu.h / 2;
@@ -134,8 +138,9 @@ congCu.chon = {
     datNhan(true);
     if (c) this.keo!(...c); else veKhung();
   },
-  tha() {
+  tha(ev) {
     if (anhTha()) return;
+    const dk = dKem; dKem = null; keoKem(null);
     const t = tam.hinh, q = quet, sao = nhanBan, k0 = kieu;
     datNhan(false);
     tam.hinh = null; quet = null; kieu = '';
@@ -154,15 +159,18 @@ congCu.chon = {
       tamQuay = { d, khi: bv.hinh, chon: khoaChon() };
       return lam();
     }
-    if (t) return sao ? dan(t.slice(bv.hinh.length), 0) : sua(t);
+    if (t) return sao ? dan(t.slice(bv.hinh.length), 0) : sua(t, bv.giong, '', dk ? dichKem(dk.x, dk.y) : bv.anh);
+    if (k0 === 'quet' && !qua && ev.shiftKey) { const a = trungAnh(p0); if (a) { if (bv.chon.size) doiKem(a.id); else chonAnh(anhChon()?.id === a.id ? '' : a.id); } return lam(); }
     if (q) {
       const trong = (h: Hinh) => { const k = khungDang(h.dang); return k.x >= q.x && k.y >= q.y && k.x + k.w <= q.x + q.w && k.y + k.h <= q.y + q.h; };
       const hut = new Set(bv.hinh.filter((h) => h.nhom && !h.an && !trong(h)).map((h) => h.nhom)); // nhóm chưa nằm trọn trong ô quét
       for (const h of bv.hinh) if (!h.an && !h.khoa && !daChon(h) && (h.nhom ? !hut.has(h.nhom) : trong(h))) bv.chon.add(h.id);
+      const a = [...bv.anh].reverse().find((w) => { const k = khungAnh([w])!; return !w.an && !w.khoa && k.x >= q.x && k.y >= q.y && k.x + k.w <= q.x + q.w && k.y + k.h <= q.y + q.h; });
+      if (a) { if (bv.chon.size) chonKem(a.id); else chonAnh(a.id); }
     }
     lam();
   },
-  bo() { anhBo(); datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
+  bo() { anhBo(); dKem = null; keoKem(null); datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
   dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); void moGo(h.id, p); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
   lop() {
     if (dangGo()) return lopGo();
@@ -181,6 +189,6 @@ congCu.chon = {
     const nutTruot = n ? `<path data-num="truot" d="M${n.x} ${n.y - 8}l7 8l-7 8l-7 -8z" fill="#e2001a" stroke="#fff" stroke-width="1.5" style="cursor:grab"><title>Kéo để trượt chữ dọc theo đường</title></path>` : '';
     const num = khoa || chiLo() ? '' : [0, 0.5, 1].flatMap((V) => [0, 0.5, 1].filter((U) => U !== 0.5 || V !== 0.5).map((U) =>
       `<rect data-num="${U},${V}" x="${r.x + r.w * U - 5}" y="${r.y + r.h * V - 5}" width="10" height="10" fill="#fff" stroke="#1a5fd0" stroke-width="1.5" style="cursor:${U === 0.5 ? 'ns' : V === 0.5 ? 'ew' : U === V ? 'nwse' : 'nesw'}-resize"/>`)).join('');
-    return `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${khoa ? '#a93a0a' : '#1a5fd0'}" stroke-dasharray="5 4"/>${num}${nutTruot}` + nhanMm(r.x + r.w / 2, r.y + r.h + 26, `${soVn(b.w)} × ${soVn(b.h)} mm`);
+    return `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${khoa ? '#a93a0a' : '#1a5fd0'}" stroke-dasharray="5 4"/>${anhKem() ? lopChonAnh() : ''}${num}${nutTruot}` + nhanMm(r.x + r.w / 2, r.y + r.h + 26, `${soVn(b.w)} × ${soVn(b.h)} mm`);
   },
 };

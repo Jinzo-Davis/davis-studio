@@ -215,10 +215,13 @@ export function veKhung() {
     .map((v, i) => { if (v === null) return ''; const t = v * k + (truc === 'd' ? gx : gy), c = giongChon?.truc === truc && giongChon.i === i; return `<path d="${truc === 'd' ? `M${t} 0V${H}` : `M0 ${t}H${W}`}" stroke="${c ? '#c2410c' : '#0e8a9a'}" stroke-dasharray="7 4" stroke-width="${c ? 2 : 1.2}"/>`; }).join('');
   const giong = g('d') + g('n'), kg = keoGiong?.v != null ? (keoGiong.truc === 'd' ? nhanMm(keoGiong.v * k + gx, THUOC + 22, `X ${soVn(keoGiong.v)} mm`, '#0b6d7a') : nhanMm(THUOC + 60, keoGiong.v * k + gy - 8, `Y ${soVn(keoGiong.v)} mm`, '#0b6d7a')) : '';
   e.style.cursor = phimCach ? 'grab' : congCu[ve.congCu].contro ?? 'crosshair';
-  e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình"><path d="${luoi}" stroke="#e8e9ea"${bv.anh.some((a) => !a.an) ? ' stroke-opacity=".3"' : ''}/>`
+  const veLuoi = `<path d="${luoi}" stroke="#e8e9ea"/>`, coAnh = bv.anh.some((a) => !a.an);
+  e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình">${coAnh ? '' : veLuoi}`
     + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${giong}${vungDemo}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
     + `<path d="M0 0H${W}V${THUOC}H${THUOC}V${H}H0z" fill="#f6f6f5"/><path d="M0 ${THUOC}H${W}M${THUOC} 0V${H}${vach}" stroke="#7b838a" fill="none"/><g font-size="11" fill="#4d545a">${so}</g></svg>`;
+  // Lưới nằm dưới ảnh, ảnh nằm dưới các nét.
   e.prepend(lopAnh());
+  if (coAnh) e.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true">${veLuoi}</svg>`);
 }
 
 const ganGiong = (p: Diem): { truc: 'd' | 'n'; i: number } | null => {
