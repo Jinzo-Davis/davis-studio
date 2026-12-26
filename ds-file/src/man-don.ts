@@ -6,7 +6,7 @@ import { ghepDon, nhoTam } from '../../loi/chia-don';
 import { timMauDa } from '../../loi/mau-da';
 import { apSua, KHOA_THEM } from '../../loi/sua-khach';
 import { dung } from './cong-cu/chu';
-import { bv, daLuuDon, daSua, datLucDon, giuBan, hinhDemo, luu, luuAnhTheo, maBan, moCuaDon, noiDon, sotLai, lam as veLaiBan, type CuaDon } from './ban-ve';
+import { baoAnhLoi, bv, daLuuDon, daSua, datLucDon, giuBan, hinhDemo, luu, luuAnhTheo, maBan, moCuaDon, noiDon, sotLai, lam as veLaiBan, type CuaDon } from './ban-ve';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuDemo } from './man-anh';
@@ -101,6 +101,7 @@ async function taoDon1(): Promise<boolean> {
     daLuuDon(loiCat ? { ...don, dau: { ...don.dau!, cat: '' } } : don, tenDon({ ma, khach: t.khach }), hinh, giong, a);
     if (loiCat) return void hoi('Đã tạo đơn, chưa lưu được phần cắt', `${loiCat} Bản vẽ vẫn còn đủ trên màn hình. Bấm Lưu để lưu lại.`, ['Đã hiểu']);
     bao((con.length ? `Đã tạo đơn ${ma}. Khách chỉ thấy ${demo.length} hình trong phần demo.` : `Đã tạo đơn ${ma}. Sửa tiếp thì bấm Ctrl+S là lưu vào đơn này.`) + a.nhac);
+    await baoAnhLoi(a);
   }, { so: chon.length, con: hien.length - chon.length, sot: chon.length > 1 ? sotLai(chon).length : 0 });
 }
 
@@ -133,6 +134,7 @@ noiDon.luu = async () => {
     const a = await luuAnhTheo({ don: d }, d.ma);
     daLuuDon(d.phan ? { ...d, luc } : { ...sauLuu, luc, web: ghiDemo ? undefined : d.web, ...(giuDemo ? { dau: { ...dau, demo: d.dau?.demo ?? '' } } : {}) }, ten, hinh, giong, a);
     bao(giuDemo ? `Đã lưu phần cắt của đơn ${d.ma}. Demo khách đã chốt giữ nguyên.${a.nhac}` : `Đã lưu vào đơn ${d.ma}.${a.nhac}`);
+    await baoAnhLoi(a);
     return true;
   } catch (e) { await hoi('Chưa lưu được', `${nhacQuyen((e as Error).message)} Bản vẽ vẫn còn nguyên trên màn hình.`, ['Đóng']); return false; }
 };

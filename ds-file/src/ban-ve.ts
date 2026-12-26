@@ -171,6 +171,9 @@ export async function dongTab(id = dangO): Promise<boolean> {
     if (c === 0 ? !(await luu()) : c !== 1) return false;
     if (c === 1) await ghiCu(lay(), true).catch(() => {});
   }
+  // Vừa lưu xong đã đóng thì ảnh còn chờ cất vào máy: cất xong mới bỏ bản nháp.
+  const cuoi = cua1(id)!;
+  if (nhaCua(cuoi) && !khacNet(cuoi, cuoi.moc)) await xepGhi(() => ghiNha(cuoi)).catch(() => {});
   if (id === dangO) { clearTimeout(hen); hen = 0; }
   const i = thuTu.indexOf(id);
   thuTu = thuTu.filter((x) => x !== id);
@@ -539,6 +542,8 @@ export async function luuAnhTheo(noi: CoNha, ten: string, moi = false): Promise<
   if (cung ? (anhCo && moc?.anh && cungAnh(anh, moc.anh)) || (!anh.length && !anhCo?.length) : moi && !anh.length) return { anh, co: anhCo && cung ? anhCo : [], them: [], nhac: '' };
   return dayAnh(noi, ten, anh, cung ? anhCo ?? [] : null);
 }
+/** Báo hẳn bằng hộp thoại: dòng nhắc nhỏ dễ bị bỏ sót rồi tưởng ảnh đã lưu. */
+export const baoAnhLoi = async (a: DaLuuAnh) => { if (a.loi) await hoi('Đã lưu nét vẽ, chưa lưu được ảnh', a.loi, ['Đã hiểu']); };
 function datMocLuu(hinh: Hinh[], giong: Giong, a: DaLuuAnh) {
   moc = { hinh, giong, anh: a.anh };
   bv.anhCo = a.co;

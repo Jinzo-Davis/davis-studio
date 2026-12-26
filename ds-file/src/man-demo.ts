@@ -2,7 +2,7 @@
 import { dauMan } from './dau';
 import { khongDau } from '../../loi/hinh-hoc';
 import { ghiSvg } from '../../loi/svg';
-import { bv, daLuuDemo, giuBan, luuAnhTheo, moDemo, noiMau, type MauGoc } from './ban-ve';
+import { baoAnhLoi, bv, daLuuDemo, giuBan, luuAnhTheo, moDemo, noiMau, type MauGoc } from './ban-ve';
 import { $, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuGoc, thanhAnh } from './man-anh';
@@ -87,6 +87,7 @@ async function ghiMau(id: string, ma: string, ten: string) {
   const m: MauGoc = { id, ma, ten, luc }, a = await luuAnhTheo({ demo: m }, ma);
   daLuuDemo(m, hinh, giong, a);
   bao(`Đã lưu ${ma} vào thư viện demo.${a.nhac}`);
+  await baoAnhLoi(a);
 }
 const coHinh = () => bv.hinh.some((h) => !h.an) || (bao('Bản vẽ chưa có hình nào.'), false);
 noiMau.luu = async () => {

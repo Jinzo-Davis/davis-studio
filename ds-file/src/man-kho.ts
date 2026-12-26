@@ -2,7 +2,7 @@
 import { dauKhu, dauMan } from './dau';
 import { khongDau } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
-import { bv, daLuuKho, daSuaNet, luuAnhTheo, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
+import { baoAnhLoi, bv, daLuuKho, daSuaNet, luuAnhTheo, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
 import { $, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { anhCat } from './man-kho-cat';
@@ -83,6 +83,7 @@ noiKho.luu = async () => {
         const ban = chiAnh ? tu : await kho.luuTk(k.id, tu, nd, toi!), a = await luuAnhTheo({ kho: k }, k.ten);
         daLuuKho({ ...k, ban }, hinh, giong, a);
         bao(`Đã lưu đè "${k.ten}" trong kho.${a.nhac}`);
+        await baoAnhLoi(a);
         return true;
       } catch (e) {
         if (!(e instanceof kho.LechBan)) throw e;
@@ -94,6 +95,7 @@ noiKho.luu = async () => {
         const moi: CuaKho = { ...(await kho.themTk({ ten, tm: n?.tm ?? 'mau' }, nd, toi!)), ten, cua: true }, a = await luuAnhTheo({ kho: moi }, ten, true);
         daLuuKho(moi, hinh, giong, a);
         bao(`Đã lưu thành file mới "${ten}", cùng thư mục với file cũ.${a.nhac}`);
+        await baoAnhLoi(a);
         return true;
       }
     }
@@ -129,6 +131,7 @@ noiKho.moi = async (): Promise<boolean> => {
       mucGan = tm;
       daLuuKho(k, hinh, giong, a);
       bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Sửa tiếp thì bấm Ctrl+S là lưu vào file này.'}${a.nhac}`);
+      await baoAnhLoi(a);
       return true;
     } catch (e) {
       nhac = e instanceof kho.LechBan ? 'File đó vừa có người khác đổi. Bấm lưu lại để xem bản mới nhất.' : `Chưa lưu được. ${nhacQuyen((e as Error).message)}`;

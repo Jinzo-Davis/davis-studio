@@ -92,7 +92,7 @@ export async function docNha(b: CoNha): Promise<{ anh: AnhNen[]; co?: string[] }
   if (n && Date.now() - n.luc > NGAY) await khoGhi(k, { ...n, luc: Date.now() }).catch(() => {});
   return { anh, co: ds === undefined ? undefined : ds?.anh.map((a) => a.id) ?? [] };
 }
-export interface DaLuuAnh { /** Danh sách đang có trên máy chủ; null là chưa lưu được. */ anh: AnhNen[] | null; co?: string[]; /** Ảnh người khác thêm trong lúc mình đang sửa. */ them: AnhNen[]; nhac: string }
+export interface DaLuuAnh { /** Danh sách đang có trên máy chủ; null là chưa lưu được. */ anh: AnhNen[] | null; co?: string[]; /** Ảnh người khác thêm trong lúc mình đang sửa. */ them: AnhNen[]; nhac: string; /** Vì sao ảnh chưa lên được. */ loi?: string }
 /** Đưa ảnh lên theo file. `co` là các ảnh đã có lúc mở; null là thay hẳn ảnh cũ của file đó. */
 export async function dayAnh(b: CoNha, ten: string, anh: AnhNen[], co: string[] | null): Promise<DaLuuAnh> {
   const noi = noiCua(b)!;
@@ -110,7 +110,7 @@ export async function dayAnh(b: CoNha, ten: string, anh: AnhNen[], co: string[] 
     return { anh: het, co: het.map((a) => a.id), them, nhac: (them.length ? ` Có thêm ${them.length} ảnh người khác vừa đặt vào.` : '') + (mat ? ` ${mat} ảnh không còn trong máy nên không lưu theo được.` : '') };
   } catch (e) {
     const s = (e as Error).message;
-    return { anh: null, co: co ?? undefined, them: [], nhac: ` Riêng ảnh chưa lưu theo được: ${toi?.quanTri && /quyền/.test(s) ? 'cần dán quy tắc mới vào Firebase.' : s} Nét vẽ đã lưu đủ.` };
+    return { anh: null, co: co ?? undefined, them: [], nhac: '', loi: `${/quyền/.test(s) ? `Máy chủ chưa cho lưu ảnh vì chưa dán quy tắc mới vào Firebase. ${toi?.quanTri ? 'Dán xong thì mở lại bản vẽ này, bấm Lưu.' : 'Báo chủ xưởng dán quy tắc, rồi bấm Lưu lại.'}` : `${s} Bấm Lưu lại để thử lần nữa.`} Trước lúc đó ảnh chỉ có trong máy này.` };
   }
 }
 export async function ghiNha(b: CoNha & { anh: AnhNen[] }): Promise<void> {
