@@ -7,6 +7,7 @@ import { xoayToi } from './cong-cu/chon';
 import { bv, cungNhom, dangChon, datKhung, gian, hoDangChon, khoi, lam, noiKinHet, sua, suaChon, suaDuoc, tenMoi, xoa } from './ban-ve';
 import { $, bao, docSo, soVn, thoat } from './chung';
 import { capNhatChu, chiChu, ganChu, giaTriChu, htmlChu, khoaChu, suaSoChu, tenHien } from './cong-cu/chu';
+import { coMoi, ganKhoaTiLe, htmlKhoaTiLe, maKhoaTiLe, nhacTiLe } from './khoa-ti-le';
 import { ganLop, ganPhoi, htmlLop, htmlPhoi } from './phoi-hinh';
 import { capNhatDien, ganDien, htmlAnh, htmlDanhDau, htmlDien, khoaDien } from './dien';
 import { tam, veKhung } from './khung-ve';
@@ -120,7 +121,9 @@ function apDung(i: HTMLInputElement) {
   if (!b) return;
   if (o === 'r') return suaChon((h) => (h.dang.loai === 'cn' ? { ...h, dang: { ...h.dang, r: v } } : h));
   if (o === 'x' || o === 'y') return suaChon((h) => ({ ...h, dang: doi(h.dang, o === 'x' ? v - b.x : 0, o === 'y' ? v - b.y : 0) }));
-  datKhung({ ...b, [o]: v });
+  const k = coMoi('hinh', b, o as 'w' | 'h', v);
+  if (!(Math.min(k.w, k.h) >= 0.1 || Math.min(b.w, b.h) < 0.1) || Math.max(k.w, k.h) > 5000) return sai('Cạnh còn lại sẽ quá to hoặc quá nhỏ. Mở ổ khóa để nhập riêng từng cạnh.');
+  datKhung({ ...b, ...k });
 }
 
 const chungGiaTri = (ds: Hinh[], k: 'dia' | 'chi' | 'buoc' | 'cach') => { const s = new Set(ds.map((h) => (h.dang as DangLo)[k])); return s.size === 1 && [...s][0] !== undefined ? soVn([...s][0]!) : ''; };
@@ -139,7 +142,7 @@ export function veCot() {
   if (bang && bang.id !== maChon()) dongBang();
   const mot = ds.length === 1 ? ds[0] : null, lo = ds.length > 0 && ds.every((h) => h.dang.loai === 'lo') && (ds.every(laChi) || !ds.some(laChi)), chi = lo && laChi(ds[0]);
   const nhom = ds.length > 1 && ds[0].nhom && ds.every((h) => h.nhom === ds[0].nhom) && cungNhom(ds[0]).length === ds.length ? ds[0].nhom : null;
-  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, bang?.loai, bang?.chi, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), khoaCotAnh(), mot?.dien, hoDangChon().length, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.anh, h.dang.loai])]);
+  const g = giaTri(ds), khoa = JSON.stringify([bv.mau, maKhoaTiLe(), bang?.loai, bang?.chi, [...bv.chon], [...gapNhom], khoaChu(ds), khoaDien(), khoaCotAnh(), mot?.dien, hoDangChon().length, bv.hinh.map((h) => [h.id, h.ten, h.mau, h.to, h.xem, h.nhom, h.khoa, h.an, h.anh, h.dang.loai])]);
   const veLo = () => { const e = document.querySelector('#kql'); if (e) e.innerHTML = `<p class="dem">${demLo(ds.map((h) => h.dang as DangLo))}</p>${ds.some((h) => vienDaDoi(h, bv.hinh)) ? '<p class="canh">Viền gốc đã đổi sau khi rải lỗ.</p><button class="nut" id="railai">Rải lại theo viền</button>' : ''}`; $('#railai')?.addEventListener('click', raiLai); };
   if (khoa === khoaCot && cot.childElementCount) {
     cot.querySelectorAll<HTMLInputElement>('[data-o]').forEach((i) => { if (i.dataset.o! in g) { i.value = i.dataset.cu = g[i.dataset.o!]; i.removeAttribute('aria-invalid'); } });
@@ -159,7 +162,7 @@ export function veCot() {
   if (mot || nhom) html += `<label class="o">Tên<input type="text" data-o="ten" data-giu="o-ten" autocomplete="off" maxlength="60" value="${thoat(nhom ?? mot!.ten)}"></label>`;
   if (chi) html += '<p class="mo nho">Chỉ có trong ảnh demo và trang khách xem, không có trong file cắt. Muốn xóa vài mũi: bấm Bỏ nhóm để tách ra từng mũi.</p>';
   else if (lo) html += '<p class="mo nho">Muốn xóa vài lỗ: bấm Bỏ nhóm để tách dãy ra từng lỗ.</p>';
-  html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('w', 'Rộng', lo)}${o('h', 'Cao', lo)}</div><div class="o4">${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}${o('xoay', 'Xoay (°)')}</div>${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
+  html += ds.length ? `<div class="o4">${o('x', 'X')}${o('y', 'Y')}${o('xoay', 'Xoay (°)')}${mot?.dang.loai === 'cn' ? o('r', 'Bo góc') : ''}</div><div class="co-tile">${o('w', 'Rộng', lo)}${htmlKhoaTiLe('hinh', lo || bi)}${o('h', 'Cao', lo)}</div>${lo ? '' : nhacTiLe('hinh')}${bi ? '<p class="canh">Đang khóa, bấm Mở khóa để sửa.</p>' : ''}`
     : '<p class="mo">Bấm vào hình để sửa. Kéo trên chỗ trống để quét chọn nhiều hình.</p>';
   if (mot) html += htmlDanhDau(mot, bi);
   html += htmlAnh(ds, bi);
@@ -183,6 +186,7 @@ export function veCot() {
   gan(cot);
   ganDien(cot);
   ganAnhNen(cot);
+  ganKhoaTiLe(cot, lam);
   cot.querySelector('#noikin')?.addEventListener('click', noiKinHet);
   ganPhoi(cot);
   ganLop(cot);

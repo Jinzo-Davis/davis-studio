@@ -4,12 +4,12 @@ import { bv, cungNhom, dan, dangChon, lam, ngatGop, sua, suaDuoc, xoayThem } fro
 import { soVn } from '../chung';
 import { suaChu, truot } from './chu';
 import { dangGo, lopGo, moGo } from './go-chu';
-import { anhBo, anhChon, anhKem, anhKeo, anhTha, anhXuong, chonAnh, chonKem, dichKem, doiKem, keoKem, khungAnh, trungAnh, dangDo, lopChonAnh } from '../anh-nen';
+import { anhBo, anhChon, anhDaKeo, nhanAnhChon, anhKem, anhKeo, anhTha, anhXuong, chonAnh, chonKem, dichKem, doiKem, keoKem, khungAnh, trungAnh, dangDo, lopChonAnh } from '../anh-nen';
 import { batDiem, batKhoi, chonMot, congCu, datTam, goTay, mocKhoi, type Moc, nhanMm, nhin, px, tam, trung, trungDuoi, ve, veKhung } from '../khung-ve';
 
 let p0: Diem = { x: 0, y: 0 }, kieu: '' | 'doi' | 'gian' | 'quet' | 'quay' | 'tam' | 'truot' = '', u = 0, v = 0, cu: Khung, quet: Khung | null = null, qua = false;
 /** Đang kéo bản sao, hình gốc đứng yên. */
-let dKem: Diem | null = null, nhanBan = false, cuoi: [Diem, PointerEvent] | null = null;
+let hinhCho: Hinh | null = null, dKem: Diem | null = null, nhanBan = false, cuoi: [Diem, PointerEvent] | null = null;
 const datNhan = (b: boolean) => { nhanBan = b; cuoi = null; congCu.chon.contro = b ? 'copy' : 'default'; };
 const daChon = (h: Hinh) => bv.chon.has(h.id);
 let moc: Moc, choBam: Hinh | null | undefined, chonTruoc = '';
@@ -63,6 +63,8 @@ congCu.chon = {
     const kem = anhKem();
     if (b && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !(h && daChon(h)) && (trongChon(p) || (kem && !h && trungAnh(p)?.id === kem.id && !dangChon().some((q) => q.khoa)))) { choBam = h ?? null; cu = b; kieu = 'doi'; moc = mocKhoi(dangChon(), b, p); return; }
     if (!h) { if (!ev.shiftKey) { bv.chon.clear(); if (anhXuong(p, bam, true)) return; } kieu = 'quet'; lam(); return; }
+    // Đang chọn ảnh: kéo thì dời ảnh, chỉ bấm thì chọn hình.
+    if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && nhanAnhChon(p)) { hinhCho = h; return; }
     // Shift: giữ ảnh đang chọn để chọn chung với hình.
     const cungAnh = ev.shiftKey ? kem ?? anhChon() : undefined;
     if (!cungAnh && !(kem && daChon(h))) chonAnh('');
@@ -139,6 +141,8 @@ congCu.chon = {
     if (c) this.keo!(...c); else veKhung();
   },
   tha(ev) {
+    const hc = hinhCho; hinhCho = null;
+    if (hc && !anhDaKeo()) { anhBo(); chonAnh(''); bv.chon = new Set(cungNhom(hc).filter((q) => !q.an).map((q) => q.id)); return lam(); }
     if (anhTha()) return;
     const dk = dKem; dKem = null; keoKem(null);
     const t = tam.hinh, q = quet, sao = nhanBan, k0 = kieu;
@@ -170,7 +174,7 @@ congCu.chon = {
     }
     lam();
   },
-  bo() { anhBo(); dKem = null; keoKem(null); datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
+  bo() { anhBo(); hinhCho = null; dKem = null; keoKem(null); datNhan(false); tam.hinh = null; quet = null; kieu = ''; },
   dup(p) { const h = trung(p); if (h?.dang.loai === 'chu') { bv.chon = new Set([h.id]); lam(); void moGo(h.id, p); return; } if (h && h.dang.loai !== 'lo') { bv.chon = new Set([h.id]); ve.congCu = 'nut'; lam(); } },
   lop() {
     if (dangGo()) return lopGo();

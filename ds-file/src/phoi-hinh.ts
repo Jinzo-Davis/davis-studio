@@ -13,7 +13,7 @@ const NUT: [Phoi, string, string, string, string, string][] = [
   ['gop', 'Gộp', 'Combine', 'Gộp thành một hình, chỗ chồng nhau thành rỗng', '', 'M4 4h10v10H4zM10 10h10v10H10z'],
   ['ghep', 'Ghép', 'Weld', 'Hàn các hình thành một', '', 'M4 4h10v6h6v10H10v-6H4z'],
   ['tru', 'Cắt trừ', 'Trim', 'Hình chọn trước cắt vào hình chọn sau cùng, giữ lại hình dùng để cắt', 'M10 10h10v10H10z', 'M4 4h10v6h-4v4H4z'],
-  ['giao', 'Giao nhau', 'Intersect', 'Chỉ giữ phần chồng lên nhau', 'M4 4h10v10H4zM10 10h10v10H10z', 'M10 10h4v4h-4z'],
+  ['giao', 'Giao nhau', 'Intersect', 'Tạo thêm một hình là phần chồng lên nhau, giữ nguyên các hình gốc', 'M4 4h10v10H4zM10 10h10v10H10z', 'M10 10h4v4h-4z'],
   ['giandon', 'Bỏ phần khuất', 'Simplify', 'Hình dưới mất phần bị hình trên che, giữ đủ các hình', '', 'M4 4h10v5H9v5H4zM11 11h9v9h-9z'],
   ['trentru', 'Trên trừ dưới', 'Front minus back', 'Hình trên cùng bị các hình dưới cắt đi', 'M4 4h10v10H4z', 'M14 10h6v10H10v-6h4z'],
   ['duoitru', 'Dưới trừ trên', 'Back minus front', 'Hình dưới cùng bị các hình trên cắt đi', 'M10 10h10v10H10z', 'M4 4h10v6h-4v4H4z'],
@@ -26,7 +26,7 @@ export function phoi(kieu: Phoi) {
   if (anhKem()) return bao('Với ảnh thì dùng Giao nhau để giữ phần nằm trong hình, hoặc Cắt trừ để khoét bỏ phần đó.');
   const ds = dangChon();
   if (ds.length < 2) return bao(kieu === 'tru' ? 'Chọn hình dùng để cắt trước, rồi giữ Shift chọn hình bị cắt sau cùng.' : 'Chọn ít nhất hai hình.');
-  if (!suaDuoc()) return;
+  if (kieu !== 'giao' && !suaDuoc()) return;
   if (ds.some((h) => h.dang.loai === 'lo')) return bao('Dãy lỗ khâu không ghép được. Bỏ chọn dãy lỗ rồi làm lại.');
   const d = (h: Hinh) => thanhDuong(h.dang), tang = bv.hinh.filter((h) => bv.chon.has(h.id)); // từ dưới lên trên
   const thay = (goc: Hinh, duong: ReturnType<typeof d>, ten = goc.ten): Hinh => ({ ...goc, dien: undefined, ten, dang: { loai: 'duong', duong } });
@@ -50,11 +50,19 @@ export function phoi(kieu: Phoi) {
     bv.chon = new Set([h.id]);
     return sua([...bv.hinh, h]);
   }
+  if (kieu === 'giao') {
+    const duong = thu(() => ghepHinh('giao', ds.map(d)));
+    if (!duong) return;
+    const cuoi = ds[ds.length - 1], h: Hinh = { id: crypto.randomUUID(), ten: tenMoi('Phần giao'), mau: cuoi.mau, ...(cuoi.to ? { to: cuoi.to } : {}), dang: { loai: 'duong', duong } };
+    bv.chon = new Set([h.id]);
+    sua([...bv.hinh, h]);
+    return bao(`Đã tạo ${h.ten}, các hình gốc vẫn còn.`);
+  }
   // Hình giữ lại đứng cuối; giữ id của nó để dãy lỗ vẫn biết viền gốc.
   const thu_tu = kieu === 'trentru' ? tang : kieu === 'duoitru' ? [...tang].reverse() : ds, cuoi = thu_tu[thu_tu.length - 1];
-  const duong = thu(() => ghepHinh(kieu === 'ghep' || kieu === 'giao' ? kieu : 'tru', thu_tu.map(d)));
+  const duong = thu(() => ghepHinh(kieu === 'ghep' ? 'ghep' : 'tru', thu_tu.map(d)));
   if (!duong) return;
-  const moi = thay(cuoi, duong, kieu === 'ghep' ? tenMoi('Hình ghép') : kieu === 'giao' ? tenMoi('Phần giao') : cuoi.ten);
+  const moi = thay(cuoi, duong, kieu === 'ghep' ? tenMoi('Hình ghép') : cuoi.ten);
   const bo = new Set(kieu === 'tru' ? [] : ds.map((h) => h.id));
   bv.chon = new Set([cuoi.id]);
   sua(bv.hinh.flatMap((h) => (h.id === cuoi.id ? [moi] : bo.has(h.id) ? [] : [h])));
