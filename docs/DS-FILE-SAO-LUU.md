@@ -44,7 +44,7 @@ Thư mục nằm ở ổ khác thì sửa `volume1`. Xem đúng đường dẫn:
 ## 4. Chạy lần đầu
 
 1. **Task Scheduler** → chọn `Sao luu DS File` → **Run**. Lần đầu phải tải cả kho nên lâu, có thể vài giờ. Cứ để NAS chạy.
-2. Mở file `nhat-ky.txt` trong thư mục. Phải có dòng chữ **XONG**. Dòng **Không báo được lên app** lúc này là bình thường, làm xong mục sau sẽ hết.
+2. Mở file `nhat-ky.txt` trong thư mục. Phải có dòng chữ **XONG**. Dòng **Không báo được về app** lúc này là bình thường, làm xong mục sau sẽ hết.
 
 ## 5. Cho app nhận báo cáo
 
