@@ -187,7 +187,7 @@ function capNhat() {
 /** Dòng dưới hàng nút: cảnh báo đường hở, tuỳ chọn của công cụ đang dùng. */
 let khoaNgu = '';
 function nguCanh() {
-  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangDo() ? nhacDo : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id + h.xem)]);
+  const ho = duongHo(), xem = chuCanXem(), n = ve.congCu === 'nut' ? ttNut() : null, giup = chonMot.f ? chonMot.nhac : dangDo() ? nhacDo() : dangGo() ? 'Gõ thẳng trên bản vẽ. Enter: xuống dòng. Esc hoặc bấm ra ngoài: xong.' : GIUP[ve.congCu], e = $('#ngu'), khoa = JSON.stringify([ve.congCu, n, giup, ho.map((o) => o.h.id + o.h.ten), xem.map((h) => h.id + h.xem)]);
   if (khoa === khoaNgu && e.childElementCount) return;
   khoaNgu = khoa;
   const ten = [...new Set(ho.map((o) => o.h.ten))];

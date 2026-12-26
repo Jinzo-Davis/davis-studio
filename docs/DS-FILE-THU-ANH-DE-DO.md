@@ -3,8 +3,8 @@
 Không cần dán quy tắc Firebase.
 
 1. Chép một ảnh, vào bản vẽ bấm **Ctrl+V** (máy Mac **⌘+V**), hoặc kéo thả file ảnh vào. Ảnh nằm trên bản vẽ, app không tự tách nét.
-2. Bấm **Đặt tỉ lệ**, kéo hết một đoạn đã biết số đo (như chiều cao máy), nhập số mm. Dùng công cụ **Đo** (phím D) kiểm một chỗ khác. Ảnh scan có ghi độ phân giải thì app tự đặt đúng cỡ.
-3. Bấm **Khóa ảnh** rồi vẽ đè lên. Muốn mở khóa, ẩn hoặc xóa: bấm tên ảnh trong danh sách **Đối tượng**.
+2. Bấm **Cắt ảnh**, kéo một khung quanh phần muốn giữ. Cắt nhầm thì bấm **Bỏ cắt, lấy lại cả ảnh**.
+3. Nhập **Rộng** hoặc **Cao** theo mm, bấm Enter, cạnh kia tự theo. Rồi vẽ đè lên như thường. Ảnh scan có ghi độ phân giải thì app tự đặt đúng cỡ. Khóa, làm mờ, đặt cỡ theo một đoạn đã biết nằm trong **Thêm lựa chọn**.
 4. Bấm **Lưu**, **Lưu vào đơn demo**, đóng tab, mở lại đơn: ảnh vẫn còn.
 5. Bấm **Xuất cho RDWorks** và **Ảnh gửi khách**: không được thấy ảnh.
 6. Chọn ảnh, bấm **Chuyển thành nét khắc**, rồi **Đưa vào bản vẽ**: nét nằm đúng chỗ và đúng cỡ của ảnh.
