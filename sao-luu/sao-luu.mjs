@@ -181,7 +181,7 @@ async function chay(ch, kq) {
   for (const p of xoa) co.delete(p);
   await ghi(pSo, JSON.stringify({ ...so, dem: tenDem, ds: Object.fromEntries(co) }));
   await rm(pTien, { force: true });
-  Object.assign(kq, { ok: true, bo, so: cuoi.so, them, xoa: xoa.length });
+  Object.assign(kq, { ok: true, bo, moc: cuoi.moc, so: cuoi.so, them, xoa: xoa.length });
 }
 
 /** Bỏ các bộ quá cũ, chỉ khi ba bộ mới nhất còn nguyên vẹn. Mỗi tuần kiểm lại bộ đang dùng. */
@@ -229,7 +229,7 @@ try {
 const phut = Math.round((Date.now() - tu) / 60_000);
 await noiRa(kq.ok ? `XONG: ${kq.so} mục, thêm hoặc đổi ${kq.them}, đã xóa ${kq.xoa}, ghi ${(kq.co / MB).toFixed(1)} MB, ${phut} phút.${kq.nhac ? ` ${kq.nhac}` : ''}` : `LỖI: ${kq.loi}`);
 if (!trung && ch?.bao && ch.maBao) {
-  const b = JSON.stringify({ ok: kq.ok, so: kq.so ?? 0, them: kq.them ?? 0, xoa: kq.xoa ?? 0, mb: +(kq.co / MB).toFixed(1), phut, bo: kq.bo ?? '', loi: kq.loi ?? '', nhac: kq.nhac ?? '' });
+  const b = JSON.stringify({ ok: kq.ok, moc: kq.moc ?? '', so: kq.so ?? 0, them: kq.them ?? 0, xoa: kq.xoa ?? 0, mb: +(kq.co / MB).toFixed(1), phut, bo: kq.bo ?? '', loi: kq.loi ?? '', nhac: kq.nhac ?? '' });
   for (let i = 0; i < 4; i++) { try { const r = await fetch(ch.bao, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ch.maBao}` }, body: b, signal: AbortSignal.timeout(20_000) }); if (r.ok) break; if (i === 3 || r.status < 500) { await noiRa(`Không báo được về app (${r.status}).`); break; } } catch { if (i === 3) await noiRa('Không báo được về app: mất mạng.'); } await nghi(3000 * (i + 1)); }
 }
 process.exitCode = kq.ok ? 0 : 1;

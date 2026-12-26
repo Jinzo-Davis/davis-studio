@@ -260,7 +260,8 @@ service cloud.firestore {
         return coThietKe() && (coKho(kho) || resource.data.gui == request.auth.uid) && resource.data.tt in ['cho', 'dangcat']
           && doi().hasOnly(['tt', 'thang', 'sua', 'boi']) && request.resource.data.tt == 'thay';
       }
-      allow update: if resource.data.tt != 'thay' && (thoLam() || thayBan())
+      // Có `don` là nội dung đã dọn sau khi sao lưu về NAS (chỉ máy chủ ghi): dòng này chỉ còn để tra lịch sử.
+      allow update: if resource.data.tt != 'thay' && !('don' in resource.data) && (thoLam() || thayBan())
         && request.resource.data.sua == request.time && request.resource.data.boi == request.auth.uid && thangDung(request.resource.data);
       allow delete: if laQuanLy();
       // Nội dung file. Chỉ đọc được sau khi đã ghi tên vào nhật ký lấy file, và khi bản này chưa bị thay.
@@ -276,7 +277,7 @@ service cloud.firestore {
       // Nhật ký: ai đã lấy file, lần gần nhất lúc nào, mấy lần.
       match /lay/{uid} {
         function layOk() {
-          return coKho(kho) && uid == request.auth.uid && tep().tt != 'thay'
+          return coKho(kho) && uid == request.auth.uid && tep().tt != 'thay' && !('don' in tep())
             && request.resource.data.keys().hasOnly(['ten', 'luc', 'so'])
             && request.resource.data.ten is string && request.resource.data.ten.size() <= 200
             && request.resource.data.luc == request.time && request.resource.data.so is int;

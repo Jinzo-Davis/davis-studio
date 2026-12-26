@@ -284,13 +284,15 @@ export type TtCat = 'cho' | 'dangcat' | 'dacat' | 'thay';
 export interface TepCat {
   id: string; kho: Kho; ma: string; ten: string; duoi: 'ai' | 'dxf' | 'cdr'; mauDa: string; soLuong: number; ghiChu: string; anh: Uint8Array<ArrayBuffer>; phan: number; bam: string;
   /** Lời nhắc khi file này thay cho bản thợ đã lấy. */ nhac: string; gui: string; tenGui: string; luc: number; sua: number; tt: TtCat; thang: string; tenLay: string; layLuc: number; tenXong: string; xongLuc: number;
+  /** Lúc nội dung file được dọn khỏi app, chỉ còn trên NAS. 0 là còn đủ. */ don: number;
 }
 const TEP_TOI_DA = 10 * 1024 * 1024;
 const nganCat = (k: Kho) => collection(db, 'dsKhoCat', k, 'tep');
 const thanhTep = (kho: Kho, id: string, d: Record<string, unknown>): TepCat => {
   const s = (k: string) => String(d[k] ?? ''), l = (k: string) => (d[k] as Timestamp | undefined)?.toMillis() ?? 0;
-  return { id, kho, ma: s('ma'), ten: s('ten'), duoi: d.duoi as TepCat['duoi'], mauDa: s('mauDa'), soLuong: Number(d.soLuong), ghiChu: s('ghiChu'), anh: new Uint8Array((d.anh as Bytes).toUint8Array()), phan: Number(d.phan), bam: s('bam'), nhac: s('nhac'), gui: s('gui'), tenGui: s('tenGui'), luc: l('luc'), sua: l('sua'), tt: d.tt as TtCat, thang: s('thang'), tenLay: s('tenLay'), layLuc: l('layLuc'), tenXong: s('tenXong'), xongLuc: l('xongLuc') };
+  return { id, kho, ma: s('ma'), ten: s('ten'), duoi: d.duoi as TepCat['duoi'], mauDa: s('mauDa'), soLuong: Number(d.soLuong), ghiChu: s('ghiChu'), anh: new Uint8Array((d.anh as Bytes).toUint8Array()), phan: Number(d.phan), bam: s('bam'), nhac: s('nhac'), gui: s('gui'), tenGui: s('tenGui'), luc: l('luc'), sua: l('sua'), tt: d.tt as TtCat, thang: s('thang'), tenLay: s('tenLay'), layLuc: l('layLuc'), tenXong: s('tenXong'), xongLuc: l('xongLuc'), don: l('don') };
 };
+const DA_DON = 'File này đã cắt quá 7 ngày nên đã dọn khỏi app. Gửi lại từ bản vẽ, hoặc nhờ chủ xưởng lấy trên NAS.';
 const conCat = (t: { tt: TtCat }) => t.tt === 'cho' || t.tt === 'dangcat';
 const CON: TtCat[] = ['cho', 'dangcat'];
 /** File còn phải cắt. Lần sau chỉ hỏi file mới đổi, rồi đếm lại: lệch thì tải hết. Mỗi phút hỏi một lần vẫn không tốn lượt đọc. */
@@ -335,6 +337,7 @@ export const layTep = (t: TepCat, n: Nguoi) => chay(async () => {
     const r = cuaTep(t), l = doc(r, 'lay', n.uid), [d, cu] = await Promise.all([w.get(r), w.get(l)]);
     if (!d.exists()) throw loiDs('File này đã bị xóa khỏi kho.');
     if (d.get('tt') === 'thay') throw loiDs('File này đã được thay bằng bản mới. Lấy bản mới trong danh sách.');
+    if (d.get('don')) throw loiDs(DA_DON);
     if (cu.exists()) w.update(l, { ten: n.ten, luc: serverTimestamp(), so: increment(1) }); else w.set(l, { ten: n.ten, luc: serverTimestamp(), so: 1 });
     if (d.get('tt') === 'cho') w.update(r, { tt: 'dangcat', lay: n.uid, tenLay: n.ten, layLuc: serverTimestamp(), sua: serverTimestamp(), boi: n.uid });
   });
@@ -346,6 +349,7 @@ export const datTepCat = (t: TepCat, tt: 'cho' | 'dangcat' | 'dacat', n: Nguoi) 
   const r = cuaTep(t), d = await w.get(r);
   if (!d.exists()) throw loiDs('File này đã bị xóa khỏi kho.');
   if (d.get('tt') === 'thay') throw loiDs('File này đã được thay bằng bản mới. Không cắt bản này nữa.');
+  if (d.get('don')) throw loiDs(DA_DON);
   w.update(r, { tt, thang: tt === 'dacat' ? thangNay() : '', ...(tt === 'dacat' ? { tenXong: n.ten, xongLuc: serverTimestamp() } : {}), sua: serverTimestamp(), boi: n.uid });
 }));
 export const nhatKyLay = (t: TepCat) => chay(async () => (await getDocs(collection(cuaTep(t), 'lay'))).docs.map((d) => ({ ten: String(d.get('ten')), luc: (d.get('luc') as Timestamp).toMillis(), so: Number(d.get('so')) })).sort((a, b) => b.luc - a.luc));

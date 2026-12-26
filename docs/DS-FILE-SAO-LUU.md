@@ -44,31 +44,40 @@ Thư mục nằm ở ổ khác thì sửa `volume1`. Xem đúng đường dẫn:
 ## 4. Chạy lần đầu
 
 1. **Task Scheduler** → chọn `Sao luu DS File` → **Run**. Lần đầu phải tải cả kho nên lâu, có thể vài giờ. Cứ để NAS chạy.
-2. Mở file `nhat-ky.txt` trong thư mục. Phải có dòng chữ **XONG**. Dòng **Không báo được về app** lúc này là bình thường, làm xong mục sau sẽ hết.
+2. Mở file `nhat-ky.txt` trong thư mục. Phải có dòng chữ **XONG**. Dòng **Không báo được về app** lúc này là bình thường, làm xong mục 6 sẽ hết.
 
-## 5. Cho app nhận báo cáo
+## 5. Diễn tập, bắt buộc
+
+1. Trên máy tính, mở thư mục DS-File-sao-luu, bấm đúp **mo-ban-sao.html**, mở bằng Chrome.
+2. Chọn thư mục **DS-File-sao-luu**. Trình duyệt hỏi tải lên thì đồng ý, file không đi đâu cả.
+3. Chọn đêm gần nhất, bấm **Mở bản sao**.
+4. Tìm 5 file, tải về, mở so với app. Nên có một file nhiều nét, một file có chữ, một file có ảnh, một đơn khách, một file cắt.
+
+Đạt cả 5 thì bản sao mới tính là dùng được, rồi mới làm mục 6. Ba tháng làm lại một lần.
+
+- **Tải về**: đúng file gốc, đưa lại vào app bằng **Đưa file vào kho**.
+- **Kèm ảnh**: để xem, có cả ảnh trên bản vẽ.
+- **Tải cả danh sách này**: tải hết vào một thư mục anh chọn.
+
+## 6. Cho app nhận báo cáo và tự dọn kho cắt
+
+Từ lúc làm xong mục này, mỗi đêm sao lưu xong app sẽ dọn file cắt cũ. Vì vậy **chỉ làm khi diễn tập đã đạt**.
 
 1. https://vercel.com → dự án **davis-studio** → **Settings → Environment Variables**. Key `SAO_LUU_MA`, Value dán dãy chữ số trong file `ma-bao.txt` ở thư mục DS-File-sao-luu (tự có sau lần chạy đầu). Bật **Sensitive**, chỉ chọn **Production**. Bấm **Save**.
 2. **Deployments** → ba chấm ở bản mới nhất → **Redeploy**.
 3. Dán lại toàn bộ `firebase/firestore.rules` vào Firebase → **Rules** → **Publish**.
 4. Vào Task Scheduler bấm **Run** lần nữa. Trong app, **Kho thiết kế** phải có dòng **Đã sao lưu về NAS lúc…**.
 
-## 6. Diễn tập, bắt buộc
-
-1. Trên máy tính, mở thư mục DS-File-sao-luu, bấm đúp **mo-ban-sao.html**, mở bằng Chrome.
-2. Chọn thư mục **DS-File-sao-luu**. Trình duyệt hỏi tải lên thì đồng ý, file không đi đâu cả.
-3. Chọn đêm gần nhất, bấm **Mở bản sao**.
-4. Tìm 5 file, tải về, mở so với app. Nên có một file nhiều nét, một file có chữ, một file có ảnh, một đơn khách.
-
-Đạt cả 5 thì bản sao mới tính là dùng được. Ba tháng làm lại một lần.
-
-- **Tải về**: đúng file gốc, đưa lại vào app bằng **Đưa file vào kho**.
-- **Kèm ảnh**: để xem, có cả ảnh trên bản vẽ.
-- **Tải cả danh sách này**: tải hết vào một thư mục anh chọn.
-
 ## 7. Lớp thứ hai trên Google
 
 Google Cloud → **Firestore → Databases** → cột **Scheduled backups** → **Edit settings**: hằng ngày, giữ 7 ngày. Báo em trước khi bật để xem lại giá.
+
+## Tự dọn kho cắt
+
+- Chỉ dọn file **đã cắt xong** hoặc **đã bị bản mới thay** quá 7 ngày. File chờ cắt, đang cắt thì không đụng tới.
+- Chỉ dọn sau khi NAS báo sao lưu xong. NAS tắt hay lỗi thì không dọn gì.
+- Dòng lịch sử và ảnh nhỏ vẫn còn trong mục **Đã cắt**.
+- Cần lại file: gửi lại từ bản vẽ, hoặc mở `mo-ban-sao.html`, chọn đêm **trước ngày dọn**, chọn loại file cắt. NAS giữ 12 tháng.
 
 ## Hằng ngày
 

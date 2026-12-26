@@ -7,7 +7,7 @@ const khongDau = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const LOAI = { kho: 'Kho thiết kế', don: 'Đơn khách', demo: 'Thư viện demo', cat: 'File cắt', font: 'Font', studio: 'Davis Studio' };
 type Loai = keyof typeof LOAI;
 type Ra = { ten: string; b: BlobPart; nhac?: string };
-interface Dong { loai: Loai; ten: string; phu: string; luc: number; tim: string; lay: () => Promise<Ra>; /** Bản có cả ảnh trên bản vẽ, để xem. */ anh?: () => Promise<Ra> }
+interface Dong { loai: Loai; ten: string; phu: string; luc: number; tim: string; lay: () => Promise<Ra>; /** Nội dung đã dọn khỏi app trước đêm này. */ don?: boolean; /** Bản có cả ảnh trên bản vẽ, để xem. */ anh?: () => Promise<Ra> }
 let tep = new Map<string, File>(), ds = new Map<string, Muc>(), dong: Dong[] = [], loc: Dong[] = [], hien = 0;
 const baoLoi = (e: unknown) => { $('loi').textContent = e ? (e as Error).message : ''; };
 const tenTep = (x: string) => x.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').trim().replace(/^\.+|\.+$/g, '') || 'khong-ten';
@@ -54,6 +54,7 @@ function dung(doc: (d: string) => Promise<TaiLieu | null>) {
       const phu = [s(d, 'khach'), s(d, 'tenGiao'), s(d, 'mauDa')].filter(Boolean).join(' · ');
       for (const [phan, chu] of [['demo', 'demo'], ['cat', 'file cắt']]) if (ds.has(`${m.duong}/noiDung/${phan}`)) themVe('don', `${p[1]} ${chu}`, phu, gio(f(`${m.duong}/noiDung/${phan}`), 'luc') || gio(d, 'luc'), m.duong, () => banVeNen(doc, `${m.duong}/noiDung/${phan}`));
     } else if (p[0] === 'dsDemo' && p.length === 2) themVe('demo', [s(d, 'ma'), s(d, 'ten')].filter(Boolean).join(' '), s(d, 'tenSua'), gio(d, 'luc'), m.duong, () => banVeNen(doc, `${m.duong}/noiDung/svg`));
+    else if (p[0] === 'dsKhoCat' && p.length === 4 && gio(d, 'don')) { them('cat', `${s(d, 'ma')} ${s(d, 'ten')}`.trim(), `Kho ${p[1]} · đã dọn khỏi app`, gio(d, 'luc'), async () => { throw new Error(`File cắt này đã dọn khỏi app ngày ${new Date(gio(d, 'don')).toLocaleDateString('vi-VN')}. Chọn bản sao của đêm trước ngày đó để lấy.`); }); dong[dong.length - 1].don = true; }
     else if (p[0] === 'dsKhoCat' && p.length === 4) them('cat', `${s(d, 'ma')} ${s(d, 'ten')}`.trim(), `Kho ${p[1]} · ${s(d, 'tenGui')}`, gio(d, 'luc'), async () => ({ ten: `${tenTep(`${s(d, 'ma')} ${s(d, 'ten')}`)}.${tenTep(s(d, 'duoi'))}`, b: (await ghepPhan(doc, m.duong, n(d, 'phan'), true)) as Uint8Array<ArrayBuffer> }));
     else if (p[0] === 'dsFont' && p.length === 2) them('font', [s(d, 'ho'), d.dam?.booleanValue && 'đậm', d.nghieng?.booleanValue && 'nghiêng'].filter(Boolean).join(' '), s(d, 'tenCua'), gio(d, 'luc'), async () => { const b = (await ghepPhan(doc, m.duong, n(d, 'phan'), false)) as Uint8Array<ArrayBuffer>; return { ten: `${tenTep(s(d, 'ho'))}.${b[0] === 0x4f ? 'otf' : 'ttf'}`, b }; });
   }
@@ -88,7 +89,7 @@ $('het').onclick = async () => {
   if (!chon) { baoLoi(new Error('Mở trang này bằng Chrome hoặc Edge trên máy tính để tải cả danh sách.')); return; }
   let tm: FileSystemDirectoryHandle;
   try { tm = await chon({ mode: 'readwrite' }); } catch { return; }
-  const lay = [...loc], co = new Set<string>(), hong: string[] = []; let xong = 0; nut.disabled = true;
+  const lay = loc.filter((d) => !d.don), co = new Set<string>(), hong: string[] = []; let xong = 0; nut.disabled = true;
   for (const d of lay) for (const f of [d.lay, d.anh]) if (f) {
     try {
       const r = await f(); if (r.nhac) hong.push(r.nhac);

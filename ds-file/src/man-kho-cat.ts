@@ -164,7 +164,7 @@ ${kho.length > 1 ? `<div class="loc-tt" id="kkho" role="group" aria-label="Chọ
 <td><b class="ma">${thoat(t.ma)}</b><br><span class="mo nho">${thoat(t.ten)}</span></td>
 <td>${t.nhac && loc !== 'dacat' ? `<p class="canh">${thoat(t.nhac)}</p>` : ''}<b>${t.soLuong} bộ</b>${t.mauDa ? `, ${thoat(t.mauDa)}` : ''}${t.ghiChu ? `<br>${thoat(t.ghiChu)}` : ''}</td>
 <td>${thoat(t.tenGui)} gửi ${gioNgay(t.luc)}${t.tenLay ? `<br>${thoat(t.tenLay)} lấy ${gioNgay(t.layLuc)}` : ''}${t.tt === 'dacat' ? `<br>${thoat(t.tenXong)} cắt xong ${gioNgay(t.xongLuc)}` : ''}</td>
-<td>${t.tt === 'thay' ? '<b class="ho">Đã thay bằng bản mới</b>' : `<button class="nut${t.tt === 'cho' ? ' chinh' : ''}" data-lay>${t.tt === 'cho' ? 'Lấy file' : 'Lấy lại file'}</button>${t.tt === 'dangcat' ? ' <button class="nut chinh" data-xong>Đã cắt xong</button> <button class="nut" data-tra>Trả về chờ cắt</button>' : ''}${t.tt === 'dacat' ? ' <button class="nut" data-lai>Chưa xong, cắt tiếp</button>' : ''}`}${toi!.thietKe ? ' <button class="nut" data-ky>Ai đã lấy</button>' : ''}${toi!.quanLy ? ' <button class="nut" data-xoa>Xóa</button>' : ''}</td></tr>`).join('')}</tbody></table>`
+<td>${t.tt === 'thay' ? '<b class="ho">Đã thay bằng bản mới</b>' : t.don ? '<span class="mo">Đã dọn khỏi app, còn trên NAS</span>' : `<button class="nut${t.tt === 'cho' ? ' chinh' : ''}" data-lay>${t.tt === 'cho' ? 'Lấy file' : 'Lấy lại file'}</button>${t.tt === 'dangcat' ? ' <button class="nut chinh" data-xong>Đã cắt xong</button> <button class="nut" data-tra>Trả về chờ cắt</button>' : ''}${t.tt === 'dacat' ? ' <button class="nut" data-lai>Chưa xong, cắt tiếp</button>' : ''}`}${toi!.thietKe ? ' <button class="nut" data-ky>Ai đã lấy</button>' : ''}${toi!.quanLy ? ' <button class="nut" data-xoa>Xóa</button>' : ''}</td></tr>`).join('')}</tbody></table>`
       : `<div class="trong"><p>${q.length ? 'Không có file nào khớp.' : loc === 'cho' ? 'Không còn file nào chờ cắt. File mới sẽ tự hiện ở đây.' : loc === 'dangcat' ? 'Chưa lấy file nào.' : 'Tháng này chưa cắt file nào.'}</p></div>`;
     nd.querySelectorAll<HTMLElement>('tr[data-tep]').forEach((r, i) => {
       const t = hien[i], bam = (s: string, f: () => Promise<unknown>) => r.querySelector<HTMLElement>(s)?.addEventListener('click', () => void lam(f));
@@ -176,7 +176,7 @@ ${kho.length > 1 ? `<div class="loc-tt" id="kkho" role="group" aria-label="Chọ
         a.download = t.ten;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-        bao(`Đã tải ${t.ten} vào thư mục Tải về.`);
+        bao(`Đã tải ${t.ten} vào thư mục Tải về.${t.tt === 'cho' ? ' File chuyển sang mục Đang cắt.' : ''}`);
         await tai();
       });
       bam('[data-xong]', async () => { await mc.datTepCat(t, 'dacat', toi!); bao(`${t.ma}: đã cắt xong.`); await tai(); });

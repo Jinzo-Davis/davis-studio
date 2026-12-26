@@ -309,6 +309,14 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   await duoc('thợ Hà Nội cắt xong', doiT(N.c2, 'kc2', 'hanoi', 't1', { tt: 'dacat', thang: '2026-12', tenXong: 'C2', xongLuc: serverTimestamp() }));
   await chan('thay bản đã cắt xong', doiT(N.a, 'ka', 'hanoi', 't1', { tt: 'thay' }));
   await duoc('thợ đổi lại chưa xong', doiT(N.c2, 'kc2', 'hanoi', 't1', { tt: 'dangcat', thang: '' }));
+  // Máy chủ đã dọn nội dung sau khi sao lưu: chỉ còn dòng lịch sử
+  await duoc('thợ Hà Nội cắt xong lần nữa', doiT(N.c2, 'kc2', 'hanoi', 't1', { tt: 'dacat', thang: '2026-12', tenXong: 'C2', xongLuc: serverTimestamp() }));
+  await chan('thợ tự ghi dấu đã dọn', doiT(N.c2, 'kc2', 'hanoi', 't1', { don: serverTimestamp() }));
+  await chan('admin tự ghi dấu đã dọn', doiT(ql, 'ql', 'hanoi', 't1', { don: serverTimestamp() }));
+  await env.withSecurityRulesDisabled((x) => updateDoc(doc(x.firestore(), T('hanoi', 't1')), { don: new Date() }));
+  await chan('mở lại file đã dọn', doiT(N.c2, 'kc2', 'hanoi', 't1', { tt: 'dangcat', thang: '' }));
+  await chan('ghi nhật ký lấy file đã dọn', setDoc(doc(N.c2, `${T('hanoi', 't1')}/lay/kc2`), lay('C2')));
+  await duoc('thợ vẫn xem được lịch sử', getDoc(doc(N.c2, T('hanoi', 't1'))));
   const w = writeBatch(ql);
   for (const p of ['lay/kc', 'phan/00']) w.delete(doc(ql, `${E1}/${p}`));
   w.delete(doc(ql, E1));
