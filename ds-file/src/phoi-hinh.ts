@@ -1,10 +1,10 @@
 // Cắt, phối các hình đang chọn với nhau: cùng bộ nút và thứ tự như thanh Shaping của Corel.
 import { ghepHinh, vienNgoai } from '../../loi/ghep';
 import { khungDang, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
-import { bv, dangChon, gopLai, sua, suaDuoc, tenMoi, thu } from './ban-ve';
+import { bv, dangChon, gopLai, sua, suaDuoc, suaTat, tatCa, tenMoi, thu, vatChon } from './ban-ve';
 import { xepLop, type XepLop } from '../../loi/xep-lop';
 import { bao } from './chung';
-import { anhBiCat, anhKem, catAnhTheoHinh } from './anh-nen';
+import { anhBiCat, catAnhTheoHinh, coAnhLanHinh } from './anh-nen';
 import { ALT, CTRL } from './phim';
 
 export type Phoi = 'gop' | 'ghep' | 'tru' | 'giao' | 'giandon' | 'trentru' | 'duoitru' | 'vien';
@@ -22,8 +22,8 @@ const NUT: [Phoi, string, string, string, string, string][] = [
 
 export function phoi(kieu: Phoi) {
   if (kieu === 'gop') return gopLai();
-  if ((kieu === 'giao' && anhBiCat()) || (kieu === 'tru' && anhKem())) return catAnhTheoHinh(kieu);
-  if (anhKem()) return bao('Với ảnh thì dùng Giao nhau để giữ phần nằm trong hình, hoặc Cắt trừ để khoét bỏ phần đó.');
+  if ((kieu === 'giao' && anhBiCat()) || (kieu === 'tru' && coAnhLanHinh())) return catAnhTheoHinh(kieu);
+  if (coAnhLanHinh()) return bao('Với ảnh thì dùng Giao nhau để giữ phần nằm trong hình, hoặc Cắt trừ để khoét bỏ phần đó.');
   const ds = dangChon();
   if (ds.length < 2) return bao(kieu === 'tru' ? 'Chọn hình dùng để cắt trước, rồi giữ Shift chọn hình bị cắt sau cùng.' : 'Chọn ít nhất hai hình.');
   if (kieu !== 'giao' && !suaDuoc()) return;
@@ -70,9 +70,10 @@ export function phoi(kieu: Phoi) {
 /** Đổi lớp của hình đang chọn. */
 export function doiTang(kieu: XepLop) {
   if (!suaDuoc()) return;
-  const moi = xepLop(bv.hinh, (h) => bv.chon.has(h.id), kieu);
-  if (moi.every((h, i) => h === bv.hinh[i])) return bao(kieu === 'dau' || kieu === 'len' ? 'Hình này đã ở trên cùng.' : 'Hình này đã ở dưới cùng.');
-  sua(moi);
+  // Ảnh luôn nằm dưới các hình, nên ảnh xếp lớp với ảnh, hình xếp lớp với hình.
+  const tat = tatCa(), xep = (co: boolean) => xepLop(tat.filter((v) => !!v.cuaAnh === co), (h) => bv.chon.has(h.id), kieu), moi = [...xep(true), ...xep(false)];
+  if (moi.every((h, i) => h === tat[i])) return bao(vatChon().every((v) => v.cuaAnh) && bv.hinh.length ? 'Ảnh luôn nằm dưới các hình vẽ.' : kieu === 'dau' || kieu === 'len' ? 'Đối tượng này đã ở trên cùng.' : 'Đối tượng này đã ở dưới cùng.');
+  suaTat(moi);
 }
 const LOP: [XepLop, string, string, string, string][] = [
   ['dau', 'Trên cùng', 'Đưa lên trên cùng (Shift+PgUp)', 'M10 10h10v10H10z', 'M4 4h10v10H4z'],
@@ -80,8 +81,8 @@ const LOP: [XepLop, string, string, string, string][] = [
   ['xuong', 'Xuống 1', `Xuống một lớp (${CTRL}+[)`, 'M9 9h11v11H9z', 'M9 14H4V4h10v5H9z'],
   ['cuoi', 'Dưới cùng', 'Đưa xuống dưới cùng (Shift+PgDn)', 'M4 4h8v8H4zM12 12h8v8h-8z', 'M12 8h4v4h-4zM8 12h4v4H8z'],
 ];
-export const htmlLop = (ds: Hinh[], bi: boolean) => (!ds.length || bv.hinh.length < 2 ? '' : `<section><h2>Xếp lớp</h2><div class="lop">${LOP.map(([id, ten, giai, net, dac]) =>
-  `<button class="nut" data-lop="${id}" data-giu="lop-${id}" title="${giai}"${bi ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${net}"/><path d="${dac}" fill="currentColor"/></svg><span>${ten}</span></button>`).join('')}</div><p class="mo nho">Giữ ${ALT} rồi bấm: chọn hình nằm khuất bên dưới.</p></section>`);
+export const htmlLop = (ds: Hinh[], bi: boolean) => (!ds.length || tatCa().length < 2 ? '' : `<section><h2>Xếp lớp</h2><div class="lop">${LOP.map(([id, ten, giai, net, dac]) =>
+  `<button class="nut" data-lop="${id}" data-giu="lop-${id}" title="${giai}"${bi ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${net}"/><path d="${dac}" fill="currentColor"/></svg><span>${ten}</span></button>`).join('')}</div><p class="mo nho">Giữ ${ALT} rồi bấm: chọn đối tượng nằm khuất bên dưới.</p></section>`);
 
 /** Bảng nút ở cột phải, hiện khi chọn từ hai hình. */
 export const htmlPhoi = (ds: Hinh[], bi: boolean) => (ds.length < 2 || ds.every((h) => h.dang.loai === 'lo') ? '' : `<section><h2>Cắt, phối hình</h2><div class="o2 phoi">${NUT.map(([id, ten, corel, giai, net, dac]) =>

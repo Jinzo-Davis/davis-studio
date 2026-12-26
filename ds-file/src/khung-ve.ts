@@ -2,9 +2,11 @@
 import { muiChi, cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
 import { batNet } from '../../loi/bat-net';
 import { khongCat } from '../../loi/anh-demo';
-import { bv, cungNhom, duongHo, hinhDemo, lam, sua } from './ban-ve';
+import { tuVat, vatAnh, type Vat } from './anh-vat';
+import { bv, cungNhom, duongHo, hinhDemo, lam, sua, tatCa } from './ban-ve';
+import type { AnhNen } from './kho-anh';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
-import { khungAnh, lopAnh } from './anh-nen';
+import { khungAnh, lopAnh, trungAnhs } from './anh-nen';
 
 export interface CongCu {
   /** Nhấn chuột. Trả false nếu không bắt đầu kéo. */
@@ -31,8 +33,9 @@ export const ve = { congCu: 'chon' as TenCongCu, luoi: true, bat: true, canh: 6 
 export const THUOC = 28;
 export const nhin = { k: 4, gx: 60, gy: 60 };
 /** Hình đang kéo dở và phần xem trước, chưa ghi vào lịch sử. */
-export const tam = { hinh: null as Hinh[] | null, xem: null as DuongCon[] | null };
-export const datTam = (h: Hinh[] | null) => { tam.hinh = h; veKhung(); };
+export const tam = { hinh: null as Hinh[] | null, /** Khi kéo bằng công cụ Chọn: mọi đối tượng gồm cả ảnh. */ vat: null as Vat[] | null, anh: null as AnhNen[] | null, xem: null as DuongCon[] | null };
+export const boTam = () => { tam.hinh = tam.vat = tam.anh = null; };
+export const datTam = (ds: Vat[]) => { tam.vat = ds; tam.hinh = ds.filter((v) => !v.cuaAnh); tam.anh = ds.filter((v) => v.cuaAnh).map(tuVat); veKhung(); };
 /** Đang gõ chữ trên bản vẽ: trả về phần xử lý chuột nếu bấm vào chữ đang gõ. */
 /** Đang chờ bấm vào một hình để làm tiếp một việc, như chọn đường cho chữ chạy theo. */
 export const chonMot = { f: null as ((h: Hinh | undefined) => void) | null, nhac: '' };
@@ -47,6 +50,8 @@ interface KeoGiong { truc: 'd' | 'n'; i: number; v: number | null }
 let keoGiong: KeoGiong | null = null, giongChon: { truc: 'd' | 'n'; i: number } | null = null;
 export const tron1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Hình ở chỗ bấm, không có thì ảnh nằm dưới. */
+export const trungVat = (p: Diem): Vat | undefined => { const h = trung(p); if (h) return h; const a = trungAnhs(p)[0]; return a && vatAnh(a); };
 const khungHet = (): Khung | null => { const a = khungCua(bv.hinh.filter((h) => !h.an)), b = khungAnh(); if (!a || !b) return a ?? b; const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
 export function vuaKhung(khung: Khung | null = khungHet()) {
   const b = khung ?? { x: 0, y: 0, w: 200, h: 150 }, W = el().clientWidth - THUOC, H = el().clientHeight - THUOC;
@@ -90,7 +95,7 @@ export function batDiem(p: Diem, bo: (h: Hinh) => boolean = () => false, them: D
   let gan = 9 / nhin.k;
   const thu = (q: Diem, ten: string) => { const d = cach2(p, q); if (d < gan) { gan = d; dau = { p: q, ten }; } };
   them.forEach((q) => thu(q, 'Điểm nút'));
-  const ds = bv.hinh.filter((h) => hien(h) && !bo(h));
+  const ds = tatCa().filter((h) => hien(h) && !bo(h));
   for (const h of ds) for (const q of diemBat(h.dang)) thu(q.p, q.ten);
   if (dau) return (dau as { p: Diem }).p;
   gan = 6 / nhin.k;
@@ -123,7 +128,7 @@ export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boole
   const tuDo = { x: tron1(b.x + dx) - b.x, y: tron1(b.y + dy) - b.y };
   if (!ve.bat) return tuDo;
   const xa = 8 / nhin.k, trongTam = (h: Hinh) => { const k = khungDang(h.dang); return k.x < b.x + b.w + dx + xa && k.x + k.w > b.x + dx - xa && k.y < b.y + b.h + dy + xa && k.y + k.h > b.y + dy - xa; };
-  const dich = bv.hinh.filter((h) => hien(h) && !bo(h) && h.dang.loai !== 'lo' && h.dang.loai !== 'chu' && !(h.dang.loai === 'tron' && Math.max(h.dang.w, h.dang.h) <= LO_TO) && trongTam(h)).flatMap((h) => netGay(h.dang));
+  const dich = tatCa().filter((h) => hien(h) && !bo(h) && h.dang.loai !== 'lo' && h.dang.loai !== 'chu' && !(h.dang.loai === 'tron' && Math.max(h.dang.w, h.dang.h) <= LO_TO) && trongTam(h)).flatMap((h) => netGay(h.dang));
   const n = batNet(net.map((m) => ({ x: m.x + dx, y: m.y + dy })), dich, xa);
   const theoNet = () => {
     dau = { p: n!.cho[0], ten: toanLo ? 'Tâm lỗ trên nét' : 'Trên nét', them: n!.cho[1] };
@@ -134,7 +139,7 @@ export function batKhoi(b: Khung, dx: number, dy: number, bo: (h: Hinh) => boole
   if (toanLo && n && n.cho.length > 1) return theoNet();
   let gan = 8 / nhin.k, ra = tuDo;
   const thu = (q: Diem, ten: string) => { for (const m of moc) { const d = Math.max(Math.abs(m.x + dx - q.x), Math.abs(m.y + dy - q.y)); if (d < gan) { gan = d; dau = { p: q, ten }; ra = { x: q.x - m.x, y: q.y - m.y }; } } };
-  for (const h of bv.hinh) if (hien(h) && !bo(h)) for (const q of diemBat(h.dang)) thu(q.p, q.ten);
+  for (const h of tatCa()) if (hien(h) && !bo(h)) for (const q of diemBat(h.dang)) thu(q.p, q.ten);
   if (dau) return ra;
   if (n) return theoNet();
   // Đường gióng: mép hoặc giữa khung, ngang và dọc tính riêng.
@@ -171,6 +176,7 @@ export function trung(p: Diem, bo?: Set<string>): Hinh | undefined {
 export function trungDuoi(p: Diem): Hinh | undefined {
   const ds: Hinh[] = [], bo = new Set<string>();
   for (let h = trung(p, bo); h && ds.length < 60; h = trung(p, bo)) { ds.push(h); for (const q of cungNhom(h)) bo.add(q.id); }
+  ds.push(...trungAnhs(p).map(vatAnh));
   const i = ds.reduce((a, h, j) => (bv.chon.has(h.id) ? j : a), -1);
   return ds[(i < 0 ? 1 : i + 1) % (ds.length || 1)] ?? ds[0];
 }
@@ -307,7 +313,7 @@ export function ganKhung() {
     });
   };
   e.onpointerup = (ev) => { xa(); const t = keo; keo = null; dau = null; if (t === 'giong') { const g = keoGiong!; keoGiong = null; if (g.i < 0 ? g.v !== null : g.v !== bv.giong[g.truc][g.i]) datGiong(g.truc, g.i, g.v); else lam(); return; } if (!t || t === 'trang') return; t.tha?.(ev); const q = cho(ev); if (dup && gan(q)) t.dup?.(mm(q)); };
-  e.onpointercancel = () => { cho1 = null; const t = keo; keo = null; dau = null; keoGiong = null; tam.hinh = null; if (t && t !== 'trang' && t !== 'giong') t.bo?.(); veKhung(); };
+  e.onpointercancel = () => { cho1 = null; const t = keo; keo = null; dau = null; keoGiong = null; boTam(); if (t && t !== 'trang' && t !== 'giong') t.bo?.(); veKhung(); };
   e.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const q = cho(ev), dv = ev.deltaMode ? 33 : 1;

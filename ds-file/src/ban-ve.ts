@@ -7,6 +7,7 @@ import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bao, hoi, soVn } from './chung';
+import { biMeo, tuVat, vatAnh, type Vat } from './anh-vat';
 import { docNha, donAnh, ghiNha, type AnhNen } from './kho-anh';
 import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoGhiChac, khoKhoa, khoXoa, taiXuong, xinQuyen } from './tep';
 
@@ -72,6 +73,10 @@ const khacMoc = (b: { hinh: Hinh[]; giong: Giong }, m: typeof moc) => m === null
 export const daSua = () => khacMoc(bv, moc);
 /** Hình đang chọn, theo đúng thứ tự chọn. */
 export const dangChon = () => [...bv.chon].map((id) => bv.hinh.find((h) => h.id === id)).filter((h) => h !== undefined);
+/** Mọi đối tượng trên bản vẽ từ dưới lên: ảnh rồi tới hình. Chỉ hình mới có trong file. */
+export const tatCa = (): Vat[] => [...bv.anh.map(vatAnh), ...bv.hinh];
+/** Đối tượng đang chọn, gồm cả ảnh, theo thứ tự chọn. */
+export const vatChon = (): Vat[] => (bv.anh.length ? [...bv.chon].map((id) => { const a = bv.anh.find((q) => q.id === id); return a ? vatAnh(a) : bv.hinh.find((h) => h.id === id); }).filter((h) => h !== undefined) : dangChon());
 export const coTruoc = () => truoc.length > 0;
 export const coSau = () => sau.length > 0;
 
@@ -246,7 +251,7 @@ export async function moCu(k: string): Promise<boolean> {
 
 function dat(ds: Hinh[]) {
   bv.hinh = ds;
-  const co = new Set(ds.map((h) => h.id));
+  const co = new Set([...ds, ...bv.anh].map((h) => h.id));
   bv.chon = new Set([...bv.chon].filter((id) => co.has(id)));
   luuNhap();
   lam();
@@ -261,6 +266,12 @@ export function sua(ds: Hinh[], giong = bv.giong, gop = '', anh = bv.anh) {
   bv.anh = anh;
   bv.giong = giong;
   dat(ds);
+}
+/** Ghi lại mọi đối tượng, `ds` lấy từ tatCa(). Chỉ đổi ảnh thì hình giữ nguyên, không tính là bản vẽ chưa lưu. */
+export function suaTat(ds: Vat[], gop = '') {
+  const hinh = ds.filter((v) => !v.cuaAnh), anh = ds.filter((v) => v.cuaAnh), moi = anh.map(tuVat), nhu = <T>(a: T[], b: T[]) => (a.length === b.length && a.every((x, i) => x === b[i]) ? b : a);
+  sua(nhu(hinh, bv.hinh), bv.giong, gop, nhu(moi, bv.anh));
+  if (anh.some(biMeo)) bao('Ảnh đang nghiêng nên không kéo riêng một cạnh được chính xác. Muốn đúng thì đóng ổ khóa, hoặc xoay thẳng ảnh trước.');
 }
 function lui(tu: Moc[], sang: Moc[]) {
   const t = tu.pop();
@@ -277,29 +288,29 @@ export const lamLai = () => lui(sau, truoc);
 
 // ---- Sửa hình đang chọn
 /** Có hình bị khóa thì báo và dừng. */
-export function suaDuoc(ds = dangChon()): boolean {
+export function suaDuoc(ds: Hinh[] = vatChon()): boolean {
   if (!ds.length) return false;
   if (!ds.some((h) => h.khoa)) return true;
-  bao('Có hình đang khóa. Bấm Mở khóa rồi làm lại.');
+  bao('Có đối tượng đang khóa. Bấm Mở khóa rồi làm lại.');
   return false;
 }
-export const suaChon = (f: (h: Hinh) => Hinh) => { if (suaDuoc()) sua(bv.hinh.map((h) => (bv.chon.has(h.id) ? f(h) : h))); };
+export const suaChon = (f: (h: Hinh) => Hinh) => { if (suaDuoc()) suaTat(tatCa().map((h) => (bv.chon.has(h.id) ? f(h) : h))); };
 /** Chạy một phép tính hình; lỗi thì báo bằng lời, bản vẽ giữ nguyên. */
 export function thu<T>(f: () => T): T | undefined { try { return f(); } catch (e) { bao((e as Error).message); return undefined; } }
 export const datKhung = (moi: Khung) => {
-  const cu = khungCua(dangChon());
-  if (cu && suaDuoc()) { const kq = thu(() => coGian(bv.hinh, (h) => bv.chon.has(h.id), cu, moi)); if (kq) sua(kq); }
+  const cu = khungCua(vatChon());
+  if (cu && suaDuoc()) { const kq = thu(() => coGian(tatCa(), (h) => bv.chon.has(h.id), cu, moi)); if (kq) suaTat(kq); }
 };
 /** Lật quanh tâm vùng chọn. */
 export function quayQuanhTam(a: number, b: number, c: number, d: number) {
-  const k = khungCua(dangChon());
+  const k = khungCua(vatChon());
   if (!k) return;
   const x = k.x + k.w / 2, y = k.y + k.h / 2, m: MaTran = [a, b, c, d, x - a * x - c * y, y - b * x - d * y];
   suaChon((h) => ({ ...h, dang: doiCho(h.dang, m), quay: h.quay ? 360 - h.quay : undefined }));
 }
 /** Xoay các hình đang chọn thêm `do_` độ quanh `t`. */
 export function xoayThem(do_: number, t: Diem) { const m = mtXoay(do_, t); suaChon((h) => xoayHinh(h, do_, m)); }
-export const xoa = () => { if (suaDuoc()) sua(bv.hinh.filter((h) => !bv.chon.has(h.id))); };
+export const xoa = () => { if (suaDuoc()) suaTat(tatCa().filter((h) => !bv.chon.has(h.id))); };
 
 export function tenMoi(loai: string): string {
   const n = bv.hinh.map((h) => (h.ten.startsWith(loai + ' ') ? parseInt(h.ten.slice(loai.length + 1)) || 0 : 0));
@@ -315,18 +326,18 @@ export function doiSangDuong(h: Hinh): Hinh {
 }
 
 // ---- Nhóm
-export const cungNhom = (h: Hinh) => (h.nhom ? bv.hinh.filter((q) => q.nhom === h.nhom) : [h]);
+export const cungNhom = (h: Hinh): Vat[] => (h.nhom ? tatCa().filter((q) => q.nhom === h.nhom) : [h]);
 const tenNhomMoi = (goc: string, co: Set<string | undefined>) => { let i = 1; while (co.has(`${goc} ${i}`)) i++; return `${goc} ${i}`; };
-const cacNhom = () => new Set(bv.hinh.map((h) => h.nhom));
+const cacNhom = () => new Set(tatCa().map((h) => h.nhom));
 export function nhomLai() {
   if (bv.chon.size < 2 || !suaDuoc()) return;
   const ten = tenNhomMoi('Nhóm', cacNhom());
   suaChon((h) => ({ ...h, nhom: ten }));
 }
 export function boNhom() {
-  if (dangChon().some((h) => h.dang.loai === 'lo') && !dangChon().some((h) => h.nhom)) return tachRoi();
-  const g = new Set(dangChon().map((h) => h.nhom).filter(Boolean));
-  if (g.size && suaDuoc()) sua(bv.hinh.map((h) => (g.has(h.nhom) ? { ...h, nhom: undefined } : h)));
+  const ds = vatChon(), g = new Set(ds.map((h) => h.nhom).filter(Boolean));
+  if (!g.size && ds.some((h) => h.dang.loai === 'lo')) return tachRoi();
+  if (g.size && suaDuoc()) suaTat(tatCa().map((h) => (g.has(h.nhom) ? { ...h, nhom: undefined } : h)));
 }
 /** Tách dãy lỗ ra từng lỗ, tách hình nhiều đường ra từng đường. */
 export function tachRoi() {
@@ -357,7 +368,7 @@ export function gopLai() {
 }
 /** Các khối đang chọn: một nhóm chọn đủ tính là một khối. */
 export function khoi(): Hinh[][] {
-  const ra: Hinh[][] = [], ds = dangChon(), da = new Set<string>();
+  const ra: Hinh[][] = [], ds = vatChon(), da = new Set<string>();
   for (const h of ds) {
     if (da.has(h.id)) continue;
     const n = cungNhom(h), k = n.every((q) => bv.chon.has(q.id)) ? n : [h];
@@ -370,7 +381,7 @@ export type Can = 'trai' | 'giuaN' | 'phai' | 'tren' | 'giuaD' | 'duoi';
 /** Căn theo khối chọn sau cùng. */
 export function canHang(c: Can) {
   const ks = khoi();
-  if (ks.length < 2) return bao('Chọn từ hai hình hoặc hai nhóm trở lên. Hình chọn sau cùng làm mốc.');
+  if (ks.length < 2) return bao('Chọn từ hai đối tượng hoặc hai nhóm trở lên. Cái chọn sau cùng làm mốc.');
   if (!suaDuoc()) return;
   const m = khungCua(ks[ks.length - 1])!, dich = new Map<string, MaTran>();
   for (const k of ks) {
@@ -384,42 +395,42 @@ export function canHang(c: Can) {
 /** Giãn đều các khối đang chọn, khối đầu và khối cuối đứng yên. */
 export function gian(truc: Truc, moc: MocGian) {
   const ks = khoi();
-  if (ks.length < 3) return bao('Chọn từ ba hình hoặc ba nhóm trở lên. Hình đầu và hình cuối đứng yên, các hình giữa giãn đều.');
+  if (ks.length < 3) return bao('Chọn từ ba đối tượng hoặc ba nhóm trở lên. Cái đầu và cái cuối đứng yên, các cái giữa giãn đều.');
   if (!suaDuoc()) return;
   const b = ks.map((k) => khungCua(k)!), { dich, cach } = gianDeu(b, truc, moc), n = truc === 'n';
-  if (moc !== 'khe' && Math.abs(cach) < 1e-6) return bao(n ? 'Các hình đang xếp thành cột dọc. Bấm giãn đều hàng dọc.' : 'Các hình đang xếp thành hàng ngang. Bấm giãn đều hàng ngang.');
+  if (moc !== 'khe' && Math.abs(cach) < 1e-6) return bao(n ? 'Các đối tượng đang xếp thành cột dọc. Bấm giãn đều hàng dọc.' : 'Các đối tượng đang xếp thành hàng ngang. Bấm giãn đều hàng ngang.');
   const doiCua = new Map(ks.flatMap((k, i) => k.map((h) => [h.id, dich[i]] as const)));
   suaChon((h) => { const v = doiCua.get(h.id)!; return v ? { ...h, dang: doi(h.dang, n ? v : 0, n ? 0 : v) } : h; });
-  bao(`Đã giãn đều ${ks.length} hình, ${moc === 'khe' ? 'khe hở' : 'cách nhau'} ${soVn(cach)} mm.`);
+  bao(`Đã giãn đều ${ks.length} đối tượng, ${moc === 'khe' ? 'khe hở' : 'cách nhau'} ${soVn(cach)} mm.`);
 }
-let bangTam: Hinh[] = [];
+let bangTam: Vat[] = [];
 let lucChep = 0;
 export function chep() {
-  const ds = bv.hinh.filter((h) => bv.chon.has(h.id));
+  const ds = tatCa().filter((h) => bv.chon.has(h.id));
   if (!ds.length) return;
   bangTam = ds; lucChep = Date.now();
   khoGhi('bangTam', { luc: lucChep, ds }).catch(() => {}); // để dán được ở tab khác
-  navigator.clipboard?.writeText(`DS File: ${ds.length} hình`).catch(() => {}); // đè ảnh chép trước đó, để Ctrl+V dán đúng thứ vừa chép
-  bao(`Đã chép ${ds.length} hình`);
+  navigator.clipboard?.writeText(`DS File: ${ds.length} đối tượng`).catch(() => {}); // đè ảnh chép trước đó, để Ctrl+V dán đúng thứ vừa chép
+  bao(`Đã chép ${ds.length} đối tượng`);
 }
 /** Dán lần chép mới nhất, kể cả chép ở tab khác. */
 export async function danBang() {
-  const k = await khoDoc<{ luc: number; ds: Hinh[] }>('bangTam').catch(() => undefined);
+  const k = await khoDoc<{ luc: number; ds: Vat[] }>('bangTam').catch(() => undefined);
   if (k && k.luc > lucChep) { bangTam = k.ds; lucChep = k.luc; }
   dan();
 }
-export function dan(ds = bangTam, lech = 5) {
+export function dan(ds: Vat[] = bangTam, lech = 5) {
   if (!ds.length) return;
   const id = new Map(ds.map((h) => [h.id, crypto.randomUUID()])), co = cacNhom(), nhom = new Map<string, string>();
   for (const h of ds) if (h.nhom && !nhom.has(h.nhom)) { const t = tenNhomMoi(h.nhom.replace(/ \d+$/, ''), co); co.add(t); nhom.set(h.nhom, t); }
-  const moi = ds.map((h): Hinh => {
+  const moi = ds.map((h): Vat => {
     const d = doiCho(h.dang, [1, 0, 0, 1, lech, lech]);
     return { ...h, id: id.get(h.id)!, khoa: undefined, nhom: h.nhom && nhom.get(h.nhom), dang: d.loai === 'lo' && d.nguon ? { ...d, nguon: id.get(d.nguon) } : d.loai === 'chu' && d.xep.kieu === 'duong' ? { ...d, xep: { ...d.xep, nguon: id.get(d.xep.nguon) ?? '' } } : d };
   });
   bv.chon = new Set(moi.map((h) => h.id));
-  sua([...bv.hinh, ...moi]);
+  suaTat([...tatCa(), ...moi]);
 }
-export const nhanBan = () => dan(bv.hinh.filter((h) => bv.chon.has(h.id)));
+export const nhanBan = () => dan(tatCa().filter((h) => bv.chon.has(h.id)));
 
 // ---- Đường cắt chưa khép kín (đường khắc xanh lá được phép hở)
 export interface Ho { h: Hinh; p: DuongCon; mm: number }
