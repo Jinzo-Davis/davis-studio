@@ -25,7 +25,10 @@ File này đọc được toàn bộ dữ liệu. Không gửi cho ai, không đ
 
 ## 3. Cài trên NAS
 
-1. **Control Panel → Shared Folder → Create**. Tên `DS-File-sao-luu`. Ở bước quyền: chỉ tài khoản của anh **Read/Write**, mọi người khác và nhóm `users` là **No Access**.
+1. **Control Panel → Shared Folder → Create**. Tên `DS-File-sao-luu`. Bỏ tích **Enable Recycle Bin** nếu có.
+   - Bước mã hóa: chọn bỏ qua, không mã hóa.
+   - Bước **Configure advanced settings**: chỉ tích **Enable data checksum**. Không tích nén file, không tích quota.
+   - Bước quyền: tài khoản của anh tích **Read/Write**, các nhân viên khác tích **No Access**. Nhóm `users` **để trống cả ba ô**: tài khoản của anh cũng nằm trong nhóm này, tích No Access là khóa luôn anh.
 2. Xem **Control Panel → User & Group → administrators**: chỉ nên có anh. Ai trong nhóm này cũng tự mở được thư mục.
 3. Chép ba file vào thư mục đó: `sao-luu.mjs`, `mo-ban-sao.html`, `khoa-doc.json`.
 4. **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script**.
