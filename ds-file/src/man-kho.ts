@@ -1,5 +1,6 @@
 // Kho thiết kế chung: cây thư mục, tìm, mở bản sao, sửa file gốc, bản cũ, thùng rác, đưa file vào.
 import { dauKhu, dauMan } from './dau';
+import { docDau } from '../../loi/chuyen-kho';
 import { khongDau } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { baoAnhLoi, bv, daLuuKho, daSuaNet, luuAnhTheo, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
@@ -365,12 +366,24 @@ export async function manKho(veLai: () => void) {
     }
     await lamMoi();
     cay = dungCay();
-    const so = tep!.filter((t) => !t.xoa && trong.has(cuaMuc(cay, t))).length;
-    if (so || nhanh(cay, nay.id).length > 1) return void (await hoi('Chưa xóa được thư mục', `"${nay.ten}" còn ${so ? `${so} file` : 'thư mục con'}. Chuyển đi hoặc bỏ vào thùng rác trước.`, ['Đã hiểu']));
-    if ((await hoi('Xóa thư mục trống?', `Thư mục "${nay.ten}" không còn file nào.`, ['Xóa thư mục', 'Hủy'])) !== 0) return;
-    await kho.ghiThuMuc(nay.id, nay.ten, nay.cha, true, toi!, `Xóa, trước nằm trong ${chuDuong(cay, nay.cha)}`);
+    const muc1 = nhanh(cay, nay.id), con1 = new Set(muc1), ds = tep!.filter((t) => !t.xoa && con1.has(cuaMuc(cay, t))), noi = chuDuong(cay, nay.id), daSua = ds.filter((t) => { const d = docDau(t.goc ?? ''); return !d || d.ban !== t.ban; }).length;
+    if (ds.length) {
+      const c = await hoiForm(`Bỏ cả thư mục "${nay.ten}"?`, `<p>Thư mục: <b>${thoat(noi)}</b></p><p><b>${ds.length} file</b>${muc1.length > 1 ? ` trong thư mục này và ${muc1.length - 1} thư mục con` : ''} sẽ vào Thùng rác, lấy lại được từng file. File trên NAS không bị đụng tới.</p>${daSua ? `<p class="canh">Trong đó ${daSua} file đã được tạo hoặc sửa trong App, trên NAS không có bản này.</p>` : ''}`, ['Giữ lại', `Bỏ ${ds.length} file vào thùng rác`]);
+      if (c !== 1) return;
+      const giu = (e: BeforeUnloadEvent) => e.preventDefault(), hang = [...ds];
+      let xong1 = 0, hong: Error | null = null;
+      addEventListener('beforeunload', giu);
+      try {
+        await Promise.all(Array.from({ length: 6 }, async () => {
+          for (let t; !hong && (t = hang.shift());) try { await kho.boRac(t.id, toi!); bao(`Đang bỏ vào thùng rác: ${++xong1}/${ds.length} file. Đừng đóng trang.`); } catch (e) { hong ??= e as Error; }
+        }));
+      } finally { removeEventListener('beforeunload', giu); }
+      if (hong) { await lamMoi().catch(() => {}); if (con()) ve(); throw new Error(`Đã bỏ ${xong1}/${ds.length} file thì dừng: ${(hong as Error).message} Bấm Xóa thư mục lần nữa để làm tiếp.`); }
+    } else if ((await hoi('Xóa thư mục trống?', `Thư mục "${noi}" không còn file nào.`, ['Xóa thư mục', 'Hủy'])) !== 0) return;
+    // Thư mục con trước, thư mục cha sau: đứt giữa chừng thì không có thư mục nào bị lạc.
+    for (const id of [...muc1].reverse()) { const m = cay.ten.get(id)!; await kho.ghiThuMuc(id, m.ten, m.cha, true, toi!, `Xóa, trước nằm trong ${chuDuong(cay, m.cha)}`); }
     dangO = laGoc(nay.cha) || cay.ten.has(nay.cha) ? nay.cha : 'mau';
-    return xong('Đã xóa thư mục.');
+    return xong(ds.length ? `Đã xóa thư mục, ${ds.length} file nằm trong Thùng rác.` : 'Đã xóa thư mục.');
   }
   async function viecTep(t: Tk, v: string): Promise<unknown> {
     if (v === 'mo') {

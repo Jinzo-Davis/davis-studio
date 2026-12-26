@@ -30,6 +30,11 @@ Dòng đã chuyển trước khi có phần này (như Laptop): mở dòng đó,
 
 Ảnh nào chưa đọc được thì file vẫn vào kho và có dấu **Cần xem lại**.
 
+### Lỡ chuyển thư mục không cần
+Trong **Kho thiết kế**, mở đúng thư mục đó, bấm **Xóa thư mục**. Mọi file bên trong vào Thùng rác, lấy lại được. NAS không bị đụng tới, và lần quét sau App không tự đưa lại.
+
+Sau này thiếu file nào thì mở thư mục cần để, bấm **Đưa file vào kho** và chọn file (tối đa 100 file mỗi lần).
+
 ## 4. Bật gói trả theo dùng (Blaze)
 Cần trước khi chuyển cả kho, vì gói miễn phí chỉ chứa 1 GB và ghi 20.000 lần mỗi ngày (khoảng 4.000 đến 5.000 file).
 
