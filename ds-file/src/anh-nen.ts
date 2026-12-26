@@ -1,11 +1,12 @@
 // Ảnh trên bản vẽ: đặt, kéo, xoay, đặt tỉ lệ, chuyển thành nét khắc. Ảnh không phải là hình nên không bao giờ vào file cắt.
+import { theoLop } from '../../loi/ds-anh';
 import { ghepHinh } from '../../loi/ghep';
 import { chuoiD, khungCua, khungDuong, mtXoay, nhanDuong, nhanMaTran, thanhDuong, type Diem, type DuongCon, type Khung } from '../../loi/hinh-hoc';
 import { bv, dangChon, giuBan, lam, sua, thu, xoa } from './ban-ve';
 import { $, bao, docSo, hoiForm, soVn, thoat } from './chung';
 import { coMoi, htmlKhoaTiLe, nhacTiLe } from './khoa-ti-le';
 import { catAnh, diaChi, docGoc, type AnhNen } from './kho-anh';
-import { mm, nhin, px, tam, THUOC, ve, veKhung } from './khung-ve';
+import { mm, nhin, px, THUOC, ve, veKhung } from './khung-ve';
 
 /** Đang chờ kéo trên ảnh: khung để cắt, hoặc một đoạn để đặt tỉ lệ. */
 let do_: { id: string; viec: 'cat' | 'do'; a?: Diem; b?: Diem } | null = null;
@@ -31,7 +32,7 @@ export async function themAnh(ds: File[], cho?: Diem) {
         const rong = that ?? Math.min((e.clientWidth - THUOC) * 0.6, (((e.clientHeight - THUOC) * 0.6) * w) / h) / nhin.k, cao = (rong * h) / w;
         const giua = cho ?? mm({ x: (e.clientWidth + THUOC) / 2, y: (e.clientHeight + THUOC) / 2 });
         const ten = tenAnh(f.name && f.name !== 'image.png' ? f.name.replace(/\.\w+$/, '').slice(0, 60) : 'Ảnh');
-        const a: AnhNen = { id: crypto.randomUUID(), goc, ten, x: giua.x - rong / 2 + i * 5, y: giua.y - cao / 2 + i * 5, w: rong, h: cao, quay: 0, mo: 1, ...(that ? { that: true } : {}) };
+        const a: AnhNen = { id: crypto.randomUUID(), goc, ten, x: giua.x - rong / 2 + i * 5, y: giua.y - cao / 2 + i * 5, w: rong, h: cao, quay: 0, mo: 1, lop: bv.hinh.length || undefined, ...(that ? { that: true } : {}) };
         chonAnh(a.id);
         sua(bv.hinh, bv.giong, '', [...bv.anh, a]);
         bao(that ? `Ảnh scan, đã đặt đúng cỡ ${soVn(rong, 1)} × ${soVn(cao, 1)} mm. Nên đo lại một chỗ cho chắc.` : 'Đã đặt ảnh lên bản vẽ. Cắt nếu cần, rồi nhập Rộng, Cao.');
@@ -53,16 +54,17 @@ export function khungAnh(ds = bv.anh.filter((a) => !a.an)): Khung | null {
   return { x, y, w: Math.max(...q.map((p) => p.x)) - x, h: Math.max(...q.map((p) => p.y)) - y };
 }
 /** Các ảnh không khóa ở chỗ bấm, từ trên xuống. */
-export const trungAnhs = (p: Diem) => [...bv.anh].reverse().filter((a) => { if (a.an || a.khoa) return false; const q = quanh(p, -a.quay, tamCua(a)); return q.x >= a.x && q.y >= a.y && q.x <= a.x + a.w && q.y <= a.y + a.h; });
+export const trungAnhs = (p: Diem) => [...theoLop(bv.anh)].reverse().filter((a) => { if (a.an || a.khoa) return false; const q = quanh(p, -a.quay, tamCua(a)); return q.x >= a.x && q.y >= a.y && q.x <= a.x + a.w && q.y <= a.y + a.h; });
 /** Phóng cả ảnh quanh một điểm đứng yên. */
 const phongAnh = (a: AnhNen, s: number, t: Diem): AnhNen => { const c = tamCua(a), w = a.w * s, h = a.h * s; return { ...a, w, h, x: t.x + (c.x - t.x) * s - w / 2, y: t.y + (c.y - t.y) * s - h / 2 }; };
 const vuaCo = (a: AnhNen) => Math.min(a.w, a.h) >= 1 && Math.max(a.w, a.h) <= 5000;
 
-// ---- Lớp ảnh nằm dưới các nét. Giữ nguyên thẻ ảnh giữa các lần vẽ lại để không nháy.
+// ---- Ảnh và các hình nằm dưới ảnh. `duoi[i]` là các hình ngay dưới ảnh thứ i. Giữ nguyên thẻ ảnh giữa các lần vẽ lại để không nháy.
 const HET = { x: 0, y: 0, w: 1, h: 1 };
 const lop = Object.assign(document.createElement('div'), { className: 'lop-anh' }), the = new Map<string, HTMLElement>();
-export function lopAnh(): HTMLElement {
-  const ds = (tam.anh ?? bv.anh).filter((a) => !a.an), co = new Set(ds.map((a) => a.id));
+export function lopAnh(ds: AnhNen[], duoi: string[]): HTMLElement {
+  lop.querySelectorAll(':scope > svg').forEach((e) => e.remove());
+  const co = new Set(ds.map((a) => a.id));
   for (const [id, e] of the) if (!co.has(id)) { e.remove(); the.delete(id); }
   ds.forEach((a, i) => {
     let e = the.get(a.id);
@@ -76,6 +78,7 @@ export function lopAnh(): HTMLElement {
     const q = px({ x: a.x, y: a.y }), W = 1000, H = (W * a.h) / a.w, s = (a.w * nhin.k) / W;
     Object.assign(e.style, { width: `${W}px`, height: `${H}px`, opacity: String(a.mo), clipPath: a.vien ? `path(evenodd, "${chuoiD(nhanDuong(a.vien, [W, 0, 0, H, 0, 0]))}")` : '', transform: `translate(${q.x}px, ${q.y}px) scale(${s}) translate(${W / 2}px, ${H / 2}px) rotate(${-a.quay}deg)${a.lat ? ' scaleX(-1)' : ''} translate(${-W / 2}px, ${-H / 2}px)` });
   });
+  ds.forEach((a, i) => { if (duoi[i]) the.get(a.id)!.insertAdjacentHTML('beforebegin', duoi[i]); });
   return lop;
 }
 
@@ -138,26 +141,27 @@ function catBang(a: AnhNen, f: (vien: DuongCon[]) => DuongCon[]): AnhNen {
   if (k.w < 1 || k.h < 1) throw new Error('Phần còn lại nhỏ quá.');
   return { ...oMoi(a, k), vien: laChuNhat(kq, k) ? undefined : nhanDuong(kq, [1 / k.w, 0, 0, 1 / k.h, -k.x / k.w, -k.y / k.h]), cat: { x: c.x + ((k.x - a.x) / a.w) * c.w, y: c.y + ((k.y - a.y) / a.h) * c.h, w: (k.w / a.w) * c.w, h: (k.h / a.h) * c.h } };
 }
-/** Ảnh sẽ bị cắt bởi hình đang chọn: ảnh chọn chung, hoặc ảnh nằm ngay dưới hình duy nhất đang chọn. */
+/** Ảnh sẽ bị cắt bởi hình đang chọn: ảnh chọn chung, hoặc ảnh nằm ngay dưới hình duy nhất đang chọn. Như Corel, hình phải nằm trên ảnh mới cắt được. */
 export function anhBiCat(): AnhNen | undefined {
   const k = cacAnhChon(), ds = dangChon();
   if (k.length) return ds.length ? k[k.length - 1] : undefined;
   if (ds.length !== 1 || ds[0].dang.loai === 'lo') return undefined;
-  const h = khungCua(ds)!;
-  return [...bv.anh].reverse().find((a) => { const q = khungAnh([a])!; return !a.an && !a.khoa && h.x < q.x + q.w && q.x < h.x + h.w && h.y < q.y + q.h && q.y < h.y + h.h; });
+  const h = khungCua(ds)!, i = bv.hinh.indexOf(ds[0]);
+  return [...theoLop(bv.anh)].reverse().find((a) => { if ((a.lop ?? 0) > i) return false; const q = khungAnh([a])!; return !a.an && !a.khoa && h.x < q.x + q.w && q.x < h.x + h.w && h.y < q.y + q.h && q.y < h.y + h.h; });
 }
 /** Cắt ảnh bằng các hình đang chọn, các hình đó luôn còn nguyên. `giao`: tạo thêm ảnh đã cắt, ảnh gốc ở lại. `cat`: cắt thẳng ảnh gốc. `tru`: khoét bỏ phần nằm trong hình. */
 export function catAnhTheoHinh(kieu: 'giao' | 'cat' | 'tru') {
   const a = anhBiCat(), ds = dangChon();
   if (!a) return;
   if (cacAnhChon().length > 1) return bao('Chọn một ảnh thôi, cùng với hình dùng để cắt.');
+  if (ds.some((h) => bv.hinh.indexOf(h) < (a.lop ?? 0))) return bao('Ảnh đang nằm trên hình nên chưa cắt được. Chọn riêng hình đó, bấm Xếp lớp, Trên cùng, rồi cắt lại.');
   if (a.khoa && kieu !== 'giao') return bao('Ảnh đang khóa. Bấm Mở khóa rồi làm lại.');
   if (ds.some((h) => h.dang.loai === 'lo')) return bao('Dãy lỗ khâu không cắt ảnh được. Bỏ chọn dãy lỗ rồi làm lại.');
   const m = nhanMaTran(a.lat ? [-1, 0, 0, 1, 2 * tamCua(a).x, 0] : [1, 0, 0, 1, 0, 0], mtXoay(-a.quay, tamCua(a)));
   const moi = thu(() => { const d = ds.map((h) => nhanDuong(thanhDuong(h.dang), m)), dao = d.length > 1 ? ghepHinh('ghep', d) : d[0]; return catBang(a, (o) => kieu === 'tru' ? ghepHinh('tru', [dao, o]) : ghepHinh('giao', [o, dao])); });
   if (!moi) return;
   ve.congCu = 'chon';
-  const kq = kieu === 'giao' ? { ...moi, id: crypto.randomUUID(), ten: tenAnh(a.ten), khoa: undefined, nhom: undefined } : moi;
+  const kq = kieu === 'giao' ? { ...moi, id: crypto.randomUUID(), ten: tenAnh(a.ten), khoa: undefined, nhom: undefined, lop: bv.hinh.length } : moi;
   sua(bv.hinh, bv.giong, '', kieu === 'giao' ? [...bv.anh, kq] : bv.anh.map((q) => (q.id === a.id ? moi : q)));
   chonAnh(kq.id);
   lam();
@@ -214,7 +218,7 @@ export function lopChonAnh(): string {
 
 // ---- Cột bên phải
 const giaTri = (a: AnhNen): Record<string, string> => ({ x: soVn(khungAnh([a])!.x), y: soVn(khungAnh([a])!.y), w: soVn(a.w), h: soVn(a.h), quay: soVn(a.quay) });
-export const khoaCotAnh = () => { const a = anhChon(); return [a && [a.id, a.khoa, a.an, !!a.cat, dangDo() && do_!.viec], !!anhBiCat(), bv.anh.map((q) => [q.id, q.ten, q.khoa, q.an, q.nhom])]; };
+export const khoaCotAnh = () => { const a = anhChon(); return [a && [a.id, a.khoa, a.an, !!a.cat, dangDo() && do_!.viec], !!anhBiCat(), bv.anh.map((q) => [q.id, q.lop, q.ten, q.khoa, q.an, q.nhom])]; };
 let moThem = false;
 export function htmlAnhNen(a: AnhNen): string {
   const dangCat = dangDo() && do_!.viec === 'cat', dangKeo = dangDo() && do_!.viec === 'do';

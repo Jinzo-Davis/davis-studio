@@ -14,6 +14,12 @@ Muốn ảnh đi theo file sang máy khác thì cần dán quy tắc mới một
 5. Bấm **Xuất cho RDWorks** và **Ảnh gửi khách**: không được thấy ảnh.
 6. Chọn ảnh, bấm **Chuyển thành nét khắc**, rồi **Đưa vào bản vẽ**: nét nằm đúng chỗ và đúng cỡ của ảnh.
 
+## Xếp lớp ảnh và hình
+1. Ảnh và hình nằm chung một thứ tự lớp như Corel. Ảnh vừa dán nằm trên cùng, hình vẽ sau đó nằm trên ảnh.
+2. Chọn ảnh hoặc hình, bấm **Xếp lớp**: Trên cùng, Lên 1, Xuống 1, Dưới cùng.
+3. Hình phải nằm trên ảnh thì mới Giao nhau, Cắt trừ với ảnh được. Ảnh đang nằm trên thì app nhắc đổi lớp.
+4. Giữ Alt rồi bấm để chọn đối tượng nằm khuất bên dưới.
+
 ## Ảnh đi theo file
 1. Lưu bản vẽ có ảnh vào Kho thiết kế hoặc vào đơn, rồi mở ở máy khác: ảnh nằm đúng chỗ, đúng cỡ.
 2. Chỉ dời ảnh rồi bấm **Lưu**: app lưu riêng phần ảnh, bản trước của file không bị thay.

@@ -5,9 +5,10 @@ import { khongCat } from '../../loi/anh-demo';
 import { phanDemo, type TamDemo } from '../../loi/chia-don';
 import type { MauId } from '../../loi/mau';
 import { coGian } from '../../loi/song-song';
+import { dichLop } from '../../loi/ds-anh';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { bao, hoi, soVn } from './chung';
-import { biMeo, tuVat, vatAnh, type Vat } from './anh-vat';
+import { biMeo, gopVat, tachVat, vatAnh, type Vat } from './anh-vat';
 import { dayAnh, docNha, donAnh, ghiNha, nhaCua, type AnhNen, type CoNha, type DaLuuAnh } from './kho-anh';
 import { chonLuu, daHuy, ghi, ghiThang, hoiTai, khoDoc, khoGhi, khoGhiChac, khoKhoa, khoXoa, taiXuong, xinQuyen } from './tep';
 
@@ -82,7 +83,7 @@ export const daSuaNet = () => khacNet(bv, moc);
 /** Hình đang chọn, theo đúng thứ tự chọn. */
 export const dangChon = () => [...bv.chon].map((id) => bv.hinh.find((h) => h.id === id)).filter((h) => h !== undefined);
 /** Mọi đối tượng trên bản vẽ từ dưới lên: ảnh rồi tới hình. Chỉ hình mới có trong file. */
-export const tatCa = (): Vat[] => [...bv.anh.map(vatAnh), ...bv.hinh];
+export const tatCa = (): Vat[] => gopVat(bv.hinh, bv.anh);
 /** Đối tượng đang chọn, gồm cả ảnh, theo thứ tự chọn. */
 export const vatChon = (): Vat[] => (bv.anh.length ? [...bv.chon].map((id) => { const a = bv.anh.find((q) => q.id === id); return a ? vatAnh(a) : bv.hinh.find((h) => h.id === id); }).filter((h) => h !== undefined) : dangChon());
 export const coTruoc = () => truoc.length > 0;
@@ -270,7 +271,7 @@ function dat(ds: Hinh[]) {
 /** Các lần sửa liền nhau cùng khóa (gõ chữ) chỉ tính một bước hoàn tác. */
 let gopCu = '';
 export const ngatGop = () => { gopCu = ''; };
-export function sua(ds: Hinh[], giong = bv.giong, gop = '', anh = bv.anh) {
+export function sua(ds: Hinh[], giong = bv.giong, gop = '', anh = dichLop(bv.anh, bv.hinh, ds)) {
   const lien = gop !== '' && gop === gopCu;
   gopCu = gop;
   if (!lien) { truoc = [...truoc, { hinh: bv.hinh, giong: bv.giong, anh: bv.anh, chon: chonCu }].slice(-200); sau = []; }
@@ -280,9 +281,9 @@ export function sua(ds: Hinh[], giong = bv.giong, gop = '', anh = bv.anh) {
 }
 /** Ghi lại mọi đối tượng, `ds` lấy từ tatCa(). Chỉ đổi ảnh thì hình giữ nguyên, không tính là bản vẽ chưa lưu. */
 export function suaTat(ds: Vat[], gop = '') {
-  const hinh = ds.filter((v) => !v.cuaAnh), anh = ds.filter((v) => v.cuaAnh), moi = anh.map(tuVat), nhu = <T>(a: T[], b: T[]) => (a.length === b.length && a.every((x, i) => x === b[i]) ? b : a);
+  const { hinh, anh: moi } = tachVat(ds), nhu = <T>(a: T[], b: T[]) => (a.length === b.length && a.every((x, i) => x === b[i]) ? b : a);
   sua(nhu(hinh, bv.hinh), bv.giong, gop, nhu(moi, bv.anh));
-  if (anh.some(biMeo)) bao('Ảnh đang nghiêng nên không kéo riêng một cạnh được chính xác. Muốn đúng thì đóng ổ khóa, hoặc xoay thẳng ảnh trước.');
+  if (ds.some(biMeo)) bao('Ảnh đang nghiêng nên không kéo riêng một cạnh được chính xác. Muốn đúng thì đóng ổ khóa, hoặc xoay thẳng ảnh trước.');
 }
 function lui(tu: Moc[], sang: Moc[]) {
   const t = tu.pop();

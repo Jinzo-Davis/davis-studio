@@ -56,7 +56,7 @@ p { margin: 0; }
 .congcu button[aria-pressed=true] { background: var(--nhat); color: var(--xanh); }
 .congcu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #khung { flex: 1; min-width: 0; position: relative; overflow: hidden; touch-action: none; }
-#khung > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+#khung > svg, .lop-anh > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
 #khung > .lop-anh { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lop-anh > div { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
 .lop-anh img { position: absolute; max-width: none; user-select: none; }

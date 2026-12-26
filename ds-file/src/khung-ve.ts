@@ -1,8 +1,9 @@
 // Vùng vẽ: thước, lưới, phóng to, bắt điểm. Từng công cụ nằm trong cong-cu/.
 import { muiChi, cach2, ganNhat, khungCua, khungDang, netGay, nho, tamLo, thanhDuong, trongDaGiac, type Dang, type Diem, type DuongCon, type Hinh, type Khung } from '../../loi/hinh-hoc';
+import { dichLop, theoLop } from '../../loi/ds-anh';
 import { batNet } from '../../loi/bat-net';
 import { khongCat } from '../../loi/anh-demo';
-import { tuVat, vatAnh, type Vat } from './anh-vat';
+import { tachVat, vatAnh, type Vat } from './anh-vat';
 import { bv, cungNhom, duongHo, hinhDemo, lam, sua, tatCa } from './ban-ve';
 import type { AnhNen } from './kho-anh';
 import { $, bao, docSo, hoiForm, soVn, veHinh } from './chung';
@@ -35,7 +36,7 @@ export const nhin = { k: 4, gx: 60, gy: 60 };
 /** Hình đang kéo dở và phần xem trước, chưa ghi vào lịch sử. */
 export const tam = { hinh: null as Hinh[] | null, /** Khi kéo bằng công cụ Chọn: mọi đối tượng gồm cả ảnh. */ vat: null as Vat[] | null, anh: null as AnhNen[] | null, xem: null as DuongCon[] | null };
 export const boTam = () => { tam.hinh = tam.vat = tam.anh = null; };
-export const datTam = (ds: Vat[]) => { tam.vat = ds; tam.hinh = ds.filter((v) => !v.cuaAnh); tam.anh = ds.filter((v) => v.cuaAnh).map(tuVat); veKhung(); };
+export const datTam = (ds: Vat[]) => { tam.vat = ds; Object.assign(tam, tachVat(ds)); veKhung(); };
 /** Đang gõ chữ trên bản vẽ: trả về phần xử lý chuột nếu bấm vào chữ đang gõ. */
 /** Đang chờ bấm vào một hình để làm tiếp một việc, như chọn đường cho chữ chạy theo. */
 export const chonMot = { f: null as ((h: Hinh | undefined) => void) | null, nhac: '' };
@@ -50,8 +51,11 @@ interface KeoGiong { truc: 'd' | 'n'; i: number; v: number | null }
 let keoGiong: KeoGiong | null = null, giongChon: { truc: 'd' | 'n'; i: number } | null = null;
 export const tron1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Hình ở chỗ bấm, không có thì ảnh nằm dưới. */
-export const trungVat = (p: Diem): Vat | undefined => { const h = trung(p); if (h) return h; const a = trungAnhs(p)[0]; return a && vatAnh(a); };
+/** Đối tượng trên cùng ở chỗ bấm. Ảnh che các hình nằm dưới nó. `bo`: các đối tượng bỏ qua. */
+export function trungVat(p: Diem, bo?: Set<string>): Vat | undefined {
+  const a = trungAnhs(p).find((q) => !bo?.has(q.id));
+  return a ? trung(p, new Set([...(bo ?? []), ...bv.hinh.slice(0, a.lop ?? 0).map((h) => h.id)])) ?? vatAnh(a) : trung(p, bo);
+}
 const khungHet = (): Khung | null => { const a = khungCua(bv.hinh.filter((h) => !h.an)), b = khungAnh(); if (!a || !b) return a ?? b; const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
 export function vuaKhung(khung: Khung | null = khungHet()) {
   const b = khung ?? { x: 0, y: 0, w: 200, h: 150 }, W = el().clientWidth - THUOC, H = el().clientHeight - THUOC;
@@ -173,10 +177,9 @@ export function trung(p: Diem, bo?: Set<string>): Hinh | undefined {
 }
 
 /** Giữ Alt và bấm: mỗi lần bấm chọn hình kế tiếp nằm bên dưới, hết thì quay lại hình trên cùng. */
-export function trungDuoi(p: Diem): Hinh | undefined {
-  const ds: Hinh[] = [], bo = new Set<string>();
-  for (let h = trung(p, bo); h && ds.length < 60; h = trung(p, bo)) { ds.push(h); for (const q of cungNhom(h)) bo.add(q.id); }
-  ds.push(...trungAnhs(p).map(vatAnh));
+export function trungDuoi(p: Diem): Vat | undefined {
+  const ds: Vat[] = [], bo = new Set<string>();
+  for (let h = trungVat(p, bo); h && ds.length < 60; h = trungVat(p, bo)) { ds.push(h); for (const q of cungNhom(h)) bo.add(q.id); }
   const i = ds.reduce((a, h, j) => (bv.chon.has(h.id) ? j : a), -1);
   return ds[(i < 0 ? 1 : i + 1) % (ds.length || 1)] ?? ds[0];
 }
@@ -188,7 +191,7 @@ export function veKhung() {
   const e = el();
   if (!e) return;
   const W = e.clientWidth, H = e.clientHeight, { k, gx, gy } = nhin;
-  const ds = (tam.hinh ?? bv.hinh).filter(hien);
+  const het = tam.hinh ?? bv.hinh, ds = het.filter(hien);
   const buoc = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => n * k >= 7) ?? 1000;
   const nhan = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((n) => n >= buoc && n * k >= 55) ?? 2000;
   let vach = '', so = '', luoi = '';
@@ -221,12 +224,13 @@ export function veKhung() {
     .map((v, i) => { if (v === null) return ''; const t = v * k + (truc === 'd' ? gx : gy), c = giongChon?.truc === truc && giongChon.i === i; return `<path d="${truc === 'd' ? `M${t} 0V${H}` : `M0 ${t}H${W}`}" stroke="${c ? '#c2410c' : '#0e8a9a'}" stroke-dasharray="7 4" stroke-width="${c ? 2 : 1.2}"/>`; }).join('');
   const giong = g('d') + g('n'), kg = keoGiong?.v != null ? (keoGiong.truc === 'd' ? nhanMm(keoGiong.v * k + gx, THUOC + 22, `X ${soVn(keoGiong.v)} mm`, '#0b6d7a') : nhanMm(THUOC + 60, keoGiong.v * k + gy - 8, `Y ${soVn(keoGiong.v)} mm`, '#0b6d7a')) : '';
   e.style.cursor = phimCach ? 'grab' : congCu[ve.congCu].contro ?? 'crosshair';
-  const veLuoi = `<path d="${luoi}" stroke="#e8e9ea"/>`, coAnh = bv.anh.some((a) => !a.an);
+  const veLuoi = `<path d="${luoi}" stroke="#e8e9ea"/>`, anh = theoLop(tam.anh ?? dichLop(bv.anh, bv.hinh, het)).filter((a) => !a.an), coAnh = anh.length > 0;
+  // Lưới dưới cùng, rồi ảnh và hình xen nhau theo lớp. Hình trên ảnh cao nhất nằm chung với các nét phụ.
+  const nhom = (tu: number, den?: number) => `<g transform="translate(${gx} ${gy}) scale(${k})">${het.slice(tu, den).filter(hien).map((h) => veHinh(h)).join('')}`, muc = anh.map((a) => a.lop ?? 0);
   e.innerHTML = `<svg role="img" aria-label="Vùng vẽ, ${ds.length} hình">${coAnh ? '' : veLuoi}`
-    + `<g transform="translate(${gx} ${gy}) scale(${k})">${ds.map((h) => veHinh(h)).join('')}${xem}</g>${giong}${vungDemo}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
+    + `${nhom(muc[muc.length - 1] ?? 0)}${xem}</g>${giong}${vungDemo}${ho}${congCu[ve.congCu].lop?.() ?? ''}${bat}${kg}`
     + `<path d="M0 0H${W}V${THUOC}H${THUOC}V${H}H0z" fill="#f6f6f5"/><path d="M0 ${THUOC}H${W}M${THUOC} 0V${H}${vach}" stroke="#7b838a" fill="none"/><g font-size="11" fill="#4d545a">${so}</g></svg>`;
-  // Lưới nằm dưới ảnh, ảnh nằm dưới các nét.
-  e.prepend(lopAnh());
+  e.prepend(lopAnh(anh, muc.map((n, i) => { const tu = i ? muc[i - 1] : 0; return n > tu && het.length > tu ? `<svg aria-hidden="true">${nhom(tu, n)}</g></svg>` : ''; })));
   if (coAnh) e.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true">${veLuoi}</svg>`);
 }
 

@@ -1,7 +1,7 @@
 // Cắt, phối các hình đang chọn với nhau: cùng bộ nút và thứ tự như thanh Shaping của Corel.
 import { ghepHinh, vienNgoai } from '../../loi/ghep';
 import { khungDang, thanhDuong, type Hinh } from '../../loi/hinh-hoc';
-import { bv, dangChon, gopLai, sua, suaDuoc, suaTat, tatCa, tenMoi, thu, vatChon } from './ban-ve';
+import { bv, dangChon, gopLai, sua, suaDuoc, suaTat, tatCa, tenMoi, thu } from './ban-ve';
 import { xepLop, type XepLop } from '../../loi/xep-lop';
 import { bao } from './chung';
 import { anhBiCat, catAnhTheoHinh, coAnhLanHinh } from './anh-nen';
@@ -70,9 +70,8 @@ export function phoi(kieu: Phoi) {
 /** Đổi lớp của hình đang chọn. */
 export function doiTang(kieu: XepLop) {
   if (!suaDuoc()) return;
-  // Ảnh luôn nằm dưới các hình, nên ảnh xếp lớp với ảnh, hình xếp lớp với hình.
-  const tat = tatCa(), xep = (co: boolean) => xepLop(tat.filter((v) => !!v.cuaAnh === co), (h) => bv.chon.has(h.id), kieu), moi = [...xep(true), ...xep(false)];
-  if (moi.every((h, i) => h === tat[i])) return bao(vatChon().every((v) => v.cuaAnh) && bv.hinh.length ? 'Ảnh luôn nằm dưới các hình vẽ.' : kieu === 'dau' || kieu === 'len' ? 'Đối tượng này đã ở trên cùng.' : 'Đối tượng này đã ở dưới cùng.');
+  const tat = tatCa(), moi = xepLop(tat, (h) => bv.chon.has(h.id), kieu);
+  if (moi.every((h, i) => h === tat[i])) return bao(kieu === 'dau' || kieu === 'len' ? 'Đối tượng này đã ở trên cùng.' : 'Đối tượng này đã ở dưới cùng.');
   suaTat(moi);
 }
 const LOP: [XepLop, string, string, string, string][] = [
