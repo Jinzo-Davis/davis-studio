@@ -1,7 +1,7 @@
 // Kho thiết kế chung trên máy chủ: thư mục, file, các bản đã lưu, thùng rác, nhật ký.
 import { Bytes, collection, doc, deleteDoc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, writeBatch, type QueryDocumentSnapshot, type Transaction, type WriteBatch } from 'firebase/firestore/lite';
 import { ghiDau } from '../../loi/chuyen-kho';
-import { chay, db, docPhan, doPhan, lanSuaCua, loiDs, theoLanSua, type Nguoi } from './may-chu';
+import { chay, db, docPhan, doPhan, lanSuaCua, loiDs, tatCaAnh, theoLanSua, type Nguoi } from './may-chu';
 
 /** Hai gốc có sẵn, không nằm trong danh sách thư mục. */
 export const GOC = { mau: 'Mẫu gốc', don: 'Đơn cũ' } as const;
@@ -36,7 +36,7 @@ export const dsTk = (nho: Tk[], bao?: (n: number) => void) => chay(() => doi(cTk
 export const dsThuMuc = (nho: ThuMuc[]) => chay(() => doi(cTm, thanhTm, nho));
 
 /** Mỗi việc kèm một dòng nhật ký trong cùng lần ghi; máy chủ bắt buộc như vậy. Trả mã dòng để ghi vào file. */
-function ghiNk(w: Transaction | WriteBatch, viec: Viec, tep: string, tenTep: string, n: Nguoi, ghi = ''): string {
+export function ghiNk(w: Transaction | WriteBatch, viec: Viec, tep: string, tenTep: string, n: Nguoi, ghi = ''): string {
   const r = doc(cNk);
   (w as WriteBatch).set(r, { uid: n.uid, ten: n.ten, viec, tep, tenTep: tenTep.slice(0, 200), ghi: ghi.slice(0, 300), luc: serverTimestamp() });
   return r.id;
@@ -105,11 +105,11 @@ export const luuTk = (id: string, tu: string, nd: NoiDungTk, n: Nguoi, nas?: Nas
   void donBan(id);
   return ban;
 });
-/** Mở bản vẽ. Ghi nhật ký trước, máy chủ mới cho tải. */
+/** Ghi nhật ký mở file: máy chủ có dòng này mới cho tải bản vẽ và ảnh. */
+export const ghiMo = (t: Pick<Tk, 'id' | 'ten'>, n: Nguoi, ghi: string) => chay(async () => { const w = writeBatch(db); w.set(doc(cTk, t.id, 'mo', n.uid), { nk: ghiNk(w, 'mo', t.id, t.ten, n, ghi), luc: serverTimestamp() }); await w.commit(); });
 export const moTk = (t: Pick<Tk, 'id' | 'ten'>, ban: string, n: Nguoi, ghi = '') => chay(async () => {
-  const w = writeBatch(db), r = doc(cTk, t.id);
-  w.set(doc(r, 'mo', n.uid), { nk: ghiNk(w, 'mo', t.id, t.ten, n, ghi), luc: serverTimestamp() });
-  await w.commit();
+  await ghiMo(t, n, ghi);
+  const r = doc(cTk, t.id);
   const b = await getDoc(doc(r, 'ban', ban));
   if (!b.exists()) throw loiDs('File này đã bị xóa khỏi kho.');
   const nd = await docPhan(b.ref, Number(b.get('phan')), s(b.get('bam')));
@@ -139,6 +139,7 @@ export const layRac = (id: string, n: Nguoi) => doiTin(id, 'khoiphuc', n, () => 
 /** Chỉ chủ xưởng. Đánh dấu trước rồi mới dọn nội dung: đứt mạng giữa chừng thì bấm lại vẫn dọn tiếp được. */
 export const xoaHan = (t: Tk, n: Nguoi) => chay(async () => {
   if ((await docTk1(t.id))?.xoa !== 'han') await doiTin(t.id, 'xoahan', n, () => ({ d: { xoa: 'han', tenXoa: n.ten, xoaLuc: serverTimestamp() }, ghi: '' }));
+  for (const r of await tatCaAnh(doc(cTk, t.id))) await deleteDoc(r);
   for (const b of (await getDocs(collection(db, 'dsTk', t.id, 'ban'))).docs) {
     for (let i = 0; i < Number(b.get('phan')); i++) await deleteDoc(doc(b.ref, 'phan', String(i).padStart(2, '0')));
     await deleteDoc(b.ref);

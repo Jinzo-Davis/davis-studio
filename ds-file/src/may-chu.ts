@@ -161,7 +161,9 @@ export const ghiDemo = (id: string, m: { ma: string; ten: string; anh: Uint8Arra
   const r = doc(db, 'dsDemo', id);
   return ghiDe(r, 'svg', b, nguoi, (w) => void (w as WriteBatch).set(r, { ma: m.ma, ten: m.ten, anh: Bytes.fromUint8Array(m.anh), ...vet(nguoi) }), khoi);
 });
-export const xoaDemo = (id: string) => chay(async () => { const w = writeBatch(db); w.delete(doc(db, 'dsDemo', id, 'noiDung', 'svg')); w.delete(doc(db, 'dsDemo', id)); await w.commit(); });
+/** Ảnh trên bản vẽ của một đơn, file hoặc mẫu, để xóa cùng. Quy tắc cũ chưa cho đọc thì cũng chưa có ảnh nào. */
+export const tatCaAnh = async (cha: DocumentReference) => { try { return [...(await getDocs(collection(cha, 'anhNen', 'ds', 'goc'))).docs.map((d) => d.ref), doc(cha, 'anhNen', 'ds')]; } catch (e) { if (ma(e) === 'permission-denied') return []; throw e; } };
+export const xoaDemo = (id: string) => chay(async () => { const anh = await tatCaAnh(doc(db, 'dsDemo', id)), w = writeBatch(db); anh.forEach((r) => w.delete(r)); w.delete(doc(db, 'dsDemo', id, 'noiDung', 'svg')); w.delete(doc(db, 'dsDemo', id)); await w.commit(); });
 
 // ---- Đơn demo của khách. Mã tài liệu là mã đơn.
 export type TrangThai = 'thietke' | 'dagui' | 'cansua' | 'dachot' | 'dacat';
@@ -231,7 +233,7 @@ export const xoaDon = (id: string) => chay(async () => {
   const doc1 = async (c: string) => (await getDocs(collection(db, 'dsDon', id, c))).docs.map((d) => d.ref), ls = await doc1('lichSu');
   // Mã đơn có thể dùng lại, nên bản cũ phải xóa theo đơn. Quy tắc cũ chưa cho đọc thì cũng chưa có bản cũ nào.
   const cu = await doc1('banCu').catch((e) => { if (ma(e) === 'permission-denied') return []; throw e; });
-  const ds = [doc(db, 'dsDon', id), ...['demo', 'cat', 'khach', 'anhKhach'].map((p) => doc(db, 'dsDon', id, 'noiDung', p)), ...ls, ...cu];
+  const ds = [doc(db, 'dsDon', id), ...['demo', 'cat', 'khach', 'anhKhach'].map((p) => doc(db, 'dsDon', id, 'noiDung', p)), ...ls, ...cu, ...(await tatCaAnh(doc(db, 'dsDon', id)))];
   for (let i = 0; i < ds.length; i += 400) { const w = writeBatch(db); ds.slice(i, i + 400).forEach((r) => w.delete(r)); await w.commit(); }
 });
 

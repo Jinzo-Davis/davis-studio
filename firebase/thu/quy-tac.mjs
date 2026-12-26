@@ -478,6 +478,73 @@ for (const [kho, id, phan, d, uid, chaMoi] of [['dsDemo', 'v1', 'svg', nv, 'nv',
   for (const [t, x] of [['A', N.a], ['admin', ql], ['chủ xưởng', qt]]) { await chan(`${t} sửa nhật ký`, updateDoc(doc(x, `dsNhatKy/${K}`), { ghi: 'x' })); await chan(`${t} xóa nhật ký`, deleteDoc(doc(x, `dsNhatKy/${K}`))); }
   await duoc('chủ xưởng đọc nhật ký', getDocs(collection(qt, 'dsNhatKy')));
 }
+// Ảnh trên bản vẽ, đi theo đơn, file trong kho, mẫu demo. a, b: người thiết kế. c: thợ cắt. k: bị khóa.
+{
+  const N = { a: vai('ka', 'ka@x.vn'), b: vai('kb', 'kb@x.vn'), c: vai('kc', 'kc@x.vn'), k: vai('kk', 'kk@x.vn') }, uuid = () => crypto.randomUUID(), sv = serverTimestamp, moi = [uuid(), uuid(), uuid()], [I, G1, G2] = moi;
+  const ngoai = [['khách', la, 'x'], ['tự đăng ký', tu, 'tu'], ['bị khóa', N.k, 'kk'], ['thợ cắt', N.c, 'kc']], nang = Bytes.fromUint8Array(new Uint8Array(900001));
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'dsDon/ANH1'), { giao: 'ka', tt: 'dachot' }); await setDoc(doc(d, 'dsDemo/anh1'), { ma: 'V8' }); await setDoc(doc(d, `dsTk/${I}`), { ten: 'V8', xoa: '', ban: 'x' });
+  });
+  const ds = (u, goc, o = {}) => ({ j: '[]', goc, sua: u, tenSua: u, luc: sv(), ...o });
+  const ghi = (x, u, R, goc, o = {}, nkO = {}) => { const w = writeBatch(x), k = uuid(), kho = R.startsWith('dsTk'); if (kho && !nkO.khong) w.set(doc(x, `dsNhatKy/${k}`), { uid: u, ten: u, viec: 'sua', tep: I, tenTep: 'V8', ghi: '', luc: sv(), ...nkO }); w.set(doc(x, `${R}/anhNen/ds`), ds(u, goc, { ...(kho ? { nk: k } : {}), ...o })); return w.commit(); };
+  const moTep = (x, u) => { const w = writeBatch(x), k = uuid(); w.set(doc(x, `dsNhatKy/${k}`), { uid: u, ten: u, viec: 'mo', tep: I, tenTep: 'V8', ghi: '', luc: sv() }); w.set(doc(x, `dsTk/${I}/mo/${u}`), { nk: k, luc: sv() }); return w.commit(); };
+  for (const [ten, R] of [['đơn', 'dsDon/ANH1'], ['mẫu', 'dsDemo/anh1'], ['kho', `dsTk/${I}`]]) {
+    const g = (x, goc = G1) => doc(x, `${R}/anhNen/ds/goc/${goc}`);
+    await duoc(`${ten}: A hỏi khi chưa có ảnh`, getDoc(doc(N.a, `${R}/anhNen/ds`)));
+    await duoc(`${ten}: A đẩy ảnh`, setDoc(g(N.a), { b }));
+    await duoc(`${ten}: A đẩy ảnh hai`, setDoc(g(N.a, G2), { b }));
+    await chan(`${ten}: ảnh quá nặng`, setDoc(g(N.a), { b: nang }));
+    await chan(`${ten}: ảnh có trường lạ`, setDoc(g(N.a), { b, x: 1 }));
+    await chan(`${ten}: ảnh không phải dữ liệu ảnh`, setDoc(g(N.a), { b: 'chữ' }));
+    await chan(`${ten}: mã ảnh lạ`, setDoc(g(N.a, 'abc'), { b }));
+    await duoc(`${ten}: A ghi danh sách`, ghi(N.a, 'ka', R, [G1, G2]));
+    await chan(`${ten}: danh sách mạo danh`, ghi(N.a, 'kb', R, [G1, G2]));
+    await chan(`${ten}: danh sách lùi giờ`, ghi(N.a, 'ka', R, [G1, G2], { luc: new Date(0) }));
+    await chan(`${ten}: danh sách có trường lạ`, ghi(N.a, 'ka', R, [G1, G2], { la: 1 }));
+    await chan(`${ten}: danh sách quá dài`, ghi(N.a, 'ka', R, [G1, G2], { j: 'x'.repeat(400001) }));
+    await chan(`${ten}: quá nhiều ảnh`, ghi(N.a, 'ka', R, Array(101).fill(G1)));
+    await duoc(`${ten}: A đọc danh sách`, getDoc(doc(N.a, `${R}/anhNen/ds`)));
+    if (ten === 'kho') {
+      await chan('kho: tải ảnh khi chưa ghi nhật ký mở', getDoc(g(N.a)));
+      await duoc('kho: A mở file', moTep(N.a, 'ka'));
+      await chan('kho: B tải ảnh khi chưa mở', getDoc(g(N.b)));
+      await chan('kho: ghi danh sách không kèm nhật ký', ghi(N.a, 'ka', R, [G1, G2], {}, { khong: true }));
+      await chan('kho: ghi danh sách kèm nhật ký sai việc', ghi(N.a, 'ka', R, [G1, G2], {}, { viec: 'mo' }));
+      await chan('kho: ghi danh sách kèm nhật ký file khác', ghi(N.a, 'ka', R, [G1, G2], {}, { tep: uuid() }));
+    }
+    await duoc(`${ten}: A tải ảnh`, getDoc(g(N.a)));
+    await chan(`${ten}: A liệt kê ảnh`, getDocs(collection(N.a, `${R}/anhNen/ds/goc`)));
+    for (const [t, x, u] of [...ngoai, ...(ten === 'đơn' ? [['B không giữ đơn', N.b, 'kb']] : [])]) {
+      await chan(`${ten}: ${t} đọc danh sách`, getDoc(doc(x, `${R}/anhNen/ds`)));
+      await chan(`${ten}: ${t} tải ảnh`, getDoc(g(x)));
+      await chan(`${ten}: ${t} đẩy ảnh`, setDoc(g(x, uuid()), { b }));
+      await chan(`${ten}: ${t} ghi danh sách`, ghi(x, u, R, [G1]));
+      await chan(`${ten}: ${t} xóa ảnh`, deleteDoc(g(x)));
+    }
+    await chan(`${ten}: A xóa ảnh đang dùng`, deleteDoc(g(N.a)));
+    await chan(`${ten}: A xóa danh sách`, deleteDoc(doc(N.a, `${R}/anhNen/ds`)));
+    await duoc(`${ten}: A bỏ ảnh hai khỏi danh sách`, ghi(N.a, 'ka', R, [G1]));
+    await duoc(`${ten}: A dọn ảnh hai`, deleteDoc(g(N.a, G2)));
+    await chan(`${ten}: chỗ lạ`, setDoc(doc(N.a, `${R}/anhNen/khac`), ds('ka', [])));
+  }
+  await chan('ảnh cho đơn không có', setDoc(doc(N.a, `dsDon/KHONGCO/anhNen/ds/goc/${G1}`), { b }));
+  await chan('ảnh cho mẫu không có', setDoc(doc(N.a, `dsDemo/khongco/anhNen/ds/goc/${G1}`), { b }));
+  await chan('ảnh cho file không có', setDoc(doc(N.a, `dsTk/${uuid()}/anhNen/ds/goc/${G1}`), { b }));
+  for (const R of ['dsDon/ANH1', 'dsDemo/anh1']) {
+    await duoc(`${R}: admin liệt kê ảnh`, getDocs(collection(ql, `${R}/anhNen/ds/goc`)));
+    await duoc(`${R}: admin xóa cùng ảnh`, (() => { const w = writeBatch(ql); for (const p of [`/anhNen/ds/goc/${G1}`, '/anhNen/ds', '']) w.delete(doc(ql, R + p)); return w.commit(); })());
+  }
+  await chan('kho: chủ xưởng xóa ảnh của file còn dùng', deleteDoc(doc(qt, `dsTk/${I}/anhNen/ds/goc/${G1}`)));
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `dsTk/${I}`), { xoa: 'rac' }));
+  await chan('kho: ghi ảnh vào file trong thùng rác', setDoc(doc(N.a, `dsTk/${I}/anhNen/ds/goc/${G1}`), { b }));
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `dsTk/${I}`), { xoa: 'han' }));
+  await chan('kho: tải ảnh của file đã xóa hẳn', getDoc(doc(N.a, `dsTk/${I}/anhNen/ds/goc/${G1}`)));
+  await chan('kho: admin dọn file đã xóa hẳn', deleteDoc(doc(ql, `dsTk/${I}/anhNen/ds/goc/${G1}`)));
+  await duoc('kho: chủ xưởng liệt kê ảnh', getDocs(collection(qt, `dsTk/${I}/anhNen/ds/goc`)));
+  await duoc('kho: chủ xưởng dọn ảnh', deleteDoc(doc(qt, `dsTk/${I}/anhNen/ds/goc/${G1}`)));
+  await duoc('kho: chủ xưởng dọn danh sách', deleteDoc(doc(qt, `dsTk/${I}/anhNen/ds`)));
+}
 console.log(process.exitCode ? 'CÓ LỖI' : `Đúng cả ${n} trường hợp`);
 await env.cleanup();
 process.exit();

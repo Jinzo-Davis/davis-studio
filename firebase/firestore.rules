@@ -78,6 +78,18 @@ service cloud.firestore {
     function cungLanSua(d) {
       return d.get('sua', '') == request.auth.uid && !d.get('khoi', false) && d.luc > request.time - duration.value(12, 'h');
     }
+    // Ảnh trên bản vẽ, đi theo đơn, file trong kho hoặc mẫu demo. `anhNen/ds` là danh sách chỗ đặt, `anhNen/ds/goc` là từng ảnh.
+    function dsAnhOk(them) {
+      return request.resource.data.keys().hasOnly(['j', 'goc', 'sua', 'tenSua', 'luc'].concat(them)) && request.resource.data.keys().hasAll(['j', 'goc', 'sua', 'tenSua', 'luc'].concat(them))
+        && request.resource.data.j is string && request.resource.data.j.size() <= 400000
+        && request.resource.data.goc is list && request.resource.data.goc.size() <= 100
+        && request.resource.data.tenSua is string && request.resource.data.tenSua.size() <= 200
+        && request.resource.data.sua == request.auth.uid && request.resource.data.luc == request.time;
+    }
+    function gocOk(goc) {
+      return goc.matches('[0-9a-f-]{36}') && request.resource.data.keys().hasOnly(['b'])
+        && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
+    }
     // Thư viện demo: nhân viên đọc, thêm, sửa; admin xoá
     match /dsDemo/{id} {
       allow read: if coThietKe();
@@ -117,6 +129,18 @@ service cloud.firestore {
         allow create: if coThietKe() && phan == 'svg' && noiDungOk();
         allow update: if coThietKe() && phan == 'svg' && ghiDeOk() && daGiuBanCu(phan, resource.data);
         allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDemo/$(id));
+      }
+      match /anhNen/ds {
+        allow get: if coThietKe();
+        allow create, update: if coThietKe() && exists(/databases/$(database)/documents/dsDemo/$(id)) && dsAnhOk([]);
+        allow delete: if laQuanLy();
+        match /goc/{goc} {
+          allow get: if coThietKe();
+          allow list: if laQuanLy();
+          allow create, update: if coThietKe() && exists(/databases/$(database)/documents/dsDemo/$(id)) && gocOk(goc);
+          // Ảnh không còn nằm trong danh sách thì ai sửa được cũng dọn được.
+          allow delete: if laQuanLy() || (coThietKe() && !(goc in get(/databases/$(database)/documents/dsDemo/$(id)/anhNen/ds).data.goc));
+        }
       }
     }
     // Đơn demo của khách. Mã tài liệu là mã đơn. Nhân viên chỉ thấy đơn được giao cho mình, admin thấy hết.
@@ -183,6 +207,17 @@ service cloud.firestore {
         allow create: if ghiDuoc();
         allow update: if ghiDuoc() && ghiDeOk() && daGiuBanCu(phan, resource.data);
         allow delete: if laQuanLy() && !existsAfter(/databases/$(database)/documents/dsDon/$(ma));
+      }
+      match /anhNen/ds {
+        allow get: if cua(cha());
+        allow create, update: if cua(cha()) && dsAnhOk([]);
+        allow delete: if laQuanLy();
+        match /goc/{goc} {
+          allow get: if cua(cha());
+          allow list: if laQuanLy();
+          allow create, update: if cua(cha()) && gocOk(goc);
+          allow delete: if laQuanLy() || (cua(cha()) && !(goc in get(/databases/$(database)/documents/dsDon/$(ma)/anhNen/ds).data.goc));
+        }
       }
       // Lịch sử khách gửi yêu cầu và xác nhận: chỉ máy chủ ghi, không ai sửa được.
       match /lichSu/{id} {
@@ -359,6 +394,20 @@ service cloud.firestore {
             && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000;
           allow delete: if coThietKe() && (!existsAfter(/databases/$(database)/documents/dsTk/$(id)/ban/$(ban))
             || (isAdmin() && get(/databases/$(database)/documents/dsTk/$(id)).data.xoa == 'han'));
+        }
+      }
+      match /anhNen/ds {
+        function nay() { return get(/databases/$(database)/documents/dsTk/$(id)).data; }
+        allow get: if coThietKe();
+        allow create, update: if coThietKe() && nay().xoa == '' && dsAnhOk(['nk']) && daGhi(request.resource.data.nk, id, ['sua']);
+        allow delete: if isAdmin() && nay().xoa == 'han';
+        match /goc/{goc} {
+          // Giống bản vẽ: phải vừa ghi nhật ký mở file thì mới tải được ảnh.
+          allow get: if coThietKe() && nay().xoa != 'han'
+            && get(/databases/$(database)/documents/dsTk/$(id)/mo/$(request.auth.uid)).data.luc > request.time - duration.value(10, 'm');
+          allow list: if isAdmin();
+          allow create, update: if coThietKe() && nay().xoa == '' && gocOk(goc);
+          allow delete: if (isAdmin() && nay().xoa == 'han') || (coThietKe() && !(goc in get(/databases/$(database)/documents/dsTk/$(id)/anhNen/ds).data.goc));
         }
       }
       match /mo/{uid} {

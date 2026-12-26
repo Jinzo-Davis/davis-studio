@@ -228,7 +228,7 @@ ${nhacTiLe()}
 <label class="keo"><span>Độ rõ của ảnh<output id="amoo">${Math.round(a.mo * 100)}%</output></span><input type="range" id="amo" min="10" max="100" step="5" value="${Math.round(a.mo * 100)}"></label>
 <div class="o2"><button class="nut" data-khoa="h:${a.id}" data-giu="akhoa">${a.khoa ? 'Mở khóa ảnh' : 'Khóa ảnh'}</button><button class="nut" data-an="h:${a.id}" data-giu="aan">${a.an ? 'Hiện ảnh' : 'Ẩn ảnh'}</button></div></details></section>
 <section><h2>Khắc từ ảnh</h2><button class="nut" id="anet">Chuyển thành nét khắc</button><p class="mo nho">Tách nét từ ảnh rồi đặt đúng chỗ, đúng cỡ của ảnh.</p></section>
-<section><p class="mo nho">Ảnh không có trong file cắt và ảnh gửi khách. Ảnh chỉ nằm trong máy này: mở bản vẽ ở máy khác thì phải dán lại.</p></section>`;
+<section><p class="mo nho">Lưu vào kho, đơn hoặc mẫu demo thì ảnh đi theo, mở ở máy khác vẫn thấy. Ảnh không có trong file cắt và ảnh gửi khách.</p></section>`;
 }
 /** Mở màn tách nét; main.ts gắn vào. */
 export const noiNet = { mo: (_anh: Blob, _a: AnhNen) => {} };

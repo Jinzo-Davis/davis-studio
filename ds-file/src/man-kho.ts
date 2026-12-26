@@ -2,7 +2,7 @@
 import { dauKhu, dauMan } from './dau';
 import { khongDau } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
-import { bv, daLuuKho, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
+import { bv, daLuuKho, daSuaNet, luuAnhTheo, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
 import { $, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { anhCat } from './man-kho-cat';
@@ -72,16 +72,17 @@ noiKho.xuat = (ghi) => {
   if (k) void kho.ghiXuat(k.id, k.ten, ghi, toi!).catch(() => {});
 };
 noiKho.luu = async () => {
-  const k = bv.kho!, { hinh, giong } = bv;
+  const k = bv.kho!, { hinh, giong } = bv, chiAnh = !daSuaNet();
   if (!coHinh()) return false;
   try {
     const nd = await noiDung(hinh, giong);
     for (let tu = k.ban; ;) {
       bao('Đang lưu vào kho…');
       try {
-        const ban = await kho.luuTk(k.id, tu, nd, toi!);
-        daLuuKho({ ...k, ban }, hinh, giong);
-        bao(`Đã lưu đè "${k.ten}" trong kho.`);
+        // Chỉ đổi ảnh thì không tạo bản mới, để bản trước vẫn còn nguyên.
+        const ban = chiAnh ? tu : await kho.luuTk(k.id, tu, nd, toi!), a = await luuAnhTheo({ kho: k }, k.ten);
+        daLuuKho({ ...k, ban }, hinh, giong, a);
+        bao(`Đã lưu đè "${k.ten}" trong kho.${a.nhac}`);
         return true;
       } catch (e) {
         if (!(e instanceof kho.LechBan)) throw e;
@@ -90,8 +91,9 @@ noiKho.luu = async () => {
         if (con && c === 1) { tu = n.ban; continue; }
         if (c !== 0) return false;
         const ten = `${k.ten} (${toi!.ten})`.slice(0, 200);
-        daLuuKho({ ...(await kho.themTk({ ten, tm: n?.tm ?? 'mau' }, nd, toi!)), ten, cua: true }, hinh, giong);
-        bao(`Đã lưu thành file mới "${ten}", cùng thư mục với file cũ.`);
+        const moi: CuaKho = { ...(await kho.themTk({ ten, tm: n?.tm ?? 'mau' }, nd, toi!)), ten, cua: true }, a = await luuAnhTheo({ kho: moi }, ten, true);
+        daLuuKho(moi, hinh, giong, a);
+        bao(`Đã lưu thành file mới "${ten}", cùng thư mục với file cũ.${a.nhac}`);
         return true;
       }
     }
@@ -123,9 +125,10 @@ noiKho.moi = async (): Promise<boolean> => {
     try {
       bao('Đang lưu vào kho…');
       const nd = await noiDung(hinh, giong), k: CuaKho = de ? { id: cu!.id, ten: cu!.ten, cua: true, ban: await kho.luuTk(cu!.id, cu!.ban, nd, toi!) } : { ...(await kho.themTk({ ten, tm }, nd, toi!)), ten, cua: true };
+      const a = await luuAnhTheo({ kho: k }, k.ten, !de);
       mucGan = tm;
-      daLuuKho(k, hinh, giong);
-      bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Sửa tiếp thì bấm Ctrl+S là lưu vào file này.'}`);
+      daLuuKho(k, hinh, giong, a);
+      bao(`Đã lưu "${k.ten}" vào ${chuDuong(c, tm)}.${bv.don || bv.demo ? '' : ' Sửa tiếp thì bấm Ctrl+S là lưu vào file này.'}${a.nhac}`);
       return true;
     } catch (e) {
       nhac = e instanceof kho.LechBan ? 'File đó vừa có người khác đổi. Bấm lưu lại để xem bản mới nhất.' : `Chưa lưu được. ${nhacQuyen((e as Error).message)}`;

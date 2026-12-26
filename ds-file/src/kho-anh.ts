@@ -1,11 +1,12 @@
-// Ảnh đặt trên bản vẽ để đo và vẽ theo. Chỉ nằm trong máy này, không đưa lên máy chủ và không có trong file bản vẽ.
-import type { DuongCon } from '../../loi/hinh-hoc';
+// Ảnh đặt trên bản vẽ để đo và vẽ theo. Cất trong máy, và đi theo file khi lưu vào kho, đơn, mẫu demo. Không có trong nội dung bản vẽ.
+import { anhHoThem, type AnhNen } from '../../loi/ds-anh';
 import { dpiAnh } from '../../loi/co-anh';
 import { toi } from './dang-nhap';
+import { dayDsAnh, dayGoc, GOC_TOI_DA, taiDsAnh, taiGoc, type NoiAnh } from './may-chu-anh';
+import { ghiMo } from './may-chu-kho';
 import { khoDoc, khoGhi, khoGhiChac, khoKhoa, khoXoa } from './tep';
 
-/** Ô ảnh tính theo mm khi chưa xoay; `quay` là độ xoay quanh tâm, ngược chiều kim đồng hồ như các hình khác. */
-export interface AnhNen { id: string; goc: string; ten: string; x: number; y: number; w: number; h: number; quay: number; mo: number; /** Đã đúng cỡ thật. */ that?: boolean; khoa?: boolean; an?: boolean; /** Phần giữ lại sau khi cắt, theo tỉ lệ 0 đến 1 của ảnh gốc. Ảnh gốc còn nguyên nên bỏ cắt được. */ cat?: { x: number; y: number; w: number; h: number }; /** Đường viền sau khi cắt theo một hình, tính theo ô ảnh từ 0 đến 1; không có là chữ nhật. */ vien?: DuongCon[]; /** Lật ngang, trước khi xoay. */ lat?: boolean; nhom?: string }
+export type { AnhNen };
 interface Nha { luc: number; anh: AnhNen[] }
 /** Ảnh lớn hơn thì thu lại cho nhẹ, vẫn đủ nét để đo ảnh scan khổ A4. */
 const CANH = 3600, NGAY = 86_400_000, GIU = 60 * NGAY;
@@ -19,7 +20,10 @@ export function diaChi(goc: string, xong: () => void): string | 'loi' | 'cho' {
   void docGoc(goc).then((b) => { nguon.set(goc, b ? URL.createObjectURL(b) : 'loi'); }, () => { nguon.set(goc, 'loi'); }).then(xong);
   return 'cho';
 }
-export const docGoc = async (goc: string) => (await khoDoc<{ luc: number; anh: Blob }>(`anhgoc:${goc}`))?.anh;
+const trongMay = async (goc: string) => (await khoDoc<{ luc: number; anh: Blob }>(`anhgoc:${goc}`))?.anh;
+/** Ảnh đang tải từ máy chủ về. */
+const dangTai = new Map<string, Promise<Blob | undefined>>();
+export const docGoc = async (goc: string) => (await trongMay(goc)) ?? dangTai.get(goc);
 
 /** Cất ảnh vào máy. `mm` là bề rộng thật nếu file có ghi độ phân giải của máy scan. */
 export async function catAnh(f: Blob): Promise<{ goc: string; w: number; h: number; mm: number | null }> {
@@ -42,17 +46,72 @@ export async function catAnh(f: Blob): Promise<{ goc: string; w: number; h: numb
 }
 
 // ---- Ảnh đi theo đơn, file trong kho hoặc mẫu demo, riêng từng tài khoản
-interface CoNha { don?: { ma: string }; kho?: { id: string }; demo?: { id: string } }
-const nhaCua = (b: CoNha) => { const n = b.don ? `don:${b.don.ma}` : b.kho ? `kho:${b.kho.id}` : b.demo ? `demo:${b.demo.id}` : ''; return n && `anhcua:${toi?.uid ?? ''}:${n}`; };
+/** Tải sẵn về máy các ảnh chưa có. Hỏng thì lần mở sau tải lại. */
+function taiVe(n: NoiAnh, gocs: string[]) {
+  for (const goc of new Set(gocs)) if (!dangTai.has(goc)) {
+    const p = (async () => {
+      const co = await trongMay(goc).catch(() => undefined), b = co ? null : await taiGoc(n, goc).catch(() => null);
+      if (!b) return co;
+      const anh = new Blob([b]);
+      await khoGhi(`anhgoc:${goc}`, { luc: Date.now(), anh }).catch(() => {});
+      return anh;
+    })();
+    dangTai.set(goc, p);
+    void p.then((b) => { if (!b) dangTai.delete(goc); else if (nguon.get(goc) === 'loi') nguon.delete(goc); });
+  }
+}
+/** Thu ảnh cho vừa một tài liệu trên máy chủ. Mã hóa lại nên không còn thông tin nơi chụp trong ảnh. */
+async function nenGoc(f: Blob): Promise<Uint8Array> {
+  const b = await createImageBitmap(f);
+  try {
+    for (const [canh, q] of [[2600, 0.88], [2600, 0.75], [2000, 0.75], [1500, 0.7], [1000, 0.6]]) {
+      const k = Math.min(1, canh / Math.max(b.width, b.height)), c = new OffscreenCanvas(Math.max(1, Math.round(b.width * k)), Math.max(1, Math.round(b.height * k))), g = c.getContext('2d')!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(b, 0, 0, c.width, c.height);
+      let r = await c.convertToBlob({ type: 'image/webp', quality: q });
+      if (r.type !== 'image/webp') { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); r = await c.convertToBlob({ type: 'image/jpeg', quality: q }); } // Safari
+      if (r.size <= GOC_TOI_DA) return new Uint8Array(await r.arrayBuffer());
+    }
+  } finally { b.close(); }
+  throw new Error('Ảnh quá nặng để lưu theo file.');
+}
+
+export interface CoNha { don?: { ma: string }; kho?: { id: string }; demo?: { id: string } }
+const noiCua = (b: CoNha): NoiAnh | null => (b.don ? { c: 'dsDon', id: b.don.ma } : b.kho ? { c: 'dsTk', id: b.kho.id } : b.demo ? { c: 'dsDemo', id: b.demo.id } : null);
+export const nhaCua = (b: CoNha) => { const n = b.don ? `don:${b.don.ma}` : b.kho ? `kho:${b.kho.id}` : b.demo ? `demo:${b.demo.id}` : ''; return n && `anhcua:${toi?.uid ?? ''}:${n}`; };
 /** Danh sách đã ghi gần nhất của từng nhà, để chỉ ghi khi có đổi. */
 const daGhi = new Map<string, AnhNen[]>();
-export async function docNha(b: CoNha): Promise<AnhNen[]> {
-  const k = nhaCua(b);
-  if (!k) return [];
-  const n = await khoDoc<Nha>(k).catch(() => undefined), anh = n?.anh ?? [];
-  daGhi.set(k, anh);
+/** `co`: mã các ảnh đang có trên máy chủ; không có là chưa hỏi được, khi đó dùng ảnh đã nhớ trong máy. */
+export async function docNha(b: CoNha): Promise<{ anh: AnhNen[]; co?: string[] }> {
+  const k = nhaCua(b), noi = noiCua(b);
+  if (!noi) return { anh: [] };
+  const [n, ds] = await Promise.all([khoDoc<Nha>(k).catch(() => undefined), taiDsAnh(noi).catch(() => undefined)]);
+  if (ds) taiVe(noi, ds.goc);
+  const anh = ds?.anh ?? n?.anh ?? [];
+  daGhi.set(k, n?.anh ?? []);
   if (n && Date.now() - n.luc > NGAY) await khoGhi(k, { ...n, luc: Date.now() }).catch(() => {});
-  return anh;
+  return { anh, co: ds === undefined ? undefined : ds?.anh.map((a) => a.id) ?? [] };
+}
+export interface DaLuuAnh { /** Danh sách đang có trên máy chủ; null là chưa lưu được. */ anh: AnhNen[] | null; co?: string[]; /** Ảnh người khác thêm trong lúc mình đang sửa. */ them: AnhNen[]; nhac: string }
+/** Đưa ảnh lên theo file. `co` là các ảnh đã có lúc mở; null là thay hẳn ảnh cũ của file đó. */
+export async function dayAnh(b: CoNha, ten: string, anh: AnhNen[], co: string[] | null): Promise<DaLuuAnh> {
+  const noi = noiCua(b)!;
+  try {
+    const nay = await taiDsAnh(noi), them = co ? anhHoThem(anh, nay?.anh ?? [], co) : [], het = [...anh, ...them], len = new Set(nay?.goc), goc: string[] = [];
+    if (!het.length && !nay?.anh.length) return { anh: het, co: [], them, nhac: '' };
+    let mat = 0;
+    for (const g of new Set(het.map((a) => a.goc))) {
+      if (!len.has(g)) { const f = await docGoc(g); if (!f) { mat++; continue; } await dayGoc(noi, g, await nenGoc(f)); }
+      goc.push(g);
+    }
+    await dayDsAnh(noi, ten, het, goc, nay?.goc ?? [], toi!);
+    if (them.length && noi.c === 'dsTk') await ghiMo({ id: noi.id, ten }, toi!, 'Ảnh người khác vừa thêm').catch(() => {});
+    if (them.length) taiVe(noi, them.map((a) => a.goc));
+    return { anh: het, co: het.map((a) => a.id), them, nhac: (them.length ? ` Có thêm ${them.length} ảnh người khác vừa đặt vào.` : '') + (mat ? ` ${mat} ảnh không còn trong máy nên không lưu theo được.` : '') };
+  } catch (e) {
+    const s = (e as Error).message;
+    return { anh: null, co: co ?? undefined, them: [], nhac: ` Riêng ảnh chưa lưu theo được: ${toi?.quanTri && /quyền/.test(s) ? 'cần dán quy tắc mới vào Firebase.' : s} Nét vẽ đã lưu đủ.` };
+  }
 }
 export async function ghiNha(b: CoNha & { anh: AnhNen[] }): Promise<void> {
   const k = nhaCua(b);

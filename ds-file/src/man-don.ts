@@ -6,7 +6,7 @@ import { ghepDon, nhoTam } from '../../loi/chia-don';
 import { timMauDa } from '../../loi/mau-da';
 import { apSua, KHOA_THEM } from '../../loi/sua-khach';
 import { dung } from './cong-cu/chu';
-import { bv, daLuuDon, daSua, datLucDon, giuBan, hinhDemo, luu, maBan, moCuaDon, noiDon, sotLai, lam as veLaiBan, type CuaDon } from './ban-ve';
+import { bv, daLuuDon, daSua, datLucDon, giuBan, hinhDemo, luu, luuAnhTheo, maBan, moCuaDon, noiDon, sotLai, lam as veLaiBan, type CuaDon } from './ban-ve';
 import { $, bao, hoi, hoiForm, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { kieuDemo } from './man-anh';
@@ -96,10 +96,11 @@ async function taoDon1(): Promise<boolean> {
     let loiCat = '';
     if (con.length) try { await mc.ghiBanVe(ma, 'cat', ghiSvg(con, giong), null, toi!); } catch (e) { loiCat = (e as Error).message; }
     const d = await mc.docDon(ma), don = donTu({ ma, luc: d && d !== 'khac' ? d.luc : 0 }, demo, con, giong);
+    const a = await luuAnhTheo({ don }, ma, true);
     // Phần cắt chưa lưu được thì để trống dấu: lần bấm Lưu tới sẽ ghi lại.
-    daLuuDon(loiCat ? { ...don, dau: { ...don.dau!, cat: '' } } : don, tenDon({ ma, khach: t.khach }), hinh, giong);
+    daLuuDon(loiCat ? { ...don, dau: { ...don.dau!, cat: '' } } : don, tenDon({ ma, khach: t.khach }), hinh, giong, a);
     if (loiCat) return void hoi('Đã tạo đơn, chưa lưu được phần cắt', `${loiCat} Bản vẽ vẫn còn đủ trên màn hình. Bấm Lưu để lưu lại.`, ['Đã hiểu']);
-    bao(con.length ? `Đã tạo đơn ${ma}. Khách chỉ thấy ${demo.length} hình trong phần demo.` : `Đã tạo đơn ${ma}. Sửa tiếp thì bấm Ctrl+S là lưu vào đơn này.`);
+    bao((con.length ? `Đã tạo đơn ${ma}. Khách chỉ thấy ${demo.length} hình trong phần demo.` : `Đã tạo đơn ${ma}. Sửa tiếp thì bấm Ctrl+S là lưu vào đơn này.`) + a.nhac);
   }, { so: chon.length, con: hien.length - chon.length, sot: chon.length > 1 ? sotLai(chon).length : 0 });
 }
 
@@ -129,8 +130,9 @@ noiDon.luu = async () => {
     if (ghiCat) await mc.ghiBanVe(d.ma, 'cat', ghiSvg(hc, giong), null, toi!);
     if (ghiDemo) await mc.ghiBanVe(d.ma, 'demo', ghiSvg(hd, KHONG_GIONG), await anhCua(hd), toi!);
     const sau = await mc.docDon(d.ma), luc = sau && sau !== 'khac' ? sau.luc : 0;
-    daLuuDon(d.phan ? { ...d, luc } : { ...sauLuu, luc, web: ghiDemo ? undefined : d.web, ...(giuDemo ? { dau: { ...dau, demo: d.dau?.demo ?? '' } } : {}) }, ten, hinh, giong);
-    bao(giuDemo ? `Đã lưu phần cắt của đơn ${d.ma}. Demo khách đã chốt giữ nguyên.` : `Đã lưu vào đơn ${d.ma}.`);
+    const a = await luuAnhTheo({ don: d }, d.ma);
+    daLuuDon(d.phan ? { ...d, luc } : { ...sauLuu, luc, web: ghiDemo ? undefined : d.web, ...(giuDemo ? { dau: { ...dau, demo: d.dau?.demo ?? '' } } : {}) }, ten, hinh, giong, a);
+    bao(giuDemo ? `Đã lưu phần cắt của đơn ${d.ma}. Demo khách đã chốt giữ nguyên.${a.nhac}` : `Đã lưu vào đơn ${d.ma}.${a.nhac}`);
     return true;
   } catch (e) { await hoi('Chưa lưu được', `${nhacQuyen((e as Error).message)} Bản vẽ vẫn còn nguyên trên màn hình.`, ['Đóng']); return false; }
 };

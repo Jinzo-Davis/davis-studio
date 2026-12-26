@@ -1,6 +1,6 @@
 # Thử: dán ảnh vào bản vẽ để đo và vẽ theo
 
-Không cần dán quy tắc Firebase.
+Muốn ảnh đi theo file sang máy khác thì cần dán quy tắc mới một lần: chép hết file [firebase/firestore.rules](../firebase/firestore.rules), vào [Firebase](https://console.firebase.google.com/project/davis-studio/firestore/rules), xóa nội dung cũ, dán vào, bấm **Publish**. Chưa dán thì nét vẽ vẫn lưu như thường, app báo riêng phần ảnh chưa lưu theo được.
 
 1. Chép một ảnh, vào bản vẽ bấm **Ctrl+V** (máy Mac **⌘+V**), hoặc kéo thả file ảnh vào. Ảnh nằm trên bản vẽ, app không tự tách nét.
 2. Cắt ảnh, một trong ba cách. Cắt nhầm thì bấm **Bỏ cắt, lấy lại cả ảnh**.
@@ -14,6 +14,15 @@ Không cần dán quy tắc Firebase.
 5. Bấm **Xuất cho RDWorks** và **Ảnh gửi khách**: không được thấy ảnh.
 6. Chọn ảnh, bấm **Chuyển thành nét khắc**, rồi **Đưa vào bản vẽ**: nét nằm đúng chỗ và đúng cỡ của ảnh.
 
-Ảnh chỉ nằm trong máy đang vẽ, theo từng tài khoản. Bản vẽ hơn 60 ngày không mở thì ảnh tự dọn; nét vẽ không ảnh hưởng.
+## Ảnh đi theo file
+1. Lưu bản vẽ có ảnh vào Kho thiết kế hoặc vào đơn, rồi mở ở máy khác: ảnh nằm đúng chỗ, đúng cỡ.
+2. Chỉ dời ảnh rồi bấm **Lưu**: app lưu riêng phần ảnh, bản trước của file không bị thay.
+3. Hai người cùng thêm ảnh vào một file: ai lưu sau cũng giữ ảnh của người kia.
+
+- Ai mở được file hoặc đơn thì mới thấy ảnh của nó. Khách và thợ cắt không thấy.
+- Ảnh trên máy chủ được thu nhẹ, dưới 900 KB mỗi ảnh. Máy đã dán ảnh vẫn giữ bản nét hơn.
+- Lấy lại **Bản trước** thì nét vẽ về bản cũ, ảnh giữ như hiện tại.
+- Bản vẽ chưa lưu vào kho, đơn hay mẫu demo, hoặc lưu ra file trên máy, thì ảnh chỉ nằm trong máy đó.
+- Xóa hẳn đơn, file hoặc mẫu thì ảnh trên máy chủ mất theo.
 
 Ảnh scan phẳng đo chính xác hơn. Ảnh chụp nghiêng hoặc méo ở mép thì số đo sai theo.
