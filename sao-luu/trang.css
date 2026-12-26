@@ -17,12 +17,9 @@ button.chinh:hover:enabled { background: #34383c; }
 :focus-visible { outline: 2px solid var(--xanh); outline-offset: 1px; }
 .hang { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .hang > input[type=search], .hang > input[type=text] { flex: 1; min-width: 240px; }
-.ma { font: 600 21px/1.7 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; }
-#nhap { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; }
 [role=alert] { color: var(--do); font-weight: 500; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 9px 8px; border-bottom: 1px solid var(--vien); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 th { color: var(--mo); font-weight: 500; font-size: 13px; }
 td:last-child { width: 1%; white-space: nowrap; }
 td small { display: block; color: var(--mo); }
-@media print { body { background: #fff; } .khong-in { display: none !important; } section { border: 0; padding: 0; } .ma { font-size: 24px; } }

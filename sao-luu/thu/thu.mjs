@@ -32,13 +32,12 @@ const may = createServer(async (q, r) => {
 }).listen(0); await new Promise((x) => may.once('listening', x));
 let chan = null;
 const M = `http://127.0.0.1:${may.address().port}`, O = process.env.O ?? mkdtempSync(join(tmpdir(), 'sao-luu-')), P = 'sl-nguon';
-const { ma, chung } = await (async () => { const { taoMa, thanh64 } = await import(new URL('../../loi/khoa-sao-luu.ts', import.meta.url)); const k = await taoMa(); return { ma: k.ma, chung: thanh64(k.chung) }; })();
 copyFileSync(join(RA, 'sao-luu.mjs'), join(O, 'sao-luu.mjs')); copyFileSync(join(RA, 'mo-ban-sao.html'), join(O, 'mo-ban-sao.html'));
-const cauHinh = (o = {}) => writeFileSync(join(O, 'cau-hinh.json'), JSON.stringify({ duAn: P, khoAnh: 'kho-thu', khoaChung: chung, bao: `${M}/bao`, maBao: 'm'.repeat(64), ...o })); cauHinh();
+const cauHinh = (o = {}) => writeFileSync(join(O, 'cau-hinh.json'), JSON.stringify({ duAn: P, khoAnh: 'kho-thu', bao: `${M}/bao`, maBao: 'm'.repeat(64), ...o })); cauHinh();
 const chayNode = (args, env = {}) => { const c = spawn(process.execPath, args, { env: { ...process.env, SAO_LUU_THU: M, SAO_LUU_THU_ANH: M, SAO_LUU_TRONG: '0', ...env } }); let ra = ''; c.stdout.on('data', (x) => { ra += x; }); c.stderr.on('data', (x) => { ra += x; }); return Object.assign(new Promise((x) => c.on('close', (tt) => x({ tt, ra }))), { c }); };
 const dem = (ngay, env) => chayNode([join(O, 'sao-luu.mjs')], { SAO_LUU_NAY: String(Date.parse(`${ngay}T19:00:00Z`)), ...env });
 let so = 0; const ok = (s) => console.log(`${++so}. ${s}`);
-const khoiPhuc = async (chon, m = ma, dich = 'sl-dich') => { await xoaHet(dich); await fetch(`${AU}/emulator/v1/projects/${dich}/accounts`, { method: 'DELETE' }); anhDich.clear(); writeFileSync(join(O, '..', 'kd.json'), JSON.stringify({ project_id: dich })); return chayNode([join(RA, 'khoi-phuc.mjs'), O, join(O, '..', 'kd.json'), ...(chon ? [chon] : [])], { SAO_LUU_THU: F, SAO_LUU_THU_AUTH: AU, MA_KHOI_PHUC: m }); };
+const khoiPhuc = async (chon, dich = 'sl-dich') => { await xoaHet(dich); await fetch(`${AU}/emulator/v1/projects/${dich}/accounts`, { method: 'DELETE' }); anhDich.clear(); writeFileSync(join(O, '..', 'kd.json'), JSON.stringify({ project_id: dich })); return chayNode([join(RA, 'khoi-phuc.mjs'), O, join(O, '..', 'kd.json'), ...(chon ? [chon] : [])], { SAO_LUU_THU: F, SAO_LUU_THU_AUTH: AU }); };
 const demMoi = () => { const bo = readdirSync(O).filter((x) => x.startsWith('bo-')).sort().at(-1); return `${bo}/${readdirSync(join(O, bo)).filter((x) => /^dem-.*Z\.json$/.test(x)).sort().at(-1)}`; };
 
 // ---- Dữ liệu giống thật: file kho nhiều trang, ảnh trên bản vẽ, đơn, demo, file cắt, font, nhật ký
@@ -62,11 +61,11 @@ const g1 = await tatCa(P);
 
 let r = await dem('2027-01-04'); A.equal(r.tt, 0, r.ra); A.equal(baoCao.at(-1).ok, true); A.equal(baoCao.at(-1).so, g1.size + 2); A.equal(baoCao.at(-1).ma, `Bearer ${'m'.repeat(64)}`);
 const d1 = demMoi(); ok(`Đêm đầu: ${g1.size + 2} mục, ${baoCao.at(-1).mb} MB`);
-for (const t of readdirSync(O, { recursive: true })) { if (/\.(goi|ml|json|txt)$/.test(t)) { const b = readFileSync(join(O, t), 'latin1'); for (const x of ['0912345678', 'DV-1001', Buffer.from('Mẫu ví').toString('latin1'), Buffer.from('Anh Bảo').toString('latin1'), 'M0 0H100']) A.ok(!b.includes(x), `${t} lộ ${x}`); } } ok('Trên đĩa không có tên file, mã đơn, số điện thoại hay nét vẽ');
-if (process.env.CHI_DEM_DAU) { console.log(JSON.stringify({ O, ma })); process.exit(); }
+A.match(readFileSync(join(O, 'ma-bao.txt'), 'utf8'), /^[0-9a-f]{64}\n$/); ok('Tự tạo mã báo tình hình');
+if (process.env.CHI_DEM_DAU) { console.log(JSON.stringify({ O })); process.exit(); }
 r = await khoiPhuc(); A.equal(r.tt, 0, r.ra); giongHet(g1, await tatCa('sl-dich'), 'khôi phục đêm đầu'); A.deepEqual([...anhDich].map(([k, v]) => [k, v.toString()]).sort(), [...anh].map(([k, v]) => [k, v.b.toString()]).sort());
 const tkd = (await goi(`${AU}/identitytoolkit.googleapis.com/v1/projects/sl-dich/accounts:query`, {})).userInfo; A.equal(tkd[0].localId, 'u1'); A.equal(tkd[0].email, 'thu@x.vn'); ok('Khôi phục toàn bộ lên dự án trống: giống hệt từng mục, từng ảnh, tài khoản giữ nguyên mã');
-r = await chayNode([join(RA, 'khoi-phuc.mjs'), O, join(O, '..', 'kd.json')], { SAO_LUU_THU: F, MA_KHOI_PHUC: ma }); A.equal(r.tt, 1); A.match(r.ra, /đã có dữ liệu/); ok('Dự án đã có dữ liệu thì từ chối khôi phục');
+r = await chayNode([join(RA, 'khoi-phuc.mjs'), O, join(O, '..', 'kd.json')], { SAO_LUU_THU: F }); A.equal(r.tt, 1); A.match(r.ra, /đã có dữ liệu/); ok('Dự án đã có dữ liệu thì từ chối khôi phục');
 
 r = await dem('2027-01-05'); A.equal(r.tt, 0, r.ra); A.equal(baoCao.at(-1).them, 0); A.equal(baoCao.at(-1).xoa, 0); ok('Đêm không có gì đổi: không tải gì thêm');
 const B2 = uid(5555);
@@ -105,5 +104,4 @@ cpSync(join(O, 'bo-2027-02'), join(O, 'bo-2026-02'), { recursive: true }); const
 r = await dem('2027-02-12'); A.equal(r.tt, 0, r.ra); A.match(baoCao.at(-1).nhac, /bo-2027-01 không đủ/); A.ok(readdirSync(O).includes('bo-2026-02')); ok('Bộ gần đây bị hỏng: không dọn bộ cũ, có nhắc');
 r = await khoiPhuc(demMoi().replace(/^bo-2027-02.*/, () => `bo-2027-01/${readdirSync(join(O, 'bo-2027-01')).filter((x) => /^dem-/.test(x)).sort().at(-1)}`)); A.notEqual(r.tt, 0); A.match(r.ra, /bị hỏng/); ok('Gói bị sửa một byte: khôi phục báo hỏng, không im lặng');
 unlinkSync(join(O, 'bo-2027-02', readdirSync(join(O, 'bo-2027-02')).find((x) => x.endsWith('.ml')))); r = await dem('2027-02-20'); A.equal(r.tt, 1); A.match(baoCao.at(-1).loi, /bị hỏng hoặc bị xóa/); ok('Kiểm hằng tuần: gói bị xóa trên NAS thì báo lỗi');
-r = await khoiPhuc(d3, (await (await import(new URL('../../loi/khoa-sao-luu.ts', import.meta.url))).taoMa()).ma); A.notEqual(r.tt, 0); ok('Sai mã khôi phục: không mở được');
 may.close(); if (!process.env.O) rmSync(O, { recursive: true }); console.log('ĐÚNG HẾT'); process.exit();

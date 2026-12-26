@@ -1,10 +1,10 @@
-// Chạy mỗi đêm trên NAS: chép phần mới của Firestore và ảnh Studio về, khóa lại rồi mới ghi ra đĩa.
+// Chạy mỗi đêm trên NAS: chép phần mới của Firestore và ảnh Studio về, nén lại rồi ghi ra đĩa.
 // Chỉ đọc từ Firebase. Không in tên file, mã đơn hay số điện thoại ra nhật ký.
 import { createSign, randomBytes } from 'node:crypto';
 import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, statfs, utimes } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bamDuong, bamHex, khoaGoi, nen, tu64 } from '../loi/khoa-sao-luu';
+import { bamHex, nen } from '../loi/goi-sao-luu';
 
 const O = process.env.SAO_LUU_O ?? dirname(fileURLToPath(import.meta.url)), THU = process.env.SAO_LUU_THU; // THU: địa chỉ trình giả lập
 const FS = THU ? `${THU}/v1` : 'https://firestore.googleapis.com/v1', GCS = process.env.SAO_LUU_THU_ANH ?? 'https://storage.googleapis.com', VE = process.env.SAO_LUU_THU_VE ?? 'https://oauth2.googleapis.com/token';
@@ -92,8 +92,8 @@ function nhe(p, f) {
   return Object.keys(m).length && JSON.stringify(m).length <= 3000 ? m : undefined;
 }
 class DongGoi {
-  dong = []; ml = []; co = 0; hang = Promise.resolve(); so;
-  constructor(bo, dau, chung, so, muoi, soLuu) { Object.assign(this, { bo, dau, chung, so, muoi, soLuu }); }
+  dong = []; ml = []; co = 0; hang = Promise.resolve(); so = 0;
+  constructor(bo, dau, soLuu) { Object.assign(this, { bo, dau, soLuu }); }
   them(t) { this.hang = this.hang.then(async () => {
     const b = Buffer.from(`${JSON.stringify(t)}\n`);
     this.ml.push([t.p, t.u, this.co, b.length - 1, nhe(t.p, t.f)]); this.dong.push(b); this.co += b.length;
@@ -103,10 +103,9 @@ class DongGoi {
     if (!this.ml.length) return;
     const { ml, dong } = this; this.ml = []; this.dong = []; this.co = 0;
     const ten = `${this.dau}-${String(++this.so).padStart(5, '0')}`, noiO = join(O, this.bo);
-    const g = await khoaGoi(this.chung, await nen(Buffer.concat(dong)), `${this.bo}/${ten}.goi`), m = await khoaGoi(this.chung, await nen(Buffer.from(ml.map((x) => JSON.stringify(x)).join('\n'))), `${this.bo}/${ten}.ml`);
+    const g = await nen(Buffer.concat(dong)), m = await nen(Buffer.from(ml.map((x) => JSON.stringify(x)).join('\n')));
     await ghi(join(noiO, `${ten}.goi`), g); await ghi(join(noiO, `${ten}.ml`), m);
-    const ds = []; for (const x of ml) ds.push([await bamDuong(this.muoi, x[0]), x[1]]);
-    await this.soLuu({ ten, bam: await bamHex(g), bamMl: await bamHex(m), so: ml.length, co: g.length + m.length, ds });
+    await this.soLuu({ ten, bam: await bamHex(g), bamMl: await bamHex(m), so: ml.length, co: g.length + m.length, ds: ml.map((x) => [x[0], x[1]]) });
   }
   xong() { this.hang = this.hang.then(() => this.day()); return this.hang; }
 }
@@ -124,8 +123,7 @@ async function kiemBo(bo) {
 const cacBo = async () => (await readdir(O, { withFileTypes: true })).filter((d) => d.isDirectory() && /^bo-\d{4}-\d{2}$/.test(d.name)).map((d) => d.name).sort();
 
 async function chay(ch, kq) {
-  const goc = `projects/${ch.duAn}/databases/(default)/documents`, chung = tu64(ch.khoaChung);
-  if (chung.length !== 32) throw new Loi('Khóa trong cau-hinh.json không đúng.');
+  const goc = `projects/${ch.duAn}/databases/(default)/documents`;
   const d = await statfs(O);
   if (d.bavail * d.bsize < TRONG) throw new Loi(`Ổ NAS chỉ còn ${Math.round((d.bavail * d.bsize) / 1024 / MB)} GB trống, cần ít nhất ${TRONG / 1024 / MB} GB.`);
   // Tháng tính theo giờ Việt Nam. Sang tháng thì làm một bộ đầy đủ mới, bộ cũ để nguyên.
@@ -133,9 +131,7 @@ async function chay(ch, kq) {
   await mkdir(o, { recursive: true });
   for (const t of await readdir(o)) if (t.endsWith('.tam')) await rm(join(o, t), { force: true });
   const pSo = join(o, 'so.json'), pTien = join(o, 'tien-do.txt');
-  const so = await docJson(pSo, { muoi: randomBytes(16).toString('hex'), khoa: ch.khoaChung, dem: '', ds: {} });
-  if (so.khoa !== ch.khoaChung) throw new Loi('Khóa trong cau-hinh.json đã đổi giữa tháng. Đổi tên thư mục bộ tháng này rồi chạy lại để làm bộ mới.');
-  if (!so.dem && !Object.keys(so.ds).length && !(await stat(pSo).catch(() => null))) await ghi(pSo, JSON.stringify(so));
+  const so = await docJson(pSo, { dem: '', ds: {} });
   // Lần trước dừng giữa chừng: các gói đã ghi xong vẫn dùng tiếp.
   const goiMoi = [], co = new Map(Object.entries(so.ds));
   const nhan = (g) => { goiMoi.push({ ten: g.ten, bam: g.bam, bamMl: g.bamMl, so: g.so }); for (const [h, u] of g.ds) co.set(h, u); kq.co += g.co; };
@@ -145,14 +141,13 @@ async function chay(ch, kq) {
   // Dòng cuối bị cắt dở thì ghi lại sổ cho sạch.
   if (goiMoi.length) { const sach = cu.split('\n').filter((s) => { try { return JSON.parse(s).sau === so.dem; } catch { return false; } }); await ghi(pTien, `${sach.join('\n')}\n`); }
   const soLuu = async (g) => { const f = await open(pTien, 'a'); try { await f.writeFile(`${JSON.stringify({ sau: so.dem, ...g })}\n`); await f.sync(); } finally { await f.close(); } nhan(g); };
-  const dau = `g${new Date(nay()).toISOString().replace(/[-:]|\.\d+/g, '')}`, dg = new DongGoi(bo, dau, chung, 0, so.muoi, soLuu);
+  const dau = `g${new Date(nay()).toISOString().replace(/[-:]|\.\d+/g, '')}`, dg = new DongGoi(bo, dau, soLuu);
 
   let cuoi;
   for (let vong = 1; ; vong++) {
     if (vong > 8) throw new Loi('Dữ liệu đổi liên tục nên chưa chốt được bản sao. Đêm mai chạy tiếp.');
-    const batDau = Date.now(), { ds, moc } = await doHet(goc), anh = await doAnh(ch.khoAnh), het = new Map([...ds, ...anh]), can = [], hs = new Set();
-    for (const [p, u] of het) { const h = await bamDuong(so.muoi, p); hs.add(h); if (co.get(h) !== u) can.push(p); }
-    cuoi = { moc, hs, so: het.size };
+    const batDau = Date.now(), { ds, moc } = await doHet(goc), anh = await doAnh(ch.khoAnh), het = new Map([...ds, ...anh]), can = [...het].filter(([p, u]) => co.get(p) !== u).map(([p]) => p);
+    cuoi = { moc, het, so: het.size };
     if (!can.length) break;
     await noiRa(`Vòng ${vong}: có ${het.size} mục, cần chép ${can.length}.`);
     const viec = [], tl = can.filter((p) => !p.startsWith(STUDIO));
@@ -176,14 +171,14 @@ async function chay(ch, kq) {
     await dg.xong();
     if (hong) throw hong;
   }
-  const xoa = [...co.keys()].filter((h) => !cuoi.hs.has(h)), them = goiMoi.reduce((a, g) => a + g.so, 0);
+  const xoa = [...co.keys()].filter((p) => !cuoi.het.has(p)), them = goiMoi.reduce((a, g) => a + g.so, 0);
   // Không bao giờ đè lên một đêm đã có, và tên luôn sau đêm trước để ghép đúng thứ tự.
   const tenLuc = (ms) => `dem-${new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '')}.json`, daCo = (await readdir(o)).filter((t) => /^dem-/.test(t)).sort().at(-1) ?? '';
   let ms = Date.parse(cuoi.moc);
   while (tenLuc(ms) <= daCo) ms += 1000;
   const tenDem = tenLuc(ms);
-  await ghi(join(o, tenDem), JSON.stringify({ ban: 1, bo, luc: cuoi.moc, muoi: so.muoi, goi: goiMoi, xoa, so: cuoi.so }));
-  for (const h of xoa) co.delete(h);
+  await ghi(join(o, tenDem), JSON.stringify({ ban: 1, bo, luc: cuoi.moc, goi: goiMoi, xoa, so: cuoi.so }));
+  for (const p of xoa) co.delete(p);
   await ghi(pSo, JSON.stringify({ ...so, dem: tenDem, ds: Object.fromEntries(co) }));
   await rm(pTien, { force: true });
   Object.assign(kq, { ok: true, bo, so: cuoi.so, them, xoa: xoa.length });
@@ -210,10 +205,18 @@ async function chanTrung() {
   return async () => { clearInterval(t); await rm(p, { force: true }); };
 }
 
+/** Mã báo tình hình tự sinh lần đầu; anh dán mã này vào Vercel. `cau-hinh.json` chỉ cần khi muốn đổi mặc định. */
+async function cauHinh() {
+  const p = join(O, 'ma-bao.txt');
+  let ma = (await readFile(p, 'utf8').catch(() => '')).trim();
+  if (!ma) { ma = randomBytes(32).toString('hex'); await ghi(p, `${ma}\n`); await noiRa('Đã tạo ma-bao.txt.'); }
+  return { duAn: 'davis-studio', khoAnh: 'davis-studio.firebasestorage.app', bao: 'https://davis-studio.vercel.app/api/sao-luu-bao', maBao: ma, ...(await docJson(join(O, 'cau-hinh.json'), {})) };
+}
+
 const kq = { ok: false, co: 0 }, tu = Date.now();
 let ch = null, mo = null, trung = false;
 try {
-  ch = await docJson(join(O, 'cau-hinh.json'));
+  ch = await cauHinh();
   if (!THU) khoa = await docJson(join(O, 'khoa-doc.json'));
   if (khoa && khoa.project_id !== ch.duAn) throw new Loi('Chìa khóa đọc không phải của dự án này.');
   mo = await chanTrung();

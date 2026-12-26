@@ -1,6 +1,6 @@
 // Mở bản sao lưu ngay trên máy: chọn đêm, tìm file, tải về. Không cần app hay Firebase.
 import { banVeNen, cacDem, dungDem, ghepPhan, gio, kemAnh, moKho, n, s, STUDIO, type DocTep, type Muc, type TaiLieu } from '../loi/bo-sao-luu';
-import { hatTuMa, khoaTuHat, tu64 } from '../loi/khoa-sao-luu';
+import { tu64 } from '../loi/goi-sao-luu';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const khongDau = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -24,9 +24,9 @@ $<HTMLInputElement>('tm').onchange = () => {
 $('mo').onclick = async () => {
   baoLoi(null); $('b3').hidden = true; const nut = $<HTMLButtonElement>('mo'); nut.disabled = true;
   try {
-    const k = await khoaTuHat(await hatTuMa($<HTMLInputElement>('nhap').value)), [bo, t] = $<HTMLSelectElement>('dem').value.split('/');
-    const r = await dungDem(docTep, k, bo, t, cacDem([...tep.keys()]).filter((d) => d.bo === bo).map((d) => d.tep), (x, y) => { $('tin').textContent = `Đang mở mục lục ${x}/${y}…`; });
-    ds = r.ds; const mo = moKho(docTep, k, bo, r.goi);
+    const [bo, t] = $<HTMLSelectElement>('dem').value.split('/');
+    const r = await dungDem(docTep, bo, t, cacDem([...tep.keys()]).filter((d) => d.bo === bo).map((d) => d.tep), (x, y) => { $('tin').textContent = `Đang mở mục lục ${x}/${y}…`; });
+    ds = r.ds; const mo = moKho(docTep, bo, r.goi);
     dung(async (d) => { const m = ds.get(d); return m ? mo(m) : null; });
     $('b3').hidden = false; $('tin').textContent = `Bản sao có ${ds.size.toLocaleString('vi-VN')} mục, đã đọc đủ.`; veLoc();
   } catch (e) { $('tin').textContent = ''; baoLoi(e); } finally { nut.disabled = false; }

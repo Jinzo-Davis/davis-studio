@@ -1,10 +1,9 @@
 // Đưa một bản sao lưu lên một dự án Firebase MỚI, còn trống. Không chạy được trên dự án đã có dữ liệu.
-// node khoi-phuc.mjs <thư mục sao lưu> <file chìa khóa của dự án mới> [bo-YYYY-MM/dem-….json] ; mã khôi phục nhập khi được hỏi.
+// node khoi-phuc.mjs <thư mục sao lưu> <file chìa khóa của dự án mới> [bo-YYYY-MM/dem-….json]
 import { createSign, randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
-import { hatTuMa, khoaTuHat, tu64 } from '../loi/khoa-sao-luu';
+import { tu64 } from '../loi/goi-sao-luu';
 import { cacDem, dungDem, moKho, s, STUDIO } from '../loi/bo-sao-luu';
 
 const THU = process.env.SAO_LUU_THU, THU_VE = process.env.SAO_LUU_THU_AUTH, GCS = process.env.SAO_LUU_THU_ANH ?? 'https://storage.googleapis.com';
@@ -38,11 +37,9 @@ if (co.collectionIds?.length) dung(`Dự án ${khoa.project_id} đã có dữ li
 const bo = (await readdir(O)).filter((x) => /^bo-/.test(x)), ten = (await Promise.all(bo.map(async (b) => (await readdir(join(O, b))).map((t) => `${b}/${t}`)))).flat(), dem = cacDem(ten);
 const d = chon ? dem.find((x) => `${x.bo}/${x.tep}` === chon) : dem[0];
 if (!d) dung('Không thấy bản sao nào trong thư mục này.');
-let ma = process.env.MA_KHOI_PHUC;
-if (!ma) { const r = createInterface({ input: process.stdin, output: process.stdout }); ma = await r.question('Mã khôi phục: '); r.close(); }
-const k = await khoaTuHat(await hatTuMa(ma)), doc = (p) => readFile(join(O, p)).then((b) => new Uint8Array(b), () => null);
+const doc = (p) => readFile(join(O, p)).then((b) => new Uint8Array(b), () => null);
 console.log(`Bản sao lúc ${new Date(d.luc).toLocaleString('vi-VN')}, đưa lên ${khoa.project_id}.`);
-const { ds, goi: cacGoi } = await dungDem(doc, k, d.bo, d.tep, dem.filter((x) => x.bo === d.bo).map((x) => x.tep)), mo = moKho(doc, k, d.bo, cacGoi);
+const { ds, goi: cacGoi } = await dungDem(doc, d.bo, d.tep, dem.filter((x) => x.bo === d.bo).map((x) => x.tep)), mo = moKho(doc, d.bo, cacGoi);
 
 let lo = [], co1 = 0, xong = 0;
 const day = async () => { if (lo.length) await goi(`${FS}/${goc}:commit`, { writes: lo }); xong += lo.length; lo = []; co1 = 0; process.stdout.write(`\r${xong} / ${ds.size}`); };

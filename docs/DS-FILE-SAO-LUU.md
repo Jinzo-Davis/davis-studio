@@ -1,8 +1,8 @@
 # Sao lưu mỗi đêm từ app về NAS
 
-2 giờ sáng NAS tự chép phần mới của DS File và Davis Studio về thư mục **DS-File-sao-luu**, khóa lại bằng mã của anh. NAS chỉ đọc từ Firebase, không ghi gì lên đó.
+2 giờ sáng NAS tự chép phần mới của DS File và Davis Studio về thư mục **DS-File-sao-luu**. NAS chỉ đọc từ Firebase, không ghi gì lên đó.
 
-Làm một lần, theo đúng thứ tự. Mục 1 đến 3 làm trên máy tính của anh, dùng Chrome bản mới.
+Làm một lần, theo đúng thứ tự. Bản sao **không mã hóa**: ai vào được thư mục này là đọc được hết, gồm cả tên và số điện thoại khách. Vì vậy chỉ mình anh được vào.
 
 ## 1. Kiểm NAS
 
@@ -13,17 +13,7 @@ Vào DSM bằng tài khoản quản trị, chụp gửi em hai chỗ:
 
 Mở **Package Center**, tìm **Container Manager** và cài. Không thấy thì dừng ở đây, báo em.
 
-## 2. Tạo mã khôi phục
-
-1. Giải nén bộ file em gửi, mở **tao-khoa.html** bằng Chrome.
-2. Bấm **Tạo mã khôi phục**, rồi **In mã**. In hai bản, cất ở hai nơi khác nhau.
-3. Gõ lại mã **từ bản in** vào ô kiểm tra.
-4. Bấm **Tải cau-hinh.json**.
-5. Chép **Mã báo tình hình**, dùng ở mục 5. Chưa đóng trang này trước khi xong mục 5.
-
-**Mất mã khôi phục thì không ai mở được bản sao.** Không gửi mã cho ai, kể cả em. Không chụp lưu trong điện thoại, không để trên NAS.
-
-## 3. Tạo chìa khóa chỉ đọc cho NAS
+## 2. Tạo chìa khóa chỉ đọc cho NAS
 
 1. Vào https://console.cloud.google.com/iam-admin/serviceaccounts?project=davis-studio
 2. Bấm **Create service account**, tên `sao-luu-nas`, bấm **Create and continue**.
@@ -33,11 +23,11 @@ Mở **Package Center**, tìm **Container Manager** và cài. Không thấy thì
 
 File này đọc được toàn bộ dữ liệu. Không gửi cho ai, không đưa lên GitHub. Nghi bị lộ thì vào lại tab **Keys** xóa khóa, rồi tạo khóa mới.
 
-## 4. Cài trên NAS
+## 3. Cài trên NAS
 
 1. **Control Panel → Shared Folder → Create**. Tên `DS-File-sao-luu`. Ở bước quyền: chỉ tài khoản của anh **Read/Write**, mọi người khác và nhóm `users` là **No Access**.
 2. Xem **Control Panel → User & Group → administrators**: chỉ nên có anh. Ai trong nhóm này cũng tự mở được thư mục.
-3. Chép bốn file vào thư mục đó: `sao-luu.mjs`, `mo-ban-sao.html`, `cau-hinh.json`, `khoa-doc.json`.
+3. Chép ba file vào thư mục đó: `sao-luu.mjs`, `mo-ban-sao.html`, `khoa-doc.json`.
 4. **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script**.
    - **General**: tên `Sao luu DS File`, User chọn **root**.
    - **Schedule**: hằng ngày, 02:00.
@@ -51,23 +41,23 @@ Thư mục nằm ở ổ khác thì sửa `volume1`. Xem đúng đường dẫn:
 
 5. Xóa `khoa-doc.json` khỏi máy tính và khỏi thùng rác, chỉ còn bản trên NAS.
 
-## 5. Cho app nhận báo cáo
-
-1. https://vercel.com → dự án **davis-studio** → **Settings → Environment Variables**. Key `SAO_LUU_MA`, Value dán **Mã báo tình hình**. Bật **Sensitive**, chỉ chọn **Production**. Bấm **Save**.
-2. **Deployments** → ba chấm ở bản mới nhất → **Redeploy**.
-3. Dán lại toàn bộ `firebase/firestore.rules` vào Firebase → **Rules** → **Publish**.
-
-## 6. Chạy lần đầu
+## 4. Chạy lần đầu
 
 1. **Task Scheduler** → chọn `Sao luu DS File` → **Run**. Lần đầu phải tải cả kho nên lâu, có thể vài giờ. Cứ để NAS chạy.
-2. Mở file `nhat-ky.txt` trong thư mục. Dòng cuối phải có chữ **XONG**.
-3. Vào app, **Kho thiết kế**: có dòng **Đã sao lưu về NAS lúc…**.
+2. Mở file `nhat-ky.txt` trong thư mục. Phải có dòng chữ **XONG**. Dòng **Không báo được lên app** lúc này là bình thường, làm xong mục sau sẽ hết.
 
-## 7. Diễn tập, bắt buộc
+## 5. Cho app nhận báo cáo
+
+1. https://vercel.com → dự án **davis-studio** → **Settings → Environment Variables**. Key `SAO_LUU_MA`, Value dán dãy chữ số trong file `ma-bao.txt` ở thư mục DS-File-sao-luu (tự có sau lần chạy đầu). Bật **Sensitive**, chỉ chọn **Production**. Bấm **Save**.
+2. **Deployments** → ba chấm ở bản mới nhất → **Redeploy**.
+3. Dán lại toàn bộ `firebase/firestore.rules` vào Firebase → **Rules** → **Publish**.
+4. Vào Task Scheduler bấm **Run** lần nữa. Trong app, **Kho thiết kế** phải có dòng **Đã sao lưu về NAS lúc…**.
+
+## 6. Diễn tập, bắt buộc
 
 1. Trên máy tính, mở thư mục DS-File-sao-luu, bấm đúp **mo-ban-sao.html**, mở bằng Chrome.
 2. Chọn thư mục **DS-File-sao-luu**. Trình duyệt hỏi tải lên thì đồng ý, file không đi đâu cả.
-3. Chọn đêm gần nhất, gõ mã **từ bản in**.
+3. Chọn đêm gần nhất, bấm **Mở bản sao**.
 4. Tìm 5 file, tải về, mở so với app. Nên có một file nhiều nét, một file có chữ, một file có ảnh, một đơn khách.
 
 Đạt cả 5 thì bản sao mới tính là dùng được. Ba tháng làm lại một lần.
@@ -76,7 +66,7 @@ Thư mục nằm ở ổ khác thì sửa `volume1`. Xem đúng đường dẫn:
 - **Kèm ảnh**: để xem, có cả ảnh trên bản vẽ.
 - **Tải cả danh sách này**: tải hết vào một thư mục anh chọn.
 
-## 8. Lớp thứ hai trên Google
+## 7. Lớp thứ hai trên Google
 
 Google Cloud → **Firestore → Databases** → cột **Scheduled backups** → **Edit settings**: hằng ngày, giữ 7 ngày. Báo em trước khi bật để xem lại giá.
 

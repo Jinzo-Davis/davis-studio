@@ -1,14 +1,14 @@
 // Đọc bản sao lưu: ghép các đêm trong một bộ, tìm tài liệu, dựng lại file. Dùng cho trang mở bản sao và công cụ khôi phục.
 import { chuoiD, nhanDuong } from './hinh-hoc';
 import { docDsAnh, theoLop, type AnhNen } from './ds-anh';
-import { bamDuong, bamHex, moGoi, moNen, noi, thanh64, tu64, type KhoaMo } from './khoa-sao-luu';
+import { bamHex, moNen, noi, thanh64, tu64 } from './goi-sao-luu';
 
 /** Giá trị theo cách ghi của Firestore REST, giữ nguyên kiểu. */
 export type Gt = { stringValue?: string; integerValue?: string; doubleValue?: number; booleanValue?: boolean; timestampValue?: string; bytesValue?: string; arrayValue?: { values?: Gt[] }; mapValue?: { fields?: Truong }; nullValue?: null };
 export type Truong = Record<string, Gt>;
 export interface GoiGhi { ten: string; bam: string; bamMl: string; so: number }
-/** Một đêm đã xong. Không khóa, vì không có gì riêng tư. */
-export interface Dem { ban: 1; bo: string; luc: string; muoi: string; goi: GoiGhi[]; xoa: string[]; so: number }
+/** Một đêm đã xong. `xoa` là đường dẫn các tài liệu không còn trên Firebase. */
+export interface Dem { ban: 1; bo: string; luc: string; goi: GoiGhi[]; xoa: string[]; so: number }
 export interface Muc { duong: string; sua: string; goi: string; tu: number; dai: number; /** Các trường nhẹ, để tìm và hiện tên mà không phải mở gói. */ m?: Truong }
 /** Một tài liệu trong gói; `kieu` chỉ có ở file của Studio, nội dung nằm trong `b`. */
 export interface TaiLieu { p: string; u: string; f?: Truong; b?: string; kieu?: string }
@@ -28,28 +28,28 @@ async function dungDau(doc: DocTep, duong: string, bam: string) {
   return b;
 }
 /** Toàn bộ tài liệu đúng như lúc xong đêm đã chọn. */
-export async function dungDem(doc: DocTep, k: KhoaMo, bo: string, tep: string, cacTep: string[], bao?: (xong: number, tong: number) => void): Promise<{ ds: Map<string, Muc>; goi: Map<string, string>; dem: Dem }> {
+export async function dungDem(doc: DocTep, bo: string, tep: string, cacTep: string[], bao?: (xong: number, tong: number) => void): Promise<{ ds: Map<string, Muc>; goi: Map<string, string>; dem: Dem }> {
   const truoc = cacTep.filter((t) => t <= tep).sort(), dems: Dem[] = [];
   for (const t of truoc) { const b = await doc(`${bo}/${t}`); if (!b) throw loi(`Bản sao thiếu file ${bo}/${t}.`); const d = JSON.parse(chu(b)) as Dem; if (d.bo !== bo || d.ban !== 1) throw loi(`File ${t} không thuộc bộ ${bo}.`); dems.push(d); }
   const dem = dems[dems.length - 1], ds = new Map<string, Muc>(), goi = new Map<string, string>(), tong = dems.reduce((a, d) => a + d.goi.length, 0);
   let xong = 0;
   for (const d of dems) {
     for (const g of d.goi) {
-      const ten = `${bo}/${g.ten}`, b = await moNen(await moGoi(k, await dungDau(doc, `${ten}.ml`, g.bamMl), `${ten}.ml`));
+      const ten = `${bo}/${g.ten}`, b = await moNen(await dungDau(doc, `${ten}.ml`, g.bamMl));
       for (const dong of chu(b).split('\n')) if (dong) { const [duong, sua, tu, dai, m] = JSON.parse(dong); ds.set(duong, { duong, sua, goi: g.ten, tu, dai, ...(m ? { m } : {}) }); }
       goi.set(g.ten, g.bam); bao?.(++xong, tong);
     }
-    if (d.xoa.length) { const x = new Set(d.xoa); for (const p of [...ds.keys()]) if (x.has(await bamDuong(d.muoi, p))) ds.delete(p); }
+    for (const p of d.xoa) ds.delete(p);
   }
   if (ds.size !== dem.so) throw loi(`Bản sao đêm này phải có ${dem.so} mục nhưng đọc được ${ds.size}.`);
   return { ds, goi, dem };
 }
 /** Nhớ vài gói vừa mở, vì các phần của một file thường nằm cùng gói. */
-export function moKho(doc: DocTep, k: KhoaMo, bo: string, goi: Map<string, string>) {
+export function moKho(doc: DocTep, bo: string, goi: Map<string, string>) {
   const nho = new Map<string, Promise<Uint8Array>>();
   return async (m: Muc): Promise<TaiLieu> => {
     let g = nho.get(m.goi);
-    if (!g) { const ten = `${bo}/${m.goi}`; g = dungDau(doc, `${ten}.goi`, goi.get(m.goi)!).then((b) => moGoi(k, b, `${ten}.goi`)).then(moNen); g.catch(() => nho.delete(m.goi)); }
+    if (!g) { const ten = `${bo}/${m.goi}`; g = dungDau(doc, `${ten}.goi`, goi.get(m.goi)!).then(moNen); g.catch(() => nho.delete(m.goi)); }
     nho.delete(m.goi); nho.set(m.goi, g);
     if (nho.size > 4) nho.delete(nho.keys().next().value!);
     const t = JSON.parse(chu((await g).subarray(m.tu, m.tu + m.dai))) as TaiLieu;
