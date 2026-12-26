@@ -4,7 +4,10 @@
 export interface NguonNas { id: string; duong: string[]; ten: string; co: number; sua: number }
 /** Phần cần biết của một file đang có trong kho. */
 export interface TrongKho { id: string; ten: string; tm: string; ban: string; nguon: string; goc: string; xoa: string }
-export type Viec = 'moi' | 'xong' | 'nasSua' | 'caHai' | 'rac' | 'trung' | 'chuyenCho';
+export type Viec = 'moi' | 'xong' | 'nasSua' | 'caHai' | 'rac' | 'trung' | 'chuyenCho' | 'dongBo';
+
+/** Bản chép Synology Drive tự tạo khi hai máy cùng sửa một file. */
+export const banDongBo = (ten: string) => /_[a-z]{3}-\d{2}-\d{6}-\d{4}_conflict\b/i.test(ten);
 
 export const boDuoi = (s: string) => s.replace(/\.(cdr|svg|dxf)$/i, '');
 export const duoiCua = (s: string) => (/\.([^.]+)$/.exec(s)?.[1] ?? '').toLowerCase();
@@ -66,7 +69,7 @@ export function xet(n: NguonNas, muc: string | null, kho: SoKho, coQuet: Set<str
   if (tay) return { viec: 'trung', voi: tay };
   // Cùng một file nhưng đường dẫn cũ không còn: trên NAS đã đổi tên hoặc chuyển thư mục, đưa vào nữa là thành hai.
   const cu = kho.nguon.get(`${soTenTep(n.ten)}|${n.co}`)?.find((q) => !coQuet.has(q.id) && cungFile(docDau(q.goc)!, n));
-  return cu ? { viec: 'chuyenCho', voi: cu } : { viec: 'moi' };
+  return cu ? { viec: 'chuyenCho', voi: cu } : { viec: banDongBo(n.ten) ? 'dongBo' : 'moi' };
 }
 
 /** Ước dung lượng khi vào kho, theo 51 file ví da đã đổi: .cdr còn 22%, .svg còn 16%, cộng ảnh nhỏ của mỗi file. */

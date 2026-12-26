@@ -1,26 +1,29 @@
 // Nhập .svg/.dxf/.cdr của phần mềm khác: hỏi đơn vị, hỏi màu lạ, liệt kê thứ không đọc được.
 import { khungDuong } from '../../loi/hinh-hoc';
 import { chuanMau, MAU, MAU_IDS, type MauId } from '../../loi/mau';
-import { doanMau, thanhHinh } from '../../loi/nhap';
+import { doanMau, thanhHinh, type Vet } from '../../loi/nhap';
 import { nhapDxf } from '../../loi/nhap-dxf';
 import { nhapSvg } from '../../loi/nhap-svg';
 import { moChu, moNhapNgoai } from './ban-ve';
 import type { KetQuaNhapCdr } from '../../loi/nhap-cdr';
+import type { AnhNen } from '../../loi/ds-anh';
+import type { DocCdr } from './doc-cdr';
 import type { TepMo } from './tep';
 import { $, bao, hoi, hoiForm, soVn, thoat } from './chung';
 import { FileNgoai } from '../../loi/svg';
 
 /** Đọc .cdr, hỏi trang nếu file có nhiều trang. Trả null là đổi ý. */
-async function nhapCdr(ten: string, byte: ArrayBuffer): Promise<KetQuaNhapCdr | null> {
+async function nhapCdr(ten: string, byte: ArrayBuffer): Promise<(KetQuaNhapCdr & { goc: DocCdr['anh'] }) | null> {
   const [{ nhapTrang, trangCoHinh }, { docCdr, timFontCdr }] = await Promise.all([import('../../loi/nhap-cdr'), import('./doc-cdr')]);
   const cho = setTimeout(() => bao('Đang đọc file .cdr…'), 400);
-  let ds;
-  try { ds = trangCoHinh(await docCdr(byte)); } finally { clearTimeout(cho); }
+  let ds, goc: DocCdr['anh'];
+  try { const kq = await docCdr(byte, true); goc = kq.anh; ds = trangCoHinh(kq); } finally { clearTimeout(cho); }
   if (!ds.length) throw new Error('File .cdr này không có hình nào.');
-  if (ds.length === 1) return nhapTrang(ds[0].t, timFontCdr);
+  const lay = async (i: number) => ({ ...(await nhapTrang(ds[i].t, timFontCdr, goc)), goc });
+  if (ds.length === 1) return lay(0);
   const xem = ds.map(({ t }) => { const h = t.hinh.slice(0, 3000); return `<svg viewBox="0 0 ${t.w || 1} ${t.h || 1}" aria-hidden="true" overflow="visible">${h.map((q) => `<path d="${thoat(q.d)}" fill="none" stroke="#1b1e21" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`; });
   const c = await hoiForm(`"${ten}" có ${ds.length} trang`, `<fieldset class="trang-cdr"><legend>Mở trang nào?</legend>${ds.map(({ t, so }, i) => `<label><input type="radio" name="tr" value="${i}"${i ? '' : ' checked'}>${xem[i]}<span>Trang ${so}, ${t.hinh.length + t.chu.length} hình</span></label>`).join('')}</fieldset>`, ['Mở trang này', 'Hủy']);
-  return c === 0 ? nhapTrang(ds[+$<HTMLInputElement>('#hoi [name=tr]:checked').value].t, timFontCdr) : null;
+  return c === 0 ? lay(+$<HTMLInputElement>('#hoi [name=tr]:checked').value) : null;
 }
 
 export async function nhapNgoai({ ten, chu, byte }: TepMo): Promise<boolean> {
@@ -49,10 +52,15 @@ export async function nhapNgoai({ ten, chu, byte }: TepMo): Promise<boolean> {
     if (kq.donVi) heSo = +$<HTMLInputElement>('#hoi [name=dv]:checked').value;
     document.querySelectorAll<HTMLSelectElement>('#hoi [data-la]').forEach((s) => quy.set(la[+s.dataset.la!].m, (s.value || null) as MauId | null));
   }
-  const hinh = thanhHinh(kq, heSo, (m) => quy.get(m) ?? null);
+  const vet: Vet = { tu: [], dx: 0, dy: 0 }, hinh = thanhHinh(kq, heSo, (m) => quy.get(m) ?? null, vet);
   if (!hinh.length) { await hoi('Không có gì để nhập', 'Tất cả hình đều bị bỏ.', ['Đóng']); return false; }
-  if (!(await moNhapNgoai(ten.replace(/\.(svg|dxf|cdr)$/i, ''), hinh))) return false;
-  bao(`Đã nhập ${hinh.length} hình. Bấm Lưu để giữ thành file mới; file gốc không bị đổi.`);
+  let anh: AnhNen[] = [], nhac = '';
+  if (cdr?.anh.length) try {
+    const [{ anhMo }, { datAnh }] = await Promise.all([import('./anh-cdr'), import('../../loi/nhap-cdr')]);
+    anh = await anhMo(cdr.anh.map((a) => ({ so: a.so, byte: cdr.goc[a.so]!, dat: datAnh(a, vet) })));
+  } catch (e) { nhac = ` Ảnh trong file chưa lấy được: ${(e as Error).message}`; }
+  if (!(await moNhapNgoai(ten.replace(/\.(svg|dxf|cdr)$/i, ''), hinh, undefined, false, undefined, anh))) return false;
+  bao(`Đã nhập ${hinh.length} hình${anh.length ? ` và ${anh.length} ảnh` : ''}.${nhac} Bấm Lưu để giữ thành file mới; file gốc không bị đổi.`);
   return true;
 }
 

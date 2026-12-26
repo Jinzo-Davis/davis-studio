@@ -1,10 +1,14 @@
 // Chuyển kho trên ổ NAS vào Kho thiết kế, từng dòng sản phẩm. Chỉ đọc NAS, không sửa hay xóa gì trên đó.
-import { boDuoi, chonCap, cungFile, docDau, duoiCua, maSo, soKho, soTenTep, uocKho, uocTien, xet, type NguonNas, type SoKho, type TrongKho, type Viec } from '../../loi/chuyen-kho';
-import { ghiSvg } from '../../loi/svg';
+import { banDongBo, boDuoi, chonCap, cungFile, docDau, duoiCua, maSo, soKho, soTenTep, uocKho, uocTien, xet, type NguonNas, type SoKho, type TrongKho, type Viec } from '../../loi/chuyen-kho';
+import { khungCua } from '../../loi/hinh-hoc';
+import { docSvg, ghiSvg } from '../../loi/svg';
+import { dayAnhCdr } from './anh-cdr';
 import { $, bao, soVn, thoat } from './chung';
 import { toi } from './dang-nhap';
 import { dauMan } from './dau';
 import * as mk from './man-kho';
+import type { BanDoi } from './doi-tep';
+import { taiDsAnh } from './may-chu-anh';
 import * as kho from './may-chu-kho';
 import { daHuy, khoDoc, khoGhi, taiXuong, xinQuyen } from './tep';
 
@@ -71,18 +75,27 @@ async function doiChieu(d: Dong, s: SoKho): Promise<Muc[]> {
   return Promise.all(d.tep.map(async (n): Promise<Muc> => {
     const r = xet(n, await timMuc(n.duong, nho), s, quet!.co), l = loiNho[n.id];
     if (r.viec === 'caHai' && s.theoMa.has(await maHai(n))) return { n, viec: 'xong', chu: '' };
-    if ((r.viec === 'moi' || r.viec === 'nasSua') && l && cungFile(l, n)) return { n, viec: 'loi', voi: r.voi, chu: l.chu };
+    if ((r.viec === 'moi' || r.viec === 'nasSua' || r.viec === 'dongBo') && l && cungFile(l, n)) return { n, viec: 'loi', voi: r.voi, chu: l.chu };
     return { n, ...r, chu: '' };
   }));
 }
 /** Mã của bản thêm riêng khi cả hai bên đều đã sửa, gắn với lần sửa này trên NAS. */
 const maHai = (n: Nas) => maSo('tep', ...n.duong, boDuoi(n.ten), `${n.co}:${Math.round(n.sua / 4000)}`);
 
-const TEN: Record<Muc['viec'] | 'kem', string> = { moi: 'Chưa chuyển', loi: 'Không đổi được', nasSua: 'Đã sửa trên NAS sau khi chuyển', caHai: 'Cả NAS và App đều đã sửa', chuyenCho: 'Trên NAS đã đổi tên hoặc chuyển thư mục', trung: 'Trong kho đã có file cùng tên', rac: 'Đã bỏ vào thùng rác trong App', kem: 'Có .cdr và .svg cùng tên, đã lấy file mới hơn', xong: 'Đã vào kho' };
+/** Các file trong kho lấy từ file này trên NAS: nhiều trang là nhiều file. */
+const cuaNas = (n: Nas, s: SoKho) => { const t = s.theoMa.get(n.id); return [...new Set([...(t ? [t] : []), ...(s.nguon.get(`${soTenTep(n.ten.slice(-200))}|${n.co}`) ?? [])])] as (TrongKho & { xem?: string })[]; };
+/** Bản đang có trong kho dựng từ cùng file .cdr, nhưng font thêm sau có thể làm cả bản vẽ dời đi: đặt ảnh theo hình đầu tiên không phải chữ. */
+function theoBanKho(b: BanDoi, svg: string) {
+  const k = docSvg(svg), dau = (ds: BanDoi['hinh']) => { const h = ds.find((x) => x.dang.loai !== 'chu'); return h && khungCua([h]); }, a = dau(b.hinh), c = dau(k), dx = a && c ? c.x - a.x : 0, dy = a && c ? c.y - a.y : 0;
+  return (b.anh ?? []).map((x) => ({ ...x, dat: { ...x.dat, x: x.dat.x + dx, y: x.dat.y + dy } }));
+}
+
+const TEN: Record<Muc['viec'] | 'kem', string> = { moi: 'Chưa chuyển', loi: 'Không đổi được', nasSua: 'Đã sửa trên NAS sau khi chuyển', caHai: 'Cả NAS và App đều đã sửa', chuyenCho: 'Trên NAS đã đổi tên hoặc chuyển thư mục', trung: 'Trong kho đã có file cùng tên', dongBo: 'Bản trùng do Synology Drive tự tạo', rac: 'Đã bỏ vào thùng rác trong App', kem: 'Có .cdr và .svg cùng tên, đã lấy file mới hơn', xong: 'Đã vào kho' };
 const GIAI: Partial<Record<Muc['viec'], string>> = {
   loi: 'File vẫn nằm trên NAS. Mở bằng Corel, lưu lại rồi quét lại là App thử lại file đó.',
   nasSua: 'Trong App chưa ai sửa các file này. Cập nhật thì App giữ bản đang có làm bản trước.',
   caHai: 'App không tự ghi đè. Thêm thành file mới thì có cả hai để so.',
+  dongBo: 'Có khi hai máy cùng sửa một file (tên có chữ Conflict). App không tự chuyển. Mở bằng Corel so với file chính, cần giữ thì bấm chuyển.',
   chuyenCho: 'File này đã có trong kho ở thư mục khác. Chỉ chuyển nếu cần thêm một file nữa.',
 };
 /** Mã của từng nét sinh ngẫu nhiên mỗi lần đọc file: đổi thành số thứ tự để so được. */
@@ -179,21 +192,26 @@ ${goc ? `<fieldset class="che-do"><legend>Thư mục này là</legend><label><in
     dang = d;
     const s = soKho(khoNay()), ds = await doiChieu(d, s), cay = mk.dungCay(), noi = await timMuc([d.ten], new Map());
     if (!con() || dang !== d) return;
-    const loc = (v: Muc['viec']) => ds.filter((m) => m.viec === v), tong = d.tep.length + d.kem.length, vao = loc('xong').length + loc('nasSua').length + loc('caHai').length, loi = loc('loi').length, qua = loc('trung').length + loc('chuyenCho').length + loc('rac').length + d.kem.length, moi = loc('moi').length;
-    const nut: Partial<Record<Muc['viec'], string>> = { nasSua: 'Cập nhật các file này', caHai: 'Thêm thành file mới', loi: 'Thử lại', chuyenCho: 'Vẫn chuyển các file này' };
+    const loc = (v: Muc['viec']) => ds.filter((m) => m.viec === v), tong = d.tep.length + d.kem.length, vao = loc('xong').length + loc('nasSua').length + loc('caHai').length, loi = loc('loi').length, qua = loc('trung').length + loc('chuyenCho').length + loc('rac').length + loc('dongBo').length + d.kem.length, moi = loc('moi').length;
+    const nut: Partial<Record<Muc['viec'], string>> = { nasSua: 'Cập nhật các file này', caHai: 'Thêm thành file mới', loi: 'Thử lại', chuyenCho: 'Vẫn chuyển các file này', dongBo: 'Vẫn chuyển các file này' };
     const o = (v: Muc['viec']) => { const x = loc(v); return !x.length ? '' : `<section class="nhom-ck"><div class="hang"><h2>${TEN[v]} (${so(x.length)})</h2>${nut[v] ? `<button class="nut" data-lam="${v}">${nut[v]}</button>` : ''}</div>${GIAI[v] ? `<p class="mo nho">${GIAI[v]}</p>` : ''}<ul class="kq-kho">${x.slice(0, 200).map((m) => `<li><b>${thoat(duongTep(m.n))}</b>${m.chu || (m.voi && v !== 'nasSua') ? `<span class="mo nho">${thoat(m.chu || `Trong kho: ${mk.chuDuong(cay, m.voi!.tm)} / ${m.voi!.ten}`)}</span>` : ''}</li>`).join('')}</ul>${x.length > 200 ? '<p class="mo nho">Chỉ hiện 200 file đầu, danh sách đủ nằm trong file .csv.</p>' : ''}</section>`; };
     const cua = new Map(mk.tep!.map((t) => [t.id, t])), xem = d.tep.filter((n) => { const t = cua.get(n.id); return t && !t.xoa && mk.boChu(t.xem); });
+    const thieu = (daSua: boolean) => loc('xong').filter((m) => duoiCua(m.n.ten) === 'cdr' && cuaNas(m.n, s).some((t) => !t.xoa && mk.thieuAnh(t.xem ?? '') && (docDau(t.goc)?.ban !== t.ban) === daSua)), chuaAnh = thieu(false), suaRoi = thieu(true), dbVao = loc('xong').filter((m) => banDongBo(m.n.ten));
     nd.innerHTML = `<h1>${thoat(d.ten)}</h1>
 <p class="tom doi-soat${moi || d.loi.length ? ' lech' : ''}" role="status"><b>${so(tong)} file trên NAS = ${so(vao)} đã vào kho + ${so(loi)} không đổi được + ${so(qua)} bỏ qua${moi ? ` + ${so(moi)} chưa chuyển` : ''}</b><br>${moi ? 'Chưa xong dòng này.' : d.loi.length ? 'Còn chỗ trên NAS chưa đọc được nên số này chưa chắc đủ.' : 'Khớp, không sót file nào.'}${xem.length ? ` ${so(xem.length)} file trong kho có dấu Cần xem lại.` : ''}</p>
 ${d.loi.length ? `<div class="canh"><p>${so(d.loi.length)} chỗ không đọc được. Kiểm tra kết nối NAS rồi quét lại.</p><ul>${d.loi.slice(0, 10).map((x) => `<li>${thoat(x)}</li>`).join('')}</ul></div>` : ''}${thu ? `<p class="canh" role="alert">${thoat(thu)}</p>` : ''}
 <div class="hang-kho">${noi ? `<span>Nằm ở <b>${thoat(mk.chuDuong(cay, noi))}</b></span>` : `<label>Chuyển vào <select id="dich"><option value="mau"${dich === 'mau' ? ' selected' : ''}>Mẫu gốc</option><option value="don"${dich === 'don' ? ' selected' : ''}>Đơn cũ</option></select></label>`}</div>
 <div class="hang-kho"><button class="nut chinh" id="chuyen1"${moi ? '' : ' disabled'}>${moi ? `Chuyển ${so(moi)} file` : 'Không còn file cần chuyển'}</button><button class="nut" id="quetl">Quét lại NAS</button>${loc('xong').length ? '<button class="nut" id="kiem">Kiểm ngẫu nhiên 20 file</button>' : ''}<button class="nut" id="csvd">Tải danh sách .csv</button></div><div id="kqk"></div>
-${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'trung', 'rac'] as Muc['viec'][]).map(o).join('')}`;
+${chuaAnh.length ? `<section class="nhom-ck"><div class="hang"><h2>Đã vào kho, còn thiếu ảnh (${so(chuaAnh.length)})</h2><button class="nut chinh" id="themanh">Lấy ảnh cho ${so(chuaAnh.length)} file</button></div><p class="mo nho">Ảnh chèn trong file .cdr được đặt lên bản vẽ đúng chỗ như trong Corel. Nét vẽ giữ nguyên, bấm lại không bị trùng ảnh.</p></section>` : ''}
+${suaRoi.length ? `<p class="mo">${so(suaRoi.length)} file thiếu ảnh nhưng đã được sửa trong App nên App không tự đặt ảnh vào: ${suaRoi.slice(0, 5).map((m) => thoat(m.n.ten)).join(', ')}${suaRoi.length > 5 ? '…' : ''}.</p>` : ''}
+${dbVao.length ? `<section class="nhom-ck"><h2>Bản trùng do Synology Drive tự tạo, đã vào kho (${so(dbVao.length)})</h2><p class="mo nho">So với file chính, không cần thì bỏ vào thùng rác trong Kho thiết kế.</p><ul class="kq-kho">${dbVao.slice(0, 200).map((m) => `<li><b>${thoat(duongTep(m.n))}</b></li>`).join('')}</ul></section>` : ''}
+${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'dongBo', 'trung', 'rac'] as Muc['viec'][]).map(o).join('')}`;
     const s1 = document.querySelector<HTMLSelectElement>('#dich');
     if (s1) s1.onchange = () => { dich = s1.value; };
     const noiVao = () => (noi ? mk.muc.find((m) => m.id === noi)?.cha ?? 'mau' : dich);
     bam('chuyen1', () => lamViec(d, loc('moi'), noiVao()));
     nd.querySelectorAll<HTMLElement>('[data-lam]').forEach((b) => { b.onclick = () => void lamViec(d, loc(b.dataset.lam as Viec), noiVao()); });
+    bam('themanh', () => lamViec(d, chuaAnh, noiVao(), true));
     bam('quetl', async () => { const ten = d.ten; await batQuet(); if (!con()) return; const m = quet?.dong.find((x) => x.ten === ten); if (m) void veDong(m); else void veBang(); });
     bam('kiem', () => kiemMau(d, loc('xong')));
     bam('csvd', () => csv(`chuyen-kho-${d.ten}.csv`, [['File trên NAS', 'Kết quả', 'Ghi chú'], ...ds.map((m) => [duongTep(m.n), TEN[m.viec], m.chu || mk.boChu(cua.get(m.n.id)?.xem ?? '')]), ...d.kem.map((k) => [duongTep(k.n), TEN.kem, k.vi.ten]), ...d.loi.map((x) => [x, 'Không đọc được', ''])]));
@@ -208,17 +226,17 @@ ${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'trung', 'rac'] as Muc['viec'][]).map
     return () => { document.removeEventListener('visibilitychange', xin); void khoa?.release().catch(() => {}); };
   }
   const MANG = /^(unavailable|deadline-exceeded|aborted|cancelled|internal|unknown|auth\/network-request-failed)$/;
-  async function lamViec(d: Dong, ds: Muc[], noiVao: string) {
+  async function lamViec(d: Dong, ds: Muc[], noiVao: string, chiAnh = false) {
     if (ban || !ds.length) return;
     ban = true; dung = false; thu = '';
     addEventListener('beforeunload', giu);
     const t0 = Date.now();
-    let xong = 0, vao = 0, hong = 0, dangLam = '', matMang = false, lucVe = 0;
+    let xong = 0, vao = 0, hong = 0, soAnh = 0, dangLam = '', matMang = false, lucVe = 0;
     const ve = (ngay = false) => {
       if (!con() || (!ngay && Date.now() - lucVe < 250)) return;
       lucVe = Date.now();
       const phut = xong > 5 ? ((Date.now() - t0) / xong * (ds.length - xong)) / 60_000 : 0;
-      nd.innerHTML = `<h1>Đang chuyển ${thoat(d.ten)}</h1><progress max="${ds.length}" value="${xong}"></progress><p role="status">${so(xong)}/${so(ds.length)} file${phut ? `, còn khoảng ${phut < 1 ? 'chưa tới 1 phút' : phut < 90 ? `${Math.ceil(phut)} phút` : `${soVn(phut / 60, 1)} giờ`}` : ''}. ${matMang ? '<b>Mất mạng, App đang tự thử lại.</b>' : thoat(dangLam)}</p><p class="mo">Vào kho: ${so(vao)}. Không đổi được: ${so(hong)}. Cứ để cửa sổ này mở. Lỡ tắt máy thì mở lại, quét lại là làm tiếp.</p><button class="nut" id="dung"${dung ? ' disabled' : ''}>${dung ? 'Đang dừng…' : 'Dừng'}</button>`;
+      nd.innerHTML = `<h1>${chiAnh ? 'Đang lấy ảnh cho' : 'Đang chuyển'} ${thoat(d.ten)}</h1><progress max="${ds.length}" value="${xong}"></progress><p role="status">${so(xong)}/${so(ds.length)} file${phut ? `, còn khoảng ${phut < 1 ? 'chưa tới 1 phút' : phut < 90 ? `${Math.ceil(phut)} phút` : `${soVn(phut / 60, 1)} giờ`}` : ''}. ${matMang ? '<b>Mất mạng, App đang tự thử lại.</b>' : thoat(dangLam)}</p><p class="mo">${chiAnh ? 'Đã xong' : 'Vào kho'}: ${so(vao)}. ${soAnh ? `Ảnh đã lấy: ${so(soAnh)}. ` : ''}Không đổi được: ${so(hong)}. Cứ để cửa sổ này mở. Lỡ tắt máy thì mở lại, quét lại là làm tiếp.</p><button class="nut" id="dung"${dung ? ' disabled' : ''}>${dung ? 'Đang dừng…' : 'Dừng'}</button>`;
       bam('dung', () => { dung = true; ve(true); });
     };
     ve(true);
@@ -230,7 +248,7 @@ ${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'trung', 'rac'] as Muc['viec'][]).map
       await ben(() => mk.lamMoi());
       const nho = new Map<string, string | null>(), trong = new Map((mk.tep ?? []).map((t) => [t.id, t])), tenCo = new Set((mk.tep ?? []).filter((t) => !t.xoa).map((t) => `${t.tm}/${soTenTep(t.ten)}`));
       ve(true);
-      for (const m of ds) { if (dung) break; await ben(() => timMuc(m.n.duong, nho, noiVao)); }
+      if (!chiAnh) for (const m of ds) { if (dung) break; await ben(() => timMuc(m.n.duong, nho, noiVao)); }
       const mot = async (m: Muc) => {
         if (dung || !con()) return;
         const { n } = m;
@@ -241,7 +259,7 @@ ${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'trung', 'rac'] as Muc['viec'][]).map
           try { for await (const _ of quet!.goc.values()) break; } catch { throw new Error('Không đọc được ổ NAS nữa. Kiểm tra kết nối NAS rồi quét lại.'); }
           hong++; xong++; d.loi.push(`${duongTep(n)}: ${(e as Error).message}`); return;
         }
-        const nas = { co: f.size, sua: f.lastModified }, tm = (await timMuc(n.duong, nho))!, goc = boDuoi(n.ten);
+        const nas = { co: f.size, sua: f.lastModified }, tm = chiAnh ? '' : (await timMuc(n.duong, nho))!, goc = boDuoi(n.ten);
         try {
           const { ban: trang, nho: nhac } = await ben(() => docHetTep(f)), giuLai: string[] = [];
           if (trang.length > 1) nhac.add(`${trang.length} trang, mỗi trang một file`);
@@ -249,20 +267,34 @@ ${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'trung', 'rac'] as Muc['viec'][]).map
           // Trang đầu ghi sau cùng: có trang đầu nghĩa là file này đã vào trọn vẹn.
           for (const b of [...trang].reverse()) {
             const hai = m.viec === 'caHai', id = hai ? (b.duoi ? await maSo('tep', ...n.duong, boDuoi(n.ten) + b.duoi, await maHai(n)) : await maHai(n)) : b.duoi ? await maSo('tep', ...n.duong, goc + b.duoi) : n.id;
-            const t = trong.get(id), cu = docDau(t?.goc ?? '');
+            const t = trong.get(id), cu = docDau(t?.goc ?? ''), dauAnh = `${nas.co}:${Math.round(nas.sua / 4000)}`;
+            if (chiAnh) {
+              if (!t || t.xoa || !cu || !cungFile(cu, nas) || !mk.thieuAnh(t.xem)) continue;
+              if (b.anh?.length) {
+                if (cu.ban !== t.ban) continue; // đã sửa trong App
+                const svg = await ben(() => kho.moTk(t, t.ban, toi!, 'Đặt ảnh trong file .cdr'));
+                await ben(() => dayAnhCdr(id, t.ten, theoBanKho(b, svg), dauAnh, toi!));
+                soAnh += b.anh.length;
+              }
+              await ben(() => kho.datXemTk(id, xem, toi!));
+              continue;
+            }
             let ten = (goc + b.duoi).slice(0, 190);
             if (t && !(cu && !t.xoa && !cungFile(cu, nas) && cu.ban === t.ban)) { if (cu && !cungFile(cu, nas)) giuLai.push(t.ten); continue; }
             if (hai) { const g = ten; for (let i = 2; tenCo.has(`${tm}/${soTenTep(ten)}`); i++) ten = `${g} (${i})`; tenCo.add(`${tm}/${soTenTep(ten)}`); }
-            const nd1 = await mk.noiDung(b.hinh, b.giong ?? { d: [], n: [] });
-            await ben<unknown>(() => (t ? kho.luuTk(id, t.ban, nd1, toi!, { ...nas, xem }) : kho.themTk({ id, ten, tm, xem, nguon: n.ten.slice(-200), nas, ghi: kho.NK_NAS + duongTep(n) }, nd1, toi!)));
+            const coAnh = b.anh?.length ?? 0, nd1 = await mk.noiDung(b.hinh, b.giong ?? { d: [], n: [] });
+            await ben<unknown>(() => (t ? kho.luuTk(id, t.ban, nd1, toi!, { ...nas, xem: mk.choLay(xem, coAnh) }) : kho.themTk({ id, ten, tm, xem: mk.choLay(xem, coAnh), nguon: n.ten.slice(-200), nas, ghi: kho.NK_NAS + duongTep(n) }, nd1, toi!)));
+            if (coAnh || t) await ben(() => dayAnhCdr(id, ten, b.anh ?? [], dauAnh, toi!));
+            if (coAnh) { await ben(() => kho.datXemTk(id, xem, toi!)); soAnh += coAnh; }
           }
           if (giuLai.length) thu = `Giữ nguyên ${giuLai.join(', ')} vì trong App đã sửa hoặc đã bỏ.`;
-          delete loiNho[n.id];
+          if (!chiAnh) delete loiNho[n.id];
           vao++;
         } catch (e) {
           const c = (e as { code?: string }).code;
           if (c) throw e; // lỗi máy chủ: dừng cả đợt, không tính là file hỏng
           if (e instanceof kho.LechBan) thu = `"${goc}" vừa có người sửa trong App nên giữ nguyên.`;
+          else if (chiAnh) { hong++; d.loi.push(`${duongTep(n)}: ${(e as Error).message}`); }
           else { hong++; loiNho[n.id] = { ...nas, chu: (e as Error).message }; }
         }
         xong++; ve();
@@ -295,11 +327,15 @@ ${(['nasSua', 'caHai', 'loi', 'chuyenCho', 'trung', 'rac'] as Muc['viec'][]).map
       for (const { m } of co) {
         if (!con() || dang !== d) return;
         o.innerHTML = `<progress max="${co.length}" value="${n}"></progress><p role="status">Đang kiểm ${n + 1}/${co.length}: ${thoat(duongTep(m.n))}</p>`;
-        const b = (await docHetTep(await m.n.h.getFile())).ban[0], svg = await kho.moTk({ id: m.voi!.id, ten: m.voi!.ten }, m.voi!.ban, toi!, 'Kiểm sau khi chuyển');
+        const id = m.voi!.id, b = (await docHetTep(await m.n.h.getFile())).ban[0], svg = await kho.moTk({ id: m.voi!.id, ten: m.voi!.ten }, m.voi!.ban, toi!, 'Kiểm sau khi chuyển');
         if (boMa(svg) !== boMa(ghiSvg(b.hinh, b.giong ?? { d: [], n: [] }))) sai.push(duongTep(m.n));
+        else if (b.anh?.length) {
+          const co = (await taiDsAnh({ c: 'dsTk', id }))?.anh ?? [], khop = theoBanKho(b, svg).every(({ dat: a }) => co.some((c) => Math.hypot(c.x - a.x, c.y - a.y, c.w - a.w, c.h - a.h) < 0.01));
+          if (!khop) sai.push(`${duongTep(m.n)} (ảnh)`);
+        }
         n++;
       }
     } catch (e) { loi = baoLoi(e); } finally { ban = false; }
-    if (con() && dang === d) o.innerHTML = loi ? `<p class="canh" role="alert">Kiểm được ${n}/${co.length} file thì dừng. ${thoat(loi)}</p>` : sai.length ? `<div class="canh" role="alert"><p>${sai.length}/${n} file khác với bản trên NAS:</p><ul>${sai.map((x) => `<li>${thoat(x)}</li>`).join('')}</ul></div>` : `<p class="tom" role="status">Đã kiểm ${n} file, từng nét giống hệt bản đọc từ NAS.</p>`;
+    if (con() && dang === d) o.innerHTML = loi ? `<p class="canh" role="alert">Kiểm được ${n}/${co.length} file thì dừng. ${thoat(loi)}</p>` : sai.length ? `<div class="canh" role="alert"><p>${sai.length}/${n} file khác với bản trên NAS:</p><ul>${sai.map((x) => `<li>${thoat(x)}</li>`).join('')}</ul></div>` : `<p class="tom" role="status">Đã kiểm ${n} file, từng nét và từng ảnh giống hệt bản đọc từ NAS.</p>`;
   }
 }

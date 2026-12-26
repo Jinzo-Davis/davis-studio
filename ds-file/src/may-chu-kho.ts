@@ -133,6 +133,8 @@ const doiTin = (id: string, viec: Viec, n: Nguoi, f: (t: Tk) => { d: Record<stri
 const conDung = (t: Tk) => { if (t.xoa) throw loiDs('File này đang ở thùng rác.'); };
 export const suaTinTk = (id: string, m: { ten: string; tm: string }, ghi: string, n: Nguoi) => doiTin(id, 'chuyen', n, (t) => { conDung(t); return { d: { ten: m.ten, tm: m.tm }, ghi }; });
 export const daXemTk = (id: string, n: Nguoi) => doiTin(id, 'xem', n, (t) => { conDung(t); return { d: { xem: '' }, ghi: t.xem }; });
+/** Đã lấy xong ảnh trong file .cdr: ghi lại các việc còn phải xem. */
+export const datXemTk = (id: string, xem: string, n: Nguoi) => doiTin(id, 'xem', n, (t) => { conDung(t); return { d: { xem: xem.slice(0, 500) }, ghi: 'Đã lấy ảnh chèn trong file .cdr' }; });
 export const dungBanCu = (id: string, ban: string, ghi: string, n: Nguoi) => doiTin(id, 'khoiphuc', n, (t) => { conDung(t); return { d: { ban, truoc: t.ban, sua: n.uid, tenSua: n.ten, suaLuc: serverTimestamp() }, ghi }; });
 export const boRac = (id: string, n: Nguoi) => doiTin(id, 'xoa', n, (t) => { conDung(t); return { d: { xoa: 'rac', tenXoa: n.ten, xoaLuc: serverTimestamp() }, ghi: '' }; });
 export const layRac = (id: string, n: Nguoi) => doiTin(id, 'khoiphuc', n, () => ({ d: { xoa: '', tenXoa: '', xoaLuc: serverTimestamp() }, ghi: 'Lấy lại từ thùng rác' }));

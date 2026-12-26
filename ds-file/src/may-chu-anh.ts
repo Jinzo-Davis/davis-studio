@@ -6,7 +6,6 @@ import { chay, db, type Nguoi } from './may-chu';
 import { ghiNk } from './may-chu-kho';
 
 export interface NoiAnh { c: 'dsDon' | 'dsTk' | 'dsDemo'; id: string }
-export const GOC_TOI_DA = 900_000;
 const cDs = (n: NoiAnh) => doc(db, n.c, n.id, 'anhNen', 'ds');
 /** null là file này chưa từng có ảnh trên máy chủ. */
 export const taiDsAnh = (n: NoiAnh) => chay(async () => { const d = await getDoc(cDs(n)); return d.exists() ? { anh: docDsAnh(String(d.get('j'))), goc: d.get('goc') as string[] } : null; });

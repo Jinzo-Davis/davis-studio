@@ -1,0 +1,46 @@
+--- a/src/lib/CDRContentCollector.cpp	2026-12-26 06:29:12.982056704 +0000
++++ b/src/lib/CDRContentCollector.cpp	2026-12-26 06:29:12.986534670 +0000
+@@ -23,6 +23,9 @@
+ #include "CDROutputElementList.h"
+ #include "libcdr_utils.h"
+ 
++#include <vector>
++extern std::vector<librevenge::RVNGBinaryData> dsAnhCdr; // (cau-noi.cpp)
++
+ #ifndef DUMP_PATTERN
+ #define DUMP_PATTERN 0
+ #endif
+@@ -607,7 +610,32 @@
+       mimeType = "image/gif";
+     propList.insert("librevenge:mime-type", mimeType);
+     const librevenge::RVNGBinaryData image = m_currentImageMono ? _monoImage(imageData) : imageData;
+-    propList.insert("office:binary-data", image);
++    // DS File: the image itself goes to a list, not through base64; its corners are exact (skew, mirrors)
++    if (image.size())
++    {
++      unsigned long i = 0;
++      while (i < dsAnhCdr.size() && dsAnhCdr[i].getDataBuffer() != image.getDataBuffer())
++        ++i;
++      if (i == dsAnhCdr.size())
++        dsAnhCdr.push_back(image);
++      propList.insert("libcdr:image", (int)i);
++      // top left, top right, bottom left
++      const double l = std::min(m_currentImage.m_x1, m_currentImage.m_x2), r = std::max(m_currentImage.m_x1, m_currentImage.m_x2);
++      const double b = std::min(m_currentImage.m_y1, m_currentImage.m_y2), t = std::max(m_currentImage.m_y1, m_currentImage.m_y2);
++      double goc[3][2] = {{l, t}, {r, t}, {l, b}};
++      const char *ten[3][2] = {{"libcdr:x1", "libcdr:y1"}, {"libcdr:x2", "libcdr:y2"}, {"libcdr:x3", "libcdr:y3"}};
++      for (int k = 0; k < 3; ++k)
++      {
++        double &x = goc[k][0], &y = goc[k][1];
++        m_currentTransforms.applyToPoint(x, y);
++        if (!m_groupTransforms.empty())
++          m_groupTransforms.top().applyToPoint(x, y);
++        x -= m_page.offsetX;
++        y = m_page.height - (y - m_page.offsetY);
++        propList.insert(ten[k][0], x);
++        propList.insert(ten[k][1], y);
++      }
++    }
+     // the bitmap's own outline (a bitmap cropped with the Shape tool, or a pattern tile of an
+     // imported PDF): it shows only inside it (libcdr's own: librevenge has no clip for images)
+     if (imageClip.count())

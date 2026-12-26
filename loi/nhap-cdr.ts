@@ -1,15 +1,18 @@
 // Đổi kết quả đọc .cdr (cong-cu/cdr/cau-noi.cpp) thành hình của DS File. Toạ độ đã là mm, trục Y hướng xuống.
 import { doanBangMa, laFontHoa, veUnicode } from './bang-ma';
 import type { PhongChu } from './chu';
-import type { DangChu, DuongCon, MaTran } from './hinh-hoc';
-import { ghiBo, type HinhTho, type KetQuaNhap } from './nhap';
+import type { AnhNen } from './ds-anh';
+import { khungDuong, nhanDuong, type DangChu, type Diem, type DuongCon, type MaTran } from './hinh-hoc';
+import { ghiBo, type HinhTho, type KetQuaNhap, type Vet } from './nhap';
 import { docD } from './nhap-svg';
 
 interface DoanChu { font: string; /** Cỡ chữ, mm. */ co: number; nd: string; dam?: 1; ng?: 1; be?: number; lech?: 1; gian?: number; to?: string; vien?: string }
 interface DongChu { can: string; /** Giãn dòng: số lần cỡ chữ, hoặc mm. */ cao?: number; caoMm?: number; doan: DoanChu[] }
 /** Khung `w`, `h` bằng 0 là chữ thường: `x`, `y` nằm ở chân dòng đầu, đúng điểm căn. */
 export interface ChuCdr { x: number; y: number; w: number; h: number; xoay: number; dong: DongChu[] }
-export interface TrangCdr { w: number; h: number; hinh: { d: string; vien?: string; to?: string }[]; chu: ChuCdr[]; anh: number; bong: number; mo: number; chuyen: number }
+/** Ảnh chèn trong file. `so`: nội dung ảnh thứ mấy; `sau`: số hình nằm dưới; `goc`: x, y của góc trên trái, trên phải, dưới trái; `cat`: đường cắt. */
+export interface AnhCdr { so: number; sau: number; goc: number[]; cat?: string }
+export interface TrangCdr { w: number; h: number; hinh: { d: string; vien?: string; to?: string }[]; chu: ChuCdr[]; anh: number; dsAnh?: AnhCdr[]; bong: number; mo: number; chuyen: number }
 export interface KetQuaCdr { ban: number; loi?: 1; trang: TrangCdr[] }
 
 export type TimFont = (ten: string, dam: boolean, nghieng: boolean) => Promise<{ id: string; ten: string; phong: PhongChu } | null>;
@@ -70,10 +73,40 @@ export function dungLai(d: DangChu, f: { id: string; ten: string; phong: PhongCh
   return { ...d, font: { id: f.id, ten: f.ten }, co, dong: (d.dong * d.co) / co };
 }
 
-export interface KetQuaNhapCdr extends KetQuaNhap { /** Số chữ đã dựng lại, và font kho chưa có. */ chu: number; thieuFont: string[] }
-export async function nhapTrang(t: TrangCdr, tim: TimFont): Promise<KetQuaNhapCdr> {
-  const kq: KetQuaNhapCdr = { hinh: [], bo: {}, chu: 0, thieuFont: [] }, thieu = new Set<string>();
-  for (const h of t.hinh) {
+export type ChoAnh = Pick<AnhNen, 'x' | 'y' | 'w' | 'h' | 'quay' | 'lat' | 'cat' | 'vien'>;
+/** Chỗ, cỡ, góc xoay, lật và phần cắt của ảnh trong Corel. */
+export function choAnh(a: AnhCdr): ChoAnh | null {
+  const [ax, ay, bx, by, dx, dy] = a.goc, u = { x: bx - ax, y: by - ay }, d = { x: dx - ax, y: dy - ay }, tich = u.x * d.y - u.y * d.x, W = Math.hypot(u.x, u.y), H = Math.hypot(d.x, d.y);
+  if (a.goc.length !== 6 || !(W > 0.01 && H > 0.01 && Math.abs(tich) > 1e-6)) return null;
+  const lat = tich < 0, quay = (((-Math.atan2(lat ? -u.y : u.y, lat ? -u.x : u.x) * 180) / Math.PI) % 360 + 360) % 360;
+  let k = { x: 0, y: 0, w: 1, h: 1 }, vien: DuongCon[] | undefined;
+  if (a.cat) {
+    // Đổi đường cắt về ô ảnh từ 0 đến 1.
+    const ds = nhanDuong(docD(a.cat).filter((p) => p.doan.length > 1), [d.y / tich, -u.y / tich, -d.x / tich, u.x / tich, (ay * d.x - ax * d.y) / tich, (ax * u.y - ay * u.x) / tich]), b = khungDuong(ds);
+    const x = Math.max(0, b?.x ?? 0), y = Math.max(0, b?.y ?? 0), w = Math.min(1, b ? b.x + b.w : 1) - x, h = Math.min(1, b ? b.y + b.h : 1) - y;
+    if (b && w * W > 0.05 && h * H > 0.05) {
+      const E = 2e-3, mep = (p: Diem) => (Math.abs(p.x - b.x) < E || Math.abs(p.x - b.x - b.w) < E) && (Math.abs(p.y - b.y) < E || Math.abs(p.y - b.y - b.h) < E), thang = ds.length === 1 && ds[0].doan.every((s) => s.loai === 'L' && mep(s.d));
+      if (!(thang && w > 1 - E && h > 1 - E)) { k = { x, y, w, h }; if (!thang) vien = nhanDuong(ds, [1 / w, 0, 0, 1 / h, -x / w, -y / h]); }
+    }
+  }
+  const cx = k.x + k.w / 2, cy = k.y + k.h / 2, w = W * k.w, h = H * k.h;
+  return { x: ax + u.x * cx + d.x * cy - w / 2, y: ay + u.y * cx + d.y * cy - h / 2, w, h, quay: quay < 1e-4 || quay > 360 - 1e-4 ? 0 : quay, ...(lat ? { lat: true } : {}), ...(k.w < 1 || k.h < 1 ? { cat: k } : {}), ...(vien ? { vien } : {}) };
+}
+/** Lớp của ảnh nằm trên `sau` hình đầu của file. `tu`: lấy từ thanhHinh. Nét rời bị gom lại nên có thể nằm trên ảnh, không bao giờ bị ảnh che oan. */
+const lopAnhCdr = (sau: number, tu: number[]) => { const i = tu.findIndex((t) => t >= sau); return (i < 0 ? tu.length : i) || undefined; };
+/** Chỗ của ảnh trên bản vẽ đã dựng xong. */
+export const datAnh = (a: { sau: number; dat: ChoAnh }, v: Vet): ChoAnh & { lop?: number } => ({ ...a.dat, x: a.dat.x + v.dx, y: a.dat.y + v.dy, lop: lopAnhCdr(a.sau, v.tu) });
+const ANH_TOI_DA = 60;
+
+export interface KetQuaNhapCdr extends KetQuaNhap { /** Số chữ đã dựng lại, và font kho chưa có. */ chu: number; thieuFont: string[]; anh: { so: number; sau: number; dat: ChoAnh }[] }
+/** `anhGoc`: nội dung các ảnh, null là không đọc được. Không đưa vào thì ảnh bị bỏ và có ghi trong `bo`. */
+export async function nhapTrang(t: TrangCdr, tim: TimFont, anhGoc?: (Uint8Array | null)[]): Promise<KetQuaNhapCdr> {
+  const kq: KetQuaNhapCdr = { hinh: [], bo: {}, chu: 0, thieuFont: [], anh: [] }, thieu = new Set<string>();
+  // Ngay trước ảnh là khung của nó; khung không màu thì trong Corel cũng không thấy.
+  const khung = new Set(t.dsAnh?.map((a) => a.sau - 1)), den: number[] = [];
+  for (const [i, h] of t.hinh.entries()) {
+    den.push(kq.hinh.length);
+    if (khung.has(i) && !mau(h.vien) && !mau(h.to)) continue;
     try {
       const duong = docD(h.d).filter((p) => p.doan.length);
       if (!duong.length) continue;
@@ -82,7 +115,8 @@ export async function nhapTrang(t: TrangCdr, tim: TimFont): Promise<KetQuaNhapCd
     } catch { ghiBo(kq.bo, 'hình lỗi'); }
   }
   for (const c of t.chu) { const h = await dungMot(c, tim, thieu); if (h) { kq.hinh.push(h); kq.chu++; } }
-  for (const [n, ten] of [[t.anh, 'ảnh'], [t.bong, 'hiệu ứng bóng'], [t.mo, 'độ trong suốt'], [t.chuyen, 'tô chuyển màu hoặc hoa văn']] as const) if (n) ghiBo(kq.bo, ten, n);
+  if (anhGoc) for (const a of t.dsAnh ?? []) { const dat = anhGoc[a.so] && kq.anh.length < ANH_TOI_DA ? choAnh(a) : null; if (dat) kq.anh.push({ so: a.so, sau: den[a.sau] ?? kq.hinh.length - kq.chu, dat }); }
+  for (const [n, ten] of [[t.anh - kq.anh.length, anhGoc ? 'ảnh app chưa đọc được' : 'ảnh'], [t.bong, 'hiệu ứng bóng'], [t.mo, 'độ trong suốt'], [t.chuyen, 'tô chuyển màu hoặc hoa văn']] as const) if (n) ghiBo(kq.bo, ten, n);
   kq.thieuFont = [...thieu];
   return kq;
 }

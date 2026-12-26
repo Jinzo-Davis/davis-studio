@@ -530,7 +530,7 @@ export async function moChu(ten: string, chu: string, tep?: FileSystemFileHandle
   return moBan({ hinh, ten: ten.replace(/\.svg$/i, ''), tep, goc: chu, giong: docGiong(chu), daLuu: true }, san, !!san && san.goc !== chu);
 }
 /** Hình nhập từ file ngoài là bản vẽ mới: không giữ liên kết để không ghi đè file gốc. */
-export const moNhapNgoai = (ten: string, hinh: Hinh[], giong: Giong = { d: [], n: [] }, daLuu = false, tuKho?: CuaKho) => moBan({ hinh, ten, goc: null, giong, daLuu, tuKho });
+export const moNhapNgoai = (ten: string, hinh: Hinh[], giong: Giong = { d: [], n: [] }, daLuu = false, tuKho?: CuaKho, anh?: AnhNen[]) => moBan({ hinh, ten, goc: null, giong, daLuu, tuKho, ...(anh?.length ? { anh } : {}) });
 
 /** Mở file trong Kho thiết kế. Bấm Lưu là lưu đè; tạo đơn demo thì bản vẽ chuyển sang đơn, file trong kho không đổi. */
 export async function moCuaKho(chu: string, k: CuaKho) {

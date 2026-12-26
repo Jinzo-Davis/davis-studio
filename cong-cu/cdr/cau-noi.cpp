@@ -6,10 +6,14 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <vector>
 
 using librevenge::RVNGPropertyList;
 using librevenge::RVNGPropertyListVector;
 using librevenge::RVNGString;
+
+/** Các ảnh trong file vừa đọc, libcdr (đã sửa) bỏ vào đây. */
+std::vector<librevenge::RVNGBinaryData> dsAnhCdr;
 
 namespace {
 std::string so(double v, int le = 5) {
@@ -44,11 +48,11 @@ public:
   int trang = 0;
 private:
   RVNGPropertyList m_kieu;
-  std::string m_hinh, m_chu, m_nd;
-  int m_anh = 0, m_bong = 0, m_mo = 0, m_chuyen = 0;
+  std::string m_hinh, m_chu, m_nd, m_dsAnh;
+  int m_soHinh = 0, m_anh = 0, m_bong = 0, m_mo = 0, m_chuyen = 0;
   bool m_dongDau = false, m_doanDau = false;
 
-  void nut(const RVNGPropertyListVector &v) {
+  static std::string duong(const RVNGPropertyListVector &v) {
     std::string d;
     for (unsigned long i = 0; i < v.count(); i++) {
       const RVNGPropertyList &p = v[i];
@@ -60,7 +64,12 @@ private:
       else if (a == "Q") d += "Q" + xy("svg:x1", "svg:y1") + " " + xy("svg:x", "svg:y");
       else if (a == "A") d += "A" + xy("svg:rx", "svg:ry") + " " + so(tho(p, "librevenge:rotate")) + " " + so(tho(p, "librevenge:large-arc", 1)) + " " + so(tho(p, "librevenge:sweep", 1)) + " " + xy("svg:x", "svg:y");
     }
+    return d;
+  }
+  void nut(const RVNGPropertyListVector &v) {
+    const std::string d = duong(v);
     if (d.empty()) return;
+    m_soHinh++;
     const std::string net = gt(m_kieu, "draw:stroke"), to = gt(m_kieu, "draw:fill");
     if (!m_hinh.empty()) m_hinh += ",\n";
     m_hinh += "{\"d\":\"" + d + "\"";
@@ -79,10 +88,10 @@ public:
   void startPage(const RVNGPropertyList &p) override {
     if (trang++) ra += ",\n";
     ra += "{\"w\":" + so(mm(p, "svg:width")) + ",\"h\":" + so(mm(p, "svg:height"));
-    m_hinh.clear(); m_chu.clear(); m_anh = m_bong = m_mo = m_chuyen = 0;
+    m_hinh.clear(); m_chu.clear(); m_dsAnh.clear(); m_soHinh = m_anh = m_bong = m_mo = m_chuyen = 0;
   }
   void endPage() override {
-    ra += ",\"hinh\":[" + m_hinh + "],\"chu\":[" + m_chu + "],\"anh\":" + so(m_anh) + ",\"bong\":" + so(m_bong) + ",\"mo\":" + so(m_mo) + ",\"chuyen\":" + so(m_chuyen) + "}";
+    ra += ",\"hinh\":[" + m_hinh + "],\"chu\":[" + m_chu + "],\"anh\":" + so(m_anh) + ",\"dsAnh\":[" + m_dsAnh + "]" + ",\"bong\":" + so(m_bong) + ",\"mo\":" + so(m_mo) + ",\"chuyen\":" + so(m_chuyen) + "}";
   }
   void startMasterPage(const RVNGPropertyList &) override {}
   void endMasterPage() override {}
@@ -98,7 +107,17 @@ public:
   void drawPolygon(const RVNGPropertyList &) override {}
   void drawPolyline(const RVNGPropertyList &) override {}
   void drawPath(const RVNGPropertyList &p) override { if (auto *v = p.child("svg:d")) nut(*v); }
-  void drawGraphicObject(const RVNGPropertyList &) override { m_anh++; }
+  /** `sau`: số hình đã ra trước ảnh. `goc`: góc trên trái, trên phải, dưới trái. `cat`: đường cắt ảnh. */
+  void drawGraphicObject(const RVNGPropertyList &p) override {
+    m_anh++;
+    if (!p["libcdr:image"]) return;
+    std::string s = "{\"so\":" + so(p["libcdr:image"]->getInt()) + ",\"sau\":" + so(m_soHinh) + ",\"goc\":[";
+    for (const char *k : {"libcdr:x1", "libcdr:y1", "libcdr:x2", "libcdr:y2", "libcdr:x3", "libcdr:y3"}) s += (s.back() == '[' ? "" : ",") + so(mm(p, k));
+    s += "]";
+    if (const auto *v = p.child("libcdr:clip-path")) s += ",\"cat\":\"" + duong(*v) + "\"";
+    if (!m_dsAnh.empty()) m_dsAnh += ",";
+    m_dsAnh += s + "}";
+  }
   void drawConnector(const RVNGPropertyList &) override {}
 
   void startTextObject(const RVNGPropertyList &p) override {
@@ -173,6 +192,7 @@ extern "C" const char *docCdr(const unsigned char *d, unsigned n) {
   int ban = 0;
   bool ok = false;
   GhiJson g;
+  dsAnhCdr.clear();
   try {
     librevenge::RVNGStringStream s(d, n);
     ban = banCua(&s);
@@ -186,3 +206,7 @@ extern "C" const char *docCdr(const unsigned char *d, unsigned n) {
   kq = "{\"ban\":" + so(ban) + (ok ? "" : ",\"loi\":1") + ",\"trang\":[" + (ok ? g.ra : "") + "]}";
   return kq.c_str();
 }
+/** Nội dung ảnh thứ i của lần đọc gần nhất, và độ dài. */
+extern "C" const unsigned char *anhCdr(unsigned i) { return i < dsAnhCdr.size() ? dsAnhCdr[i].getDataBuffer() : nullptr; }
+extern "C" unsigned coAnhCdr(unsigned i) { return i < dsAnhCdr.size() ? dsAnhCdr[i].size() : 0; }
+extern "C" void boAnhCdr() { dsAnhCdr.clear(); dsAnhCdr.shrink_to_fit(); }

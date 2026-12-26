@@ -12,7 +12,7 @@
 7. Màu lạ được giữ nguyên, hình không viền không tô bị bỏ. Muốn khác thì chọn trong bảng lúc nhập.
 8. Làm các bước trên với file từ Corel X7 trở về trước, và file từ bản 23 trở lên.
 
-Nhóm, tên lớp, ảnh, bóng, trong suốt không giữ được. App báo đã bỏ qua ảnh và hiệu ứng nào.
+Nhóm, tên lớp, bóng, trong suốt không giữ được. Ảnh chèn trong file được giữ. App báo đã bỏ qua hiệu ứng nào.
 
 ## B. Chữ
 1. File còn chữ gõ được: dòng trên bản vẽ ghi "… chữ từ file .cdr cần xem lại". Bấm **Xem** để tới từng chữ.

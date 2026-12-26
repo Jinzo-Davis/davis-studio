@@ -6,9 +6,10 @@ import { khongCat } from '../anh-demo';
 import { CHU_VIET, maCu, veUnicode } from '../bang-ma';
 import { PhongChu } from '../chu';
 import { khungDuong, type DangChu } from '../hinh-hoc';
-import { doanMau, thanhHinh } from '../nhap';
+import { doanMau, thanhHinh, type Vet } from '../nhap';
+import { vatAnh } from '../../ds-file/src/anh-vat';
 import { timTheoTen } from '../../ds-file/src/kho-font';
-import { dungLai, nhapTrang, trangCoHinh, type ChuCdr, type KetQuaCdr, type TimFont, type TrangCdr } from '../nhap-cdr';
+import { choAnh, datAnh, dungLai, nhapTrang, trangCoHinh, type ChuCdr, type KetQuaCdr, type TimFont, type TrangCdr } from '../nhap-cdr';
 import { docSvg, ghiSvg } from '../svg';
 
 let M: ModuleCdr, phong: PhongChu;
@@ -95,4 +96,33 @@ test('lỗ khâu chia nhóm theo từng dãy, không gộp cả bản vẽ', () 
   const nhom = (h: ReturnType<typeof lo>[]) => { const d: Record<string, number> = {}; for (const q of thanhHinh({ hinh: h, bo: {} }, 1, doanMau)) d[q.nhom ?? '-'] = (d[q.nhom ?? '-'] ?? 0) + 1; return d; };
   expect(nhom([...day(0), ...day(6), lo(200, 0)])).toEqual({ 'Lỗ 0,50 mm, dãy 1': 20, 'Lỗ 0,50 mm, dãy 2': 20, '-': 1 }); // hai dãy cách nhau 6 mm, bước 3 mm
   expect(nhom(day(0))).toEqual({ 'Lỗ 0,50 mm': 20 });
+});
+
+const tron = (o: unknown) => JSON.parse(JSON.stringify(o, (_, v) => (typeof v === 'number' ? +v.toFixed(6) + 0 : v)));
+const goc4 = (o: ReturnType<typeof choAnh>) => { const d = vatAnh({ id: 'a', goc: 'g', ten: '', mo: 1, ...o! }).dang as { duong: DangChu['duong'] }, p = d.duong[0]; return [p.dau, p.doan[0].d, p.doan[2].d].flatMap((q) => [q.x, q.y]); };
+test('ảnh trong .cdr: xoay, lật vẫn đúng ba góc', () => {
+  const [C, S] = [Math.cos(0.7), Math.sin(0.7)];
+  for (const [w, h] of [[80, 50], [-80, 50], [80, -50], [-80, -50]]) for (const [c, s] of [[1, 0], [C, S], [-1, 0], [0, 1], [-C, -S]]) {
+    const g = [10, 20, 10 + c * w, 20 + s * w, 10 - s * h, 20 + c * h], a = choAnh({ so: 0, sau: 0, goc: g })!;
+    expect([a.w, a.h, a.cat, a.vien].map((x) => (typeof x === 'number' ? +x.toFixed(6) : x))).toEqual([80, 50, undefined, undefined]);
+    goc4(a).forEach((x, i) => expect(x).toBeCloseTo(g[i], 5));
+  }
+});
+test('ảnh trong .cdr: phần cắt chữ nhật và cắt theo hình', () => {
+  const goc = [0, 0, 100, 0, 0, 50];
+  expect(tron(choAnh({ so: 0, sau: 0, goc, cat: 'M10 10L60 10L60 40L10 40Z' }))).toMatchObject({ x: 10, y: 10, w: 50, h: 30, quay: 0, cat: { x: 0.1, y: 0.2, w: 0.5, h: 0.6 } });
+  expect(choAnh({ so: 0, sau: 0, goc, cat: 'M0 0L100 0L100 50L0 50Z' })!.cat).toBeUndefined();
+  const t = choAnh({ so: 0, sau: 0, goc, cat: 'M10 10L60 10L35 40Z' })!;
+  expect(khungDuong(t.vien!)).toMatchObject({ w: expect.closeTo(1), h: expect.closeTo(1) });
+  // ảnh lật ngang, cắt bên phải: phần giữ là bên trái của ảnh gốc
+  expect(tron(choAnh({ so: 0, sau: 0, goc: [100, 0, 0, 0, 100, 50], cat: 'M50 0L100 0L100 50L50 50Z' }))).toMatchObject({ x: 50, w: 50, lat: true, cat: { x: 0, w: 0.5 } });
+  expect(choAnh({ so: 0, sau: 0, goc: [1, 1, 1, 1, 1, 1] })).toBeNull();
+});
+test('ảnh trong .cdr: dời cùng bản vẽ, đúng lớp, khung không màu không bị báo', async () => {
+  const o = (x: number, vien?: string) => ({ d: `M${x} 0L${x + 5} 0L${x + 5} 5L${x} 5Z`, vien }), t = trang({ hinh: [o(30, '#ff0000'), o(50), o(70, '#00ff00')], anh: 2, dsAnh: [{ so: 0, sau: 2, goc: [50, 0, 60, 0, 50, 10] }, { so: 1, sau: 3, goc: [0, 0, 9, 0, 0, 9] }] });
+  const q = await nhapTrang(t, khong, [new Uint8Array(1), null]), v: Vet = { tu: [], dx: 0, dy: 0 }, h = thanhHinh(q, 1, doanMau, v);
+  expect(h.length).toBe(2);
+  expect(q.bo).toEqual({ 'ảnh app chưa đọc được': 1 });
+  expect(datAnh(q.anh[0], v)).toMatchObject({ x: 30, y: 10, w: 10, h: 10, lop: 1 });
+  expect((await nhapTrang(t, khong)).bo).toEqual({ 'ảnh': 2 });
 });

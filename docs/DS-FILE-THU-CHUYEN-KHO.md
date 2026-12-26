@@ -21,7 +21,14 @@ Chọn dòng dưới 1.000 file và dưới 300 MB ở cột **Vào kho còn**, 
 1. Bấm **Xem và chuyển**, chọn **Mẫu gốc** hoặc **Đơn cũ**, bấm **Chuyển**.
 2. Để cửa sổ mở tới khi xong. Mất mạng thì App tự chờ rồi làm tiếp. Lỡ tắt máy thì mở lại, **Quét**, bấm **Chuyển**: file đã vào không bị trùng.
 3. Xem dòng đối soát: **số file trên NAS = đã vào kho + không đổi được + bỏ qua**. Nền xanh là khớp.
-4. Bấm **Kiểm ngẫu nhiên 20 file**: App đọc lại từ NAS và từ kho rồi so từng nét. Việc này kiểm phần lưu trữ, chưa thay được việc nhìn. Anh nên mở vài file so với Corel.
+4. Bấm **Kiểm ngẫu nhiên 20 file**: App đọc lại từ NAS và từ kho rồi so từng nét, từng ảnh. Việc này kiểm phần lưu trữ, chưa thay được việc nhìn. Anh nên mở vài file so với Corel.
+
+### Ảnh chèn trong file .cdr
+Ảnh trong file Corel vào kho cùng bản vẽ, đúng chỗ, đúng cỡ, đúng phần đã cắt. App thu nhẹ ảnh trước khi lưu. Ảnh không bao giờ vào file cắt.
+
+Dòng đã chuyển trước khi có phần này (như Laptop): mở dòng đó, **Quét lại NAS**, bấm **Lấy ảnh cho … file**. Nét vẽ giữ nguyên, bấm lại không bị trùng ảnh. File đã được sửa trong App thì App chỉ nêu tên, không tự đặt ảnh vào.
+
+Ảnh nào chưa đọc được thì file vẫn vào kho và có dấu **Cần xem lại**.
 
 ## 4. Bật gói trả theo dùng (Blaze)
 Cần trước khi chuyển cả kho, vì gói miễn phí chỉ chứa 1 GB và ghi 20.000 lần mỗi ngày (khoảng 4.000 đến 5.000 file).
@@ -46,6 +53,7 @@ Chưa xóa file nào trên NAS: việc sao lưu tự động từ App về NAS n
 | Cả NAS và App đều đã sửa | App không ghi đè. **Thêm thành file mới** để có cả hai mà so |
 | Trên NAS đã đổi tên hoặc chuyển thư mục | Đã có trong kho ở chỗ khác. Chỉ bấm **Vẫn chuyển** nếu cần thêm một file |
 | Trong kho đã có file cùng tên | File đưa vào kho bằng tay trước đó, App giữ nguyên |
+| Bản trùng do Synology Drive tự tạo | Tên có chữ Conflict, có khi hai máy cùng sửa một file. App không tự chuyển. So với file chính bằng Corel, cần giữ thì bấm **Vẫn chuyển** |
 | Đã bỏ vào thùng rác trong App | Không tự đưa lại. Cần thì lấy lại từ Thùng rác |
 
 Nhật ký ẩn sẵn các dòng chuyển kho để vẫn thấy việc của nhân viên. Muốn xem thì chọn Việc là **Chuyển kho từ NAS**.

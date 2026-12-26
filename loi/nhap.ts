@@ -91,15 +91,20 @@ function gomCum(ds: Hinh[]): Hinh[][] {
 }
 
 /** Đổi kết quả đọc thành hình của DS File. `mau` quy màu lạ về bốn màu; null là bỏ. */
-export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId | null): Hinh[] {
+/** Để đặt ảnh theo hình đã dựng. `tu`: mỗi hình trả ra là hình thứ mấy trong `kq`; `dx`, `dy`: cả bản vẽ đã dời bao nhiêu. */
+export interface Vet { tu: number[]; dx: number; dy: number }
+export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId | null, vet: Vet = { tu: [], dx: 0, dy: 0 }): Hinh[] {
   const nhan = (p: Diem): Diem => ({ x: p.x * k, y: p.y * k });
   const nhanDuong = (p: DuongCon): DuongCon => ({ dau: nhan(p.dau), kin: p.kin, doan: p.doan.map((s) => (s.loai === 'L' ? { loai: 'L', d: nhan(s.d) } : { loai: 'C', a: nhan(s.a), b: nhan(s.b), d: nhan(s.d) })) });
   const ra: Hinh[] = [], roi = new Map<MauId, DuongCon[]>(), dem: Record<string, number> = {};
   const them = (m: MauId, dang: Dang, to?: string, xem?: Hinh['xem']) => {
     const ten = dang.loai === 'tron' ? 'Hình tròn' : dang.loai === 'chu' ? 'Chữ' : 'Đường';
+    vet.tu.push(thu);
     ra.push({ id: crypto.randomUUID(), ten: `${ten} ${(dem[ten] = (dem[ten] ?? 0) + 1)}`, mau: m, ...(to ? { to: doanMau(to) ?? chuanMau(to) } : {}), dang, ...(xem ? { xem } : {}) });
   };
+  let thu = 0;
   for (const h of kq.hinh) {
+    thu = kq.hinh.indexOf(h, thu);
     const m = mau(h.mau), ds = h.duong.filter((p) => p.doan.length).map(nhanDuong);
     if (m && h.chu) { them(m, h.chu.dang, undefined, h.chu.xem); continue; }
     if (!m || !ds.length) continue;
@@ -108,6 +113,7 @@ export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId
     const noi = tron ? [] : noiDoan(ds);
     them(m, tron ?? { loai: 'duong', duong: noi }, tron || noi.some((p) => p.kin) ? h.to : undefined);
   }
+  thu = kq.hinh.length;
   for (const [m, ds] of roi) for (const p of noiDoan(ds)) them(m, laTron(p) ?? { loai: 'duong', duong: [p] });
   // Lỗ khâu cùng cỡ gom thành nhóm cho danh sách gọn.
   const co = new Map<string, Hinh[]>();
@@ -118,5 +124,7 @@ export function thanhHinh(kq: KetQuaNhap, k: number, mau: (hex: string) => MauId
     cum.forEach((c, i) => { for (const h of c) h.nhom = cum.length > 1 ? `${ten}, dãy ${i + 1}` : ten; });
   }
   const b = khungCua(ra);
-  return b ? ra.map((h) => ({ ...h, dang: doi(h.dang, 10 - b.x, 10 - b.y) })) : ra;
+  if (!b) return ra;
+  Object.assign(vet, { dx: 10 - b.x, dy: 10 - b.y });
+  return ra.map((h) => ({ ...h, dang: doi(h.dang, vet.dx, vet.dy) }));
 }

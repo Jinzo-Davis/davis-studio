@@ -4,6 +4,7 @@ import { khongDau } from '../../loi/hinh-hoc';
 import { docGiong, docSvg, ghiSvg, type Giong } from '../../loi/svg';
 import { baoAnhLoi, bv, daLuuKho, daSuaNet, luuAnhTheo, giuBan, moCuaKho, moNhapNgoai, noiKho, type CuaKho } from './ban-ve';
 import { $, bao, gioNgay, hoi, hoiForm, thoat } from './chung';
+import { dayAnhCdr } from './anh-cdr';
 import { toi } from './dang-nhap';
 import { anhCat } from './man-kho-cat';
 import { hoiThayFont } from './man-thay-font';
@@ -18,6 +19,9 @@ const theoTen = (a: { ten: string }, b: { ten: string }) => soTen.compare(a.ten,
 const nhacQuyen = (s: string) => (toi?.quanTri && /quyền/.test(s) ? 'Kho thiết kế chưa mở: chưa dán quy tắc mới vào Firebase (xem docs/DS-FILE-THU-KHO-THIET-KE.md).' : s);
 /** Việc cần xem lại, trừ phần chữ: chữ và font thiếu được nhắc lúc mở file, không nhắc trong kho. */
 export const boChu = (s: string) => s.split('; ').filter((x) => x && !/^(thiếu font |\d+ chữ dựng lại$)/.test(x)).join('; ');
+/** Ghi chú của file còn thiếu ảnh chèn trong .cdr. Đưa ảnh lên xong thì bỏ, nên đứt giữa chừng vẫn biết file nào thiếu. */
+export const choLay = (xem: string, n = 0) => (n ? [xem, `chưa lấy ${n} ảnh`].filter(Boolean).join('; ') : xem);
+export const thieuAnh = (xem: string) => /(^|; )(bỏ|chưa lấy) \d+ ảnh(;|$)/.test(xem);
 const canXem = (t: Tk) => (t.xem ? boChu(t.xem) : '');
 const coHinh = () => bv.hinh.some((h) => !h.an) || (bao('Bản vẽ chưa có hình nào.'), false);
 
@@ -440,7 +444,7 @@ async function manVao(ds: File[], tm: string, lai: () => void) {
   if (ds.length > TOI_DA_VAO) return void (await hoi('Nhiều file quá', `Mỗi lần đưa vào tối đa ${TOI_DA_VAO} file, đang chọn ${ds.length} file.`, ['Đã hiểu']));
   try { await lamMoi(); } catch (e) { return void (await hoi('Chưa đưa vào kho được', nhacQuyen((e as Error).message), ['Đã hiểu'])); }
   const cay = dungCay(), bo = (s: string) => s.replace(/\.(cdr|svg|dxf)$/i, '');
-  if ((await hoiForm(`Đưa ${ds.length} file vào kho`, `<label class="o">Vào thư mục<select id="ktm">${chonMuc(cay, tm)}</select></label><p class="mo nho">File gốc trên máy giữ nguyên. Ảnh chụp dán trong file không vào kho.</p>`, ['Đưa vào kho', 'Hủy'])) !== 0) return;
+  if ((await hoiForm(`Đưa ${ds.length} file vào kho`, `<label class="o">Vào thư mục<select id="ktm">${chonMuc(cay, tm)}</select></label><p class="mo nho">File gốc trên máy giữ nguyên. Ảnh chèn trong file .cdr cũng vào kho.</p>`, ['Đưa vào kho', 'Hủy'])) !== 0) return;
   tm = mucGan = $<HTMLSelectElement>('#ktm').value;
   const trung = ds.filter((f) => trungTen(cay, tm, bo(f.name)));
   let boQua = false;
@@ -471,17 +475,18 @@ async function manVao(ds: File[], tm: string, lai: () => void) {
       if (dung) break;
       ve(f.name);
       if (boQua && trung.includes(f)) { kq.push({ ten: f.name, loai: 'qua', chu: '' }); xong++; continue; }
-      let da = 0;
+      let da = 0, thieu = '';
       try {
         const { ban, nho } = await docHetTep(f), xem = boChu([...nho].join('; '));
         for (const b of ban) {
           const goc = (bo(f.name) + b.duoi).slice(0, 190);
           let ten = goc;
           for (let i = 2; co.has(gon(ten)); i++) ten = `${goc} (${i})`;
-          await kho.themTk({ ten, tm, xem, nguon: f.name }, await noiDung(b.hinh, b.giong ?? { d: [], n: [] }), toi!);
+          const n = b.anh?.length, { id } = await kho.themTk({ ten, tm, xem: choLay(xem, n), nguon: f.name }, await noiDung(b.hinh, b.giong ?? { d: [], n: [] }), toi!);
           co.add(gon(ten)); da++;
+          if (n) try { await dayAnhCdr(id, ten, b.anh!, '', toi!); await kho.datXemTk(id, xem, toi!); } catch (e) { thieu += `chưa lấy được ${n} ảnh trong file: ${(e as Error).message} `; }
         }
-        kq.push({ ten: f.name, loai: xem ? 'xem' : 'tot', chu: [xem, ban.length > 1 ? `${ban.length} trang, mỗi trang một file` : ''].filter(Boolean).join('; ') });
+        kq.push({ ten: f.name, loai: xem || thieu ? 'xem' : 'tot', chu: [xem, thieu.trim(), ban.length > 1 ? `${ban.length} trang, mỗi trang một file` : ''].filter(Boolean).join('; ') });
       } catch (e) { kq.push({ ten: f.name, loai: 'loi', chu: nhacQuyen((e as Error).message) + (da ? ` Đã vào được ${da} trang đầu.` : '') }); }
       xong++;
     }

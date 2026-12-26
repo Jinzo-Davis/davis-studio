@@ -37,6 +37,8 @@ describe('chuyển kho', () => {
     expect(v(n('q', 'v8-1.cdr'))).toBe('trung');
     expect(v(n('q', 'V81.cdr'))).toBe('moi');
     expect(v(n('q', 'v8-1.cdr'), null)).toBe('moi');
+    expect(v(n('q', 'L2_MacBook-Air.local_Aug-09-112336-2024_Conflict.cdr'))).toBe('dongBo');
+    expect(v(n('q', 'Conflict.cdr'))).toBe('moi');
     expect(v(n('q', 'mat.cdr'))).toBe('chuyenCho'); // đường dẫn cũ không còn trên NAS
     expect(v(n('q', 'mat.cdr'), 'm1', ['mat'])).toBe('moi'); // bản chép thật ở thư mục khác
   });

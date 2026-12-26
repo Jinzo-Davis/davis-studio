@@ -83,10 +83,10 @@ export async function manNhanVien(veLai: () => void) {
         return loi('Email này đã có tài khoản. Nhờ người đó đăng nhập DS File một lần, màn hình sẽ hiện mã tài khoản. Dán mã vào ô Mã tài khoản rồi bấm lại.');
       }
       await tai();
-      await hoi('Đã tạo tài khoản', ma ? `${ten} dùng mật khẩu cũ của mình để đăng nhập.` : `Gửi cho ${ten}: email ${email}, mật khẩu tạm ${mk}`, ['Xong']);
       for (const s of ['#nten', '#nem', '#nma']) o(s).value = '';
       o('#nmk').value = matKhauMoi();
       $('#oma').hidden = true;
+      await hoi('Đã tạo tài khoản', ma ? `${ten} dùng mật khẩu cũ của mình để đăng nhập.` : `Gửi cho ${ten}: email ${email}, mật khẩu tạm ${mk}`, ['Xong']);
     } catch (x) { loi((x as Error).message); } finally { nut.disabled = false; }
   };
   await tai();
